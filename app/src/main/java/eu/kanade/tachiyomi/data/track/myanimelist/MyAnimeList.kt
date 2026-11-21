@@ -140,6 +140,7 @@ class MyAnimeList(
     override suspend fun login(username: String, password: String) = login(password)
 
     suspend fun login(authCode: String) {
+        val previousOAuth = loadOAuth()
         try {
             val oauth = api.getAccessToken(authCode)
             interceptor.setAuth(oauth)
@@ -147,7 +148,7 @@ class MyAnimeList(
             saveDisplayUsername(username)
             saveCredentials(username, oauth.accessToken)
         } catch (_: Throwable) {
-            logout()
+            interceptor.setAuth(previousOAuth)
         }
     }
 
