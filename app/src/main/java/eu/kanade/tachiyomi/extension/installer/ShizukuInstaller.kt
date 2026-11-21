@@ -53,6 +53,9 @@ class ShizukuInstaller(private val service: Service) : Installer(service) {
 
         override fun onServiceDisconnected(name: ComponentName?) {
             shellInterface = null
+            ready = false
+            // Stop the installer rather than letting queued installs run without a shell.
+            service.stopSelf()
         }
     }
 
@@ -120,8 +123,9 @@ class ShizukuInstaller(private val service: Service) : Installer(service) {
         super.processEntry(entry)
         scope.launch {
             try {
+                val shell = shellInterface ?: throw IllegalStateException("Shizuku service is disconnected")
                 service.contentResolver.openAssetFileDescriptor(entry.uri, "r").use {
-                    shellInterface?.install(it, statusIntent.intentSender)
+                    shell.install(it, statusIntent.intentSender)
                 }
                 service.contentResolver.delete(entry.uri, null, null)
             } catch (e: Exception) {
