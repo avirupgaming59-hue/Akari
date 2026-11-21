@@ -13,8 +13,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: akari-android-${{ github.ref }}
-  cancel-in-progress: true
+  group: akari-android-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   build-and-unit-test:
