@@ -231,6 +231,7 @@ class Anilist(
     override suspend fun login(username: String, password: String) = login(password)
 
     suspend fun login(token: String) {
+        val previousOAuth = loadOAuth()
         try {
             val oauth = ALOAuth(token)
             interceptor.setAuth(oauth)
@@ -239,7 +240,7 @@ class Anilist(
             saveDisplayUsername(currentUser.name)
             saveCredentials(currentUser.id.toString(), oauth.accessToken)
         } catch (_: Throwable) {
-            logout()
+            interceptor.setAuth(previousOAuth)
         }
     }
 
