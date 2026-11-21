@@ -130,6 +130,7 @@ class MangaBaka(
     override suspend fun login(username: String, password: String) = login(password)
 
     suspend fun login(code: String) {
+        val previousOAuth = restoreToken()
         try {
             val oauth = api.getAccessToken(code)
             interceptor.setAuth(oauth)
@@ -146,7 +147,7 @@ class MangaBaka(
             saveDisplayUsername(currentUser.nickname ?: currentUser.preferredUsername ?: currentUser.id)
             saveCredentials("user", oauth.accessToken)
         } catch (_: Exception) {
-            logout()
+            interceptor.setAuth(previousOAuth)
         }
     }
 
