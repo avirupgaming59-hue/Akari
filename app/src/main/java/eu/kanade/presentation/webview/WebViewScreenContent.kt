@@ -147,18 +147,19 @@ fun WebViewScreenContent(
             ): Boolean {
                 val url = request?.url?.toString() ?: return false
 
-                // Ignore intents urls
-                if (url.startsWith("intent://")) return true
+                // Never let a source page hand the WebView an unsupported URL scheme
+                // (for example intent:, javascript:, file:, content: or data:).
+                // External HTTP(S) links remain usable, but source credentials are never
+                // forwarded to a different host.
+                val scheme = request.url.scheme?.lowercase()
+                if (scheme != "http" && scheme != "https") return true
 
-                // Only send source headers to the source itself
+                // Only send source headers to the source's original host.
                 if (request.url.host != headersHost) return false
 
-                // Only open valid web urls
-                if (url.startsWith("http") || url.startsWith("https")) {
-                    if (url != view?.url) {
-                        view?.loadUrl(url, headers)
-                        return true
-                    }
+                if (url != view?.url) {
+                    view?.loadUrl(url, headers)
+                    return true
                 }
 
                 return false
