@@ -54,6 +54,24 @@ class DeepLinkIntentSanitizerTest {
     }
 
     @Test
+    fun googleSearchIntentPreservesQueryAndTextAsStrings() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val incoming = Intent("com.google.android.gms.actions.SEARCH_ACTION").apply {
+            putExtra(SearchManager.QUERY, "manga")
+            putExtra(Intent.EXTRA_TEXT, "manga text")
+            putExtra("unexpected", "must not pass")
+        }
+
+        val sanitized = DeepLinkIntentSanitizer.sanitize(context, incoming)
+
+        assertNotNull(sanitized)
+        assertEquals("com.google.android.gms.actions.SEARCH_ACTION", sanitized?.action)
+        assertEquals("manga", sanitized?.getStringExtra(SearchManager.QUERY))
+        assertEquals("manga text", sanitized?.getStringExtra(Intent.EXTRA_TEXT))
+        assertFalse(sanitized?.hasExtra("unexpected") == true)
+    }
+
+    @Test
     fun customSearchIntentCopiesOnlyQueryAndFilter() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val incoming = Intent("eu.kanade.tachiyomi.SEARCH").apply {
