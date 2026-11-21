@@ -32,9 +32,24 @@ class ExtensionStoreService(
     private val json: Json,
     private val protoBuf: ProtoBuf,
 ) {
+    private companion object {
+        const val MAX_INDEX_V2_REDIRECTS = 5
+    }
+
     suspend fun fetch(indexUrl: String): Result<ExtensionStore> = withContext(Dispatchers.IO) { fetchStore(indexUrl) }
 
-    private suspend fun fetchStore(indexUrl: String): Result<ExtensionStore> {
+    private suspend fun fetchStore(
+        indexUrl: String,
+        visitedIndexUrls: Set<String> = emptySet(),
+    ): Result<ExtensionStore> {
+        if (indexUrl in visitedIndexUrls) {
+            return Result.failure(IllegalArgumentException("Extension store indexV2 redirect cycle detected"))
+        }
+        if (visitedIndexUrls.size >= MAX_INDEX_V2_REDIRECTS) {
+            return Result.failure(IllegalArgumentException("Extension store indexV2 redirect limit exceeded"))
+        }
+
+        val nextVisitedIndexUrls = visitedIndexUrls + indexUrl
         var updatedIndexUrl: String = indexUrl
         return try {
             val response = network.client.newCall(GET(updatedIndexUrl)).awaitSuccess()
@@ -60,7 +75,7 @@ class ExtensionStoreService(
                 }
 
                 if (networkStore is NetworkLegacyExtensionRepo && networkStore.indexV2 != null) {
-                    return fetchStore(networkStore.indexV2)
+                    return fetchStore(networkStore.indexV2, nextVisitedIndexUrls)
                 }
 
                 networkStore.toExtensionStore(updatedIndexUrl)
