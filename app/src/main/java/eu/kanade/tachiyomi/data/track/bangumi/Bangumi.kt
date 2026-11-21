@@ -112,6 +112,7 @@ class Bangumi(
     override suspend fun login(username: String, password: String) = login(password)
 
     suspend fun login(code: String) {
+        val previousOAuth = restoreToken()
         try {
             val oauth = api.accessToken(code)
             interceptor.newAuth(oauth)
@@ -122,7 +123,7 @@ class Bangumi(
             saveDisplayUsername(currentUser.nickname?.takeIf { it.isNotBlank() } ?: currentUser.username)
             saveCredentials(currentUser.username, oauth.accessToken)
         } catch (_: Throwable) {
-            logout()
+            interceptor.newAuth(previousOAuth)
         }
     }
 
