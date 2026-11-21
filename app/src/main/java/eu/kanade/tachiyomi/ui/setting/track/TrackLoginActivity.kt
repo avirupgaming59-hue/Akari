@@ -45,7 +45,7 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
         if (accessToken != null) {
             trackerManager.aniList.login(accessToken)
         } else {
-            trackerManager.aniList.logout()
+            logcat(LogPriority.WARN) { "AniList OAuth callback did not contain an access token; keeping existing session" }
         }
     }
 
@@ -53,7 +53,7 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
         if (code != null) {
             trackerManager.bangumi.login(code)
         } else {
-            trackerManager.bangumi.logout()
+            logcat(LogPriority.WARN) { "Bangumi OAuth callback did not contain an authorization code; keeping existing session" }
         }
     }
 
@@ -76,7 +76,7 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
                 return
             }
         } else {
-            trackerManager.comick.logout()
+            logcat(LogPriority.WARN) { "Comick OAuth callback did not contain an authorization code; keeping existing session" }
         }
     }
 
@@ -92,7 +92,7 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
             }
             trackerManager.mangaBaka.login(code)
         } else {
-            trackerManager.mangaBaka.logout()
+            logcat(LogPriority.WARN) { "MangaBaka OAuth callback did not contain an authorization code; keeping existing session" }
         }
     }
 
@@ -100,7 +100,7 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
         if (code != null) {
             trackerManager.myAnimeList.login(code)
         } else {
-            trackerManager.myAnimeList.logout()
+            logcat(LogPriority.WARN) { "MyAnimeList OAuth callback did not contain an authorization code; keeping existing session" }
         }
     }
 
@@ -108,7 +108,7 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
         if (code != null) {
             trackerManager.shikimori.login(code)
         } else {
-            trackerManager.shikimori.logout()
+            logcat(LogPriority.WARN) { "Shikimori OAuth callback did not contain an authorization code; keeping existing session" }
         }
     }
 
@@ -116,7 +116,7 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
         if (reference != null) {
             trackerManager.hikka.login(reference)
         } else {
-            trackerManager.hikka.logout()
+            logcat(LogPriority.WARN) { "Hikka OAuth callback did not contain a reference; keeping existing session" }
         }
     }
 }
