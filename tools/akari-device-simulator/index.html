@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111318"><title>AKARI Device Simulator</title>
+<style>
+:root{color-scheme:dark;--bg:#111318;--panel:#1b1e26;--panel2:#242936;--text:#f3f4f7;--muted:#a7adba;--accent:#a78bfa;--line:#343a48;--good:#6ee7b7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:.16em}.brand span{color:var(--accent)}.tools{display:flex;gap:8px;flex-wrap:wrap}
+button,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}
+button{cursor:pointer}button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{max-width:1180px;margin:auto;padding:22px;display:grid;grid-template-columns:minmax(260px,390px) minmax(260px,1fr);gap:24px;align-items:start}
+.device-wrap{display:grid;justify-items:center;gap:12px}.device{width:360px;height:780px;max-width:100%;border:8px solid #343844;border-radius:34px;background:#08090c;overflow:hidden;box-shadow:0 18px 55px #0009;display:flex;flex-direction:column}
+.status{height:28px;flex:none;padding:4px 17px;display:flex;justify-content:space-between;font-size:11px;background:#111318}
+.appbar{padding:17px 17px 12px;display:flex;align-items:center;justify-content:space-between}.appbar strong{font-size:20px;letter-spacing:.08em}.appbar small{color:var(--muted)}
+.screen{flex:1;overflow:auto;padding:4px 16px 18px;scrollbar-width:thin}.greeting{font-size:23px;font-weight:750;margin:12px 0 4px}.sub{color:var(--muted);margin-bottom:18px}
+.search{padding:12px;border-radius:12px;background:var(--panel);color:var(--muted);margin-bottom:16px}
+.section{font-weight:700;margin:16px 0 10px}.tile{display:flex;gap:12px;align-items:center;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:9px}
+.cover{width:50px;height:66px;border-radius:7px;background:linear-gradient(145deg,#6d5bd0,#222b47 55%,#b26a8d);flex:none}.cover.c2{background:linear-gradient(145deg,#d18c5a,#51334e)}.cover.c3{background:linear-gradient(145deg,#4b9a90,#242d50)}
+.tile b{display:block}.tile small{color:var(--muted)}.pill{margin-left:auto;color:var(--accent);font-size:11px}
+.nav{height:66px;flex:none;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;background:#151821}
+.nav button{border:0;background:transparent;padding:8px 5px;color:var(--muted);font-size:11px;display:grid;gap:3px;justify-items:center}.nav button[aria-current=page]{color:var(--accent)}.nav i{font-style:normal;font-size:17px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}.panel h2{font-size:16px;margin:0 0 8px}.muted{color:var(--muted)}.checks{display:grid;gap:10px}.checks label{display:flex;gap:10px;align-items:flex-start}.checks input{accent-color:var(--accent);margin-top:3px}.statusline{font-size:12px;color:var(--good);margin-top:10px}
+.warning{border-left:3px solid #eabf63;padding:10px 12px;background:#292519;border-radius:8px;color:#e9d8aa}
+body.light{--bg:#f2f3f7;--panel:#fff;--panel2:#eceef4;--text:#171923;--muted:#626a78;--line:#d7dae3}body.light .device{background:#fff;border-color:#aeb3c0}body.light .status,body.light .nav{background:#f6f7fa}
+@media(max-width:760px){main{grid-template-columns:1fr;padding:14px}.device{height:min(740px,78vh);width:min(360px,100%)}}
+</style>
+</head>
+<body>
+<header><div class="brand">A<span>K</span>ARI <span style="color:var(--muted);font-weight:500;letter-spacing:0">/ Device Lab</span></div>
+<div class="tools"><label class="muted" for="size">Device size</label><select id="size" aria-label="Device size"><option value="360x780">Android compact · 360×780</option><option value="393x852">Android standard · 393×852</option><option value="320x700">Small screen · 320×700</option></select><button id="theme" type="button">Toggle theme</button></div></header>
+<main>
+<section class="device-wrap" aria-label="Virtual Android device">
+<div class="device" id="device">
+<div class="status"><span>12:08</span><span>● ● ▰ 100%</span></div>
+<div class="appbar"><strong>AKARI</strong><small id="screenHint">Your library</small></div>
+<div class="screen" id="screen" tabindex="0">
+<div id="view">
+<div class="greeting">Welcome back</div><div class="sub">Continue reading where you left off</div>
+<div class="search" role="search">⌕ &nbsp; Search your library</div>
+<div class="section">Continue reading</div>
+<div class="tile"><div class="cover"></div><div><b>Sample title one</b><small>Chapter 24 · 62%</small></div><span class="pill">READING</span></div>
+<div class="tile"><div class="cover c2"></div><div><b>Sample title two</b><small>Chapter 08 · 31%</small></div></div>
+<div class="section">Recently updated</div>
+<div class="tile"><div class="cover c3"></div><div><b>Sample title three</b><small>New chapter available</small></div></div>
+</div></div>
+<nav class="nav" aria-label="Main navigation">
+<button data-page="Home" aria-current="page"><i>⌂</i>Home</button><button data-page="Library"><i>▤</i>Library</button><button data-page="Browse"><i>⌕</i>Browse</button><button data-page="More"><i>•••</i>More</button>
+</nav></div><div class="muted" id="deviceLabel">360 × 780 · simulated Android viewport</div></section>
+<aside>
+<div class="panel"><h2>Interaction checks</h2><p class="muted">Tap the simulated navigation, scroll the screen, change viewport size and switch theme.</p><div class="checks" id="interactionChecks">
+<label><input type="checkbox" id="navCheck"> Navigation responds</label>
+<label><input type="checkbox" id="scrollCheck"> Content scrolls</label>
+<label><input type="checkbox" id="sizeCheck"> Viewport size changes</label>
+<label><input type="checkbox" id="themeCheck"> Theme toggles</label>
+</div><div class="statusline" id="simStatus" aria-live="polite">Simulator ready — no APK is running here.</div></div>
+<div class="panel"><h2>Project verification checklist</h2><p class="muted">These are the requested engineering gates. Mark only after checking real evidence.</p><div class="checks">
+<label><input type="checkbox"> 1. Full code audit — architecture, dependencies, bugs, leaks, performance</label>
+<label><input type="checkbox"> 2. Emulator & functionality — install, launch, navigation, feature flows</label>
+<label><input type="checkbox"> 3. Security — secrets, storage, network, permissions, extensions</label>
+<label><input type="checkbox"> 4. Mihon-level quality — UI parity, usability, stability, completeness</label>
+<label><input type="checkbox"> 5. Final regression — rerun after fixes</label>
+</div></div>
+<div class="panel"><h2>Test boundary</h2><div class="warning">This is a browser-based UI simulator, not Android Runtime. It cannot install or execute the APK, Kotlin code, Android services, permissions, database, downloads, or native reader. Its screens are representative mock data, not a screenshot of AKARI.</div></div>
+</aside>
+</main>
+<script>
+const device=document.getElementById('device'),screen=document.getElementById('screen'),size=document.getElementById('size');
+const label=document.getElementById('deviceLabel'),status=document.getElementById('simStatus'),hint=document.getElementById('screenHint');
+const view=document.getElementById('view');
+const templates={
+Home:['Your library','<div class="greeting">Welcome back</div><div class="sub">Continue reading where you left off</div><div class="search">⌕ &nbsp; Search your library</div><div class="section">Continue reading</div><div class="tile"><div class="cover"></div><div><b>Sample title one</b><small>Chapter 24 · 62%</small></div></div><div class="tile"><div class="cover c2"></div><div><b>Sample title two</b><small>Chapter 08 · 31%</small></div></div><div class="section">Recently updated</div><div class="tile"><div class="cover c3"></div><div><b>Sample title three</b><small>New chapter available</small></div></div>'],
+Library:['Your library','<div class="greeting">Library</div><div class="sub">Your saved titles</div><div class="search">⌕ &nbsp; Filter library</div><div class="tile"><div class="cover"></div><div><b>Sample title one</b><small>24 chapters unread</small></div></div><div class="tile"><div class="cover c2"></div><div><b>Sample title two</b><small>8 chapters unread</small></div></div>'],
+Browse:['Discover sources','<div class="greeting">Browse</div><div class="sub">Discover titles and sources</div><div class="search">⌕ &nbsp; Search sources</div><div class="tile"><div class="cover c3"></div><div><b>Sources</b><small>Installed and available sources</small></div></div><div class="tile"><div class="cover"></div><div><b>Extensions</b><small>Manage extensions</small></div></div>'],
+More:['More options','<div class="greeting">More</div><div class="tile"><div><b>Tracking</b><small>Track reading progress</small></div></div><div class="tile"><div><b>Download queue</b><small>Manage downloads</small></div></div><div class="tile"><div><b>Settings</b><small>App preferences and configuration</small></div></div>']
+};
+document.querySelectorAll('.nav button').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('.nav button').forEach(b=>b.removeAttribute('aria-current'));btn.setAttribute('aria-current','page');
+ const page=btn.dataset.page;hint.textContent=templates[page][0];view.innerHTML=templates[page][1];screen.scrollTop=0;
+ document.getElementById('navCheck').checked=true;status.textContent='Navigation interaction passed in simulator.';
+}));
+size.addEventListener('change',()=>{const [w,h]=size.value.split('x').map(Number);device.style.width=w+'px';device.style.height=h+'px';label.textContent=w+' × '+h+' · simulated Android viewport';document.getElementById('sizeCheck').checked=true;status.textContent='Viewport changed successfully.';});
+document.getElementById('theme').addEventListener('click',()=>{document.body.classList.toggle('light');document.getElementById('themeCheck').checked=true;status.textContent='Theme toggle interaction passed.';});
+screen.addEventListener('scroll',()=>{if(screen.scrollTop>0)document.getElementById('scrollCheck').checked=true;},{passive:true});
+</script>
+</body></html>
