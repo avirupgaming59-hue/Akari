@@ -18,7 +18,7 @@ This audit separates code that exists from behavior that has actually been exerc
 | Anime playback | No Media3/ExoPlayer/VLC playback implementation or anime playback screens/dependencies found in the inspected app source/build configuration | Not implemented in this branch |
 | Novel reading | EPUB loader and parser exist, but the reader extracts images from EPUB XHTML pages; it does not render EPUB text as a full prose reader | Full novel reading not implemented |
 | Extension API scope | `source-api` models manga, chapters, manga pages and image pages | Not sufficient for anime episodes/streams/subtitles or text-novel chapters |
-| Automated coverage | 12 Kotlin/Java test source files found in the repository tree; instrumentation coverage includes launcher foreground and deep-link sanitizer tests | Insufficient for the requested full-app audit |
+| Automated coverage | 11 Kotlin/Java test source files found in the repository tree; instrumentation coverage includes launcher foreground and deep-link sanitizer tests | Insufficient for the requested full-app audit |
 
 ## Verified code issues fixed on this branch
 
