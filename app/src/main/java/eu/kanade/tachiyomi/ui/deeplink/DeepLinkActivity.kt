@@ -32,11 +32,12 @@ internal object DeepLinkIntentSanitizer {
         }
 
         when (action) {
-            Intent.ACTION_SEARCH,
-            GOOGLE_SEARCH_ACTION,
-            -> {
+            Intent.ACTION_SEARCH, GOOGLE_SEARCH_ACTION -> {
                 safeIntent.action = action
                 incoming.copyStringExtraTo(safeIntent, SearchManager.QUERY)
+                if (action == GOOGLE_SEARCH_ACTION) {
+                    incoming.copyStringExtraTo(safeIntent, Intent.EXTRA_TEXT)
+                }
             }
 
             Intent.ACTION_SEND -> {
