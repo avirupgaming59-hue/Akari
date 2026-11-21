@@ -9,11 +9,10 @@ on:
 
 permissions:
   contents: write
-  workflows: write
 
 jobs:
   import-baseline:
-    name: Copy upstream source history into private AKARI repository
+    name: Import complete Mihon source snapshot into AKARI
     runs-on: ubuntu-latest
     steps:
       - name: Clone the selected Mihon reference branch
@@ -21,9 +20,19 @@ jobs:
           SOURCE_REPOSITORY: avirupgaming59-hue/mihon
           SOURCE_BRANCH: tsuki-development
         run: |
-          git clone --single-branch --branch "$SOURCE_BRANCH" "https://github.com/$SOURCE_REPOSITORY.git" "$RUNNER_TEMP/mihon"
+          git clone --depth 1 --single-branch --branch "$SOURCE_BRANCH" "https://github.com/$SOURCE_REPOSITORY.git" "$RUNNER_TEMP/mihon"
 
-      - name: Push the complete source history to a dedicated baseline branch
+      - name: Prepare a clean AKARI baseline snapshot
+        run: |
+          rm -rf "$RUNNER_TEMP/mihon/.git"
+          rm -rf "$RUNNER_TEMP/mihon/.github/workflows"
+          git -C "$RUNNER_TEMP/mihon" init -b mihon-baseline
+          git -C "$RUNNER_TEMP/mihon" config user.name "AKARI Import Bot"
+          git -C "$RUNNER_TEMP/mihon" config user.email "akari-import-bot@users.noreply.github.com"
+          git -C "$RUNNER_TEMP/mihon" add -A
+          git -C "$RUNNER_TEMP/mihon" commit -m "Import complete Mihon source snapshot"
+
+      - name: Push the baseline branch to the private AKARI repository
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
