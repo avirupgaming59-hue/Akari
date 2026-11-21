@@ -2,31 +2,32 @@ package eu.kanade.tachiyomi.ui.deeplink
 
 import android.app.Activity
 import android.app.SearchManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import eu.kanade.tachiyomi.ui.main.MainActivity
 
-/**
- * Forwards only the small set of public search/preferences intents supported by the app.
- *
- * This activity is exported, so forwarding the incoming Intent itself would also forward
- * attacker-controlled flags, data, ClipData, selectors and arbitrary extras to MainActivity.
- */
 class DeepLinkActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val safeIntent = createSafeMainIntent(intent)
-        if (safeIntent != null) {
-            startActivity(safeIntent)
-        }
+        DeepLinkIntentSanitizer.sanitize(this, intent)?.let(::startActivity)
         finish()
     }
+}
 
-    private fun createSafeMainIntent(incoming: Intent): Intent? {
+/**
+ * Sanitizes intents received by the exported deep-link entry point.
+ *
+ * Never forward the incoming Intent itself: it may contain attacker-controlled flags,
+ * data, ClipData, selectors, categories or arbitrary extras.
+ */
+internal object DeepLinkIntentSanitizer {
+
+    fun sanitize(context: Context, incoming: Intent): Intent? {
         val action = incoming.action ?: return null
-        val safeIntent = Intent(this, MainActivity::class.java).apply {
+        val safeIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
         }
 
@@ -59,10 +60,6 @@ class DeepLinkActivity : Activity() {
         return safeIntent
     }
 
-    /**
-     * Copy only string values. Malformed or unexpected parcelables must not be allowed to
-     * make this exported entry point crash or reach the destination activity.
-     */
     private fun Intent.copyStringExtraTo(destination: Intent, key: String) {
         val value = try {
             getStringExtra(key)
@@ -72,10 +69,8 @@ class DeepLinkActivity : Activity() {
         if (value != null) destination.putExtra(key, value)
     }
 
-    private companion object {
-        const val GOOGLE_SEARCH_ACTION = "com.google.android.gms.actions.SEARCH_ACTION"
-        const val INTENT_SEARCH = "eu.kanade.tachiyomi.SEARCH"
-        const val INTENT_SEARCH_QUERY = "query"
-        const val INTENT_SEARCH_FILTER = "filter"
-    }
+    private const val GOOGLE_SEARCH_ACTION = "com.google.android.gms.actions.SEARCH_ACTION"
+    private const val INTENT_SEARCH = "eu.kanade.tachiyomi.SEARCH"
+    private const val INTENT_SEARCH_QUERY = "query"
+    private const val INTENT_SEARCH_FILTER = "filter"
 }
