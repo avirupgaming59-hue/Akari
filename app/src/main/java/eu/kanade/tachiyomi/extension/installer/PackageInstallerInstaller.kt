@@ -96,13 +96,13 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
         activeSession = null
         scope.launch {
             try {
+                val fileSize = service.getUriSize(entry.uri) ?: throw IllegalStateException()
                 val installParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                installParams.setSize(fileSize)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                 }
                 activeSession = entry to packageInstaller.createSession(installParams)
-                val fileSize = service.getUriSize(entry.uri) ?: throw IllegalStateException()
-                installParams.setSize(fileSize)
 
                 val inputStream = service.contentResolver.openInputStream(entry.uri) ?: throw IllegalStateException()
                 val session = packageInstaller.openSession(activeSession!!.second)
