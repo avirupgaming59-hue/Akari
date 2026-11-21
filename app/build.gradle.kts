@@ -172,8 +172,9 @@ android {
     }
 
     lint {
-        abortOnError = false
-        checkReleaseBuilds = false
+        // CI must fail on actionable lint errors for both debug and release variants.
+        abortOnError = true
+        checkReleaseBuilds = true
     }
 }
 
