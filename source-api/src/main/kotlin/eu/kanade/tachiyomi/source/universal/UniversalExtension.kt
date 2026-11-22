@@ -2,68 +2,31 @@ package eu.kanade.tachiyomi.source.universal
 
 import kotlinx.serialization.Serializable
 
+/** Third-party extension ecosystems catalogued by Akari. Mihon/Tachiyomi are excluded. */
 @Serializable
 enum class ExtensionEcosystem {
-    MIHON,
-    TACHIYOMI,
-    BROWSER_WEB_EXTENSION,
-    WEB_API,
-    JAVASCRIPT,
-    WASM,
-    ANDROID_PACKAGE,
-    IOS_PACKAGE,
-    DESKTOP_PACKAGE,
-    REMOTE_PROTOCOL,
-    UNKNOWN,
+    MANGAYOMI, CLOUDSTREAM, AIDOKU, PAPERBACK, SORA, SUWATTE,
+    ECHO, HAYASE, IREADER, KOTATSU, KOTOTORO, LEGADO, LNREADER,
+    SHOSHETSU, TSUNDOKU, FUTON, USAGI, ANYMEX, DANTOTSU,
+    JAVASCRIPT, TYPESCRIPT, WASM, WEB_API, BROWSER_WEB_EXTENSION,
+    ANDROID_PACKAGE, IOS_PACKAGE, DESKTOP_PACKAGE, REMOTE_PROTOCOL, UNKNOWN,
 }
 
 @Serializable
-enum class HostPlatform {
-    ANDROID,
-    IOS,
-    IPADOS,
-    WINDOWS,
-    MACOS,
-    LINUX,
-    WEB,
-    CHROME,
-    CHROMIUM,
-    FIREFOX,
-    SAFARI,
-    UNKNOWN,
-}
+enum class HostPlatform { ANDROID, IOS, IPADOS, WINDOWS, MACOS, LINUX, WEB, CHROME, CHROMIUM, FIREFOX, SAFARI, UNKNOWN }
 
 @Serializable
 enum class ExtensionCapability {
-    CATALOGUE,
-    SEARCH,
-    METADATA,
-    CHAPTER_LIST,
-    PAGE_RESOLUTION,
-    AUTHENTICATION,
-    FILTERS,
-    DOWNLOAD,
-    READER_HANDOFF,
-    VIDEO_CATALOGUE,
-    VIDEO_PLAYBACK_HANDOFF,
-    NOVEL_CATALOGUE,
-    NOVEL_CONTENT,
+    CATALOGUE, SEARCH, METADATA, CHAPTER_LIST, PAGE_RESOLUTION, AUTHENTICATION,
+    FILTERS, DOWNLOAD, READER_HANDOFF, VIDEO_CATALOGUE, VIDEO_PLAYBACK_HANDOFF,
+    NOVEL_CATALOGUE, NOVEL_CONTENT,
 }
 
 @Serializable
-enum class CompatibilityLevel {
-    NATIVE,
-    BRIDGED,
-    REMOTE,
-    UNSUPPORTED,
-}
+enum class CompatibilityLevel { NATIVE, BRIDGED, REMOTE, UNSUPPORTED }
 
 @Serializable
-data class ExtensionPlatformRequirement(
-    val platform: HostPlatform,
-    val level: CompatibilityLevel,
-    val runtimeId: String? = null,
-)
+data class ExtensionPlatformRequirement(val platform: HostPlatform, val level: CompatibilityLevel, val runtimeId: String? = null)
 
 @Serializable
 data class UniversalExtensionManifest(
@@ -79,22 +42,12 @@ data class UniversalExtensionManifest(
     val repositoryId: String? = null,
 ) {
     fun validate(): List<ManifestIssue> = buildList {
-        if (schemaVersion != CURRENT_SCHEMA_VERSION) {
-            add(ManifestIssue("schemaVersion", "Unsupported manifest schema: $schemaVersion"))
-        }
-        if (!ID_PATTERN.matches(id)) {
-            add(ManifestIssue("id", "ID must be a stable 2-128 character identifier"))
-        }
+        if (schemaVersion != CURRENT_SCHEMA_VERSION) add(ManifestIssue("schemaVersion", "Unsupported manifest schema: $schemaVersion"))
+        if (!ID_PATTERN.matches(id)) add(ManifestIssue("id", "ID must be a stable 2-128 character identifier"))
         if (name.isBlank()) add(ManifestIssue("name", "Name must not be blank"))
-        if (!VERSION_PATTERN.matches(version)) {
-            add(ManifestIssue("version", "Version must use a numeric major.minor.patch form"))
-        }
-        if (platformRequirements.map { it.platform }.distinct().size != platformRequirements.size) {
-            add(ManifestIssue("platformRequirements", "A platform may only be declared once"))
-        }
-        if (permissions.any { it.isBlank() }) {
-            add(ManifestIssue("permissions", "Permission identifiers must not be blank"))
-        }
+        if (!VERSION_PATTERN.matches(version)) add(ManifestIssue("version", "Version must use a numeric major.minor.patch form"))
+        if (platformRequirements.map { it.platform }.distinct().size != platformRequirements.size) add(ManifestIssue("platformRequirements", "A platform may only be declared once"))
+        if (permissions.any { it.isBlank() }) add(ManifestIssue("permissions", "Permission identifiers must not be blank"))
     }
 
     companion object {
@@ -105,16 +58,12 @@ data class UniversalExtensionManifest(
 }
 
 @Serializable
-data class ManifestIssue(
-    val field: String,
-    val message: String,
-)
+data class ManifestIssue(val field: String, val message: String)
 
 data class ExtensionCompatibility(
     val level: CompatibilityLevel,
     val missingCapabilities: Set<ExtensionCapability> = emptySet(),
     val reason: String? = null,
 ) {
-    val isUsable: Boolean
-        get() = level != CompatibilityLevel.UNSUPPORTED && missingCapabilities.isEmpty()
+    val isUsable: Boolean get() = level != CompatibilityLevel.UNSUPPORTED && missingCapabilities.isEmpty()
 }
