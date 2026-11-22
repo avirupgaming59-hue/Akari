@@ -18,7 +18,7 @@ This audit separates code that exists from behavior that has actually been exerc
 | Anime playback | No Media3/ExoPlayer/VLC playback implementation or anime playback screens/dependencies found in the inspected app source/build configuration | Not implemented in this branch |
 | Novel reading | EPUB loader and parser exist, but the reader extracts images from EPUB XHTML pages; it does not render EPUB text as a full prose reader | Full novel reading not implemented |
 | Extension API scope | `source-api` models manga, chapters, manga pages and image pages | Not sufficient for anime episodes/streams/subtitles or text-novel chapters |
-| Automated coverage | 11 Kotlin/Java test source files found in the repository tree; instrumentation coverage includes launcher foreground and deep-link sanitizer tests | Insufficient for the requested full-app audit |
+| Automated coverage | 12 Kotlin/Java test source files found in the repository tree; instrumentation coverage includes launcher foreground and deep-link sanitizer tests | Insufficient for the requested full-app audit |
 
 ## Verified code issues fixed on this branch
 
@@ -31,7 +31,7 @@ This audit separates code that exists from behavior that has actually been exerc
 3. **Shizuku disconnection could silently skip an install.**  
    The installer now marks itself not ready and stops its service on shell disconnection; the install path also fails explicitly if the shell interface is unavailable instead of silently continuing and deleting the temporary APK.
 
-These are targeted source fixes. Their compile/runtime verification is pending the CI runs triggered by the commits.
+These are targeted source fixes. The Android verification workflow completed successfully for the three fix commits (runs 44939640959, 44939660886, and 44939668701). This is CI build/test evidence, not physical-device proof.
 
 ## High-priority implementation gaps
 
@@ -45,7 +45,7 @@ The current EPUB path extracts image assets from XHTML spine pages. That is not 
 The existing Mihon source API is manga-oriented: manga catalogue/search, chapters, and image pages. It cannot directly express anime episodes, stream variants, subtitles, or text-novel chapters. These require a capability-based media contract and adapters; pretending existing APK extensions already support these media types would be incorrect.
 
 ### P1 — Extension store and installer regression suite
-Add tests for legacy and modern index formats, JSON/ProtoBuf/gzip responses, redirect chains/cycles/limits, malformed records, duplicate repositories, refresh failures, signing-key trust, APK signature mismatch, update/downgrade rules, cancellation, package-installer results, Shizuku disconnect, and Android API 30 behavior.
+Add tests for legacy and modern index formats, JSON/ProtoBuf/gzip responses, redirect chains/cycles/limits, malformed records, duplicate repositories, refresh failures, signing-key trust, APK signature mismatch, update/downgrade rules, cancellation, package-installer results, Shizuku disconnect, and Android API 30 behavior. A focused `NetworkExtensionStoreTest` now covers valid, malformed, non-finite, negative and mixed extension-library version values; CI was updated to explicitly run `:data:testDebugUnitTest` as well as app unit tests.
 
 ### P1 — Native UI and reader regression coverage
 The current instrumentation tests do not navigate through the full app. Add deterministic tests for onboarding, all five primary destinations, repository management, extension installation states, source browsing, manga details, reader modes/settings, history, backup/restore, and relevant dialogs/error/empty states.
@@ -65,3 +65,8 @@ Do not mark AKARI complete until:
 - manga and EPUB reader workflows are exercised;
 - native UI traversal is recorded;
 - limitations and source compatibility are documented.
+
+
+## Latest verification note (2026-11-22)
+
+The branch currently includes extension-library version validation and focused unit tests. Workflow run `44982178102` failed twice before either job started: GitHub reported `runner_id: 0` and empty step arrays for both `build-and-unit-test` and `simulator-browser-test`; the API did not provide job logs. Therefore this result does not establish a Kotlin compile or test failure, but it also does not verify the latest commit. The API 30 emulator job was skipped because the build job did not pass. Retry verification after GitHub Actions runners are available.
