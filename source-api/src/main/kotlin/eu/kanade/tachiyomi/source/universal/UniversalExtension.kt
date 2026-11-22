@@ -83,7 +83,7 @@ data class UniversalExtensionManifest(
             add(ManifestIssue("schemaVersion", "Unsupported manifest schema: $schemaVersion"))
         }
         if (!ID_PATTERN.matches(id)) {
-            add(ManifestIssue("id", "ID must be a reverse-DNS or namespaced identifier"))
+            add(ManifestIssue("id", "ID must be a stable 2-128 character identifier"))
         }
         if (name.isBlank()) add(ManifestIssue("name", "Name must not be blank"))
         if (!VERSION_PATTERN.matches(version)) {
@@ -100,7 +100,7 @@ data class UniversalExtensionManifest(
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
         private val ID_PATTERN = Regex("[a-zA-Z0-9][a-zA-Z0-9._-]{1,127}")
-        private val VERSION_PATTERN = Regex("0|[1-9][0-9]*\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:[-+][0-9A-Za-z.-]+)?")
+        private val VERSION_PATTERN = Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:[-+][0-9A-Za-z.-]+)?")
     }
 }
 
