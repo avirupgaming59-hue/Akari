@@ -7,6 +7,8 @@ package eu.kanade.tachiyomi.source.universal
 interface ExtensionAdapter {
     val id: String
     val ecosystem: ExtensionEcosystem
+    val supportedEcosystems: Set<ExtensionEcosystem>
+        get() = setOf(ecosystem)
     val supportedPlatforms: Set<HostPlatform>
 
     fun inspect(manifest: UniversalExtensionManifest, platform: HostPlatform): ExtensionCompatibility
@@ -31,7 +33,7 @@ class ExtensionAdapterRegistry {
         manifest: UniversalExtensionManifest,
         platform: HostPlatform,
     ): List<ExtensionAdapter> = adapters.values.filter {
-        it.ecosystem == manifest.ecosystem && platform in it.supportedPlatforms
+        manifest.ecosystem in it.supportedEcosystems && platform in it.supportedPlatforms
     }
 
     fun resolve(
@@ -67,6 +69,10 @@ data class AdapterResolution(
 class MihonAndroidAdapter : ExtensionAdapter {
     override val id: String = "mihon.android.source-api"
     override val ecosystem: ExtensionEcosystem = ExtensionEcosystem.MIHON
+    override val supportedEcosystems: Set<ExtensionEcosystem> = setOf(
+        ExtensionEcosystem.MIHON,
+        ExtensionEcosystem.TACHIYOMI,
+    )
     override val supportedPlatforms: Set<HostPlatform> = setOf(HostPlatform.ANDROID)
 
     override fun inspect(
@@ -92,3 +98,8 @@ class MihonAndroidAdapter : ExtensionAdapter {
         )
     }
 }
+
+fun createDefaultExtensionAdapterRegistry(): ExtensionAdapterRegistry =
+    ExtensionAdapterRegistry().apply {
+        register(MihonAndroidAdapter())
+    }
