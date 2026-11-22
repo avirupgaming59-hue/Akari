@@ -57,12 +57,10 @@ workflows:
           java -version
           ./gradlew --version
 
-      - name: Build APKs and run unit tests
+      - name: Run unit tests
         script: |
           set -euo pipefail
           ./gradlew --no-daemon --stacktrace \
-            :app:assembleDebug \
-            :app:assembleRelease \
             :app:testDebugUnitTest \
             :data:testDebugUnitTest
 
@@ -77,6 +75,13 @@ workflows:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
           node tools/akari-device-simulator/test.mjs
+
+      - name: Build verified Debug and Release APKs
+        script: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace \
+            :app:assembleDebug \
+            :app:assembleRelease
 
     artifacts:
       - app/build/outputs/apk/**/*.apk
