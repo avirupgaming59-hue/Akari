@@ -50,7 +50,7 @@ class NetworkExtensionStoreTest {
         listOf("", "not-a-version", "NaN", "Infinity", "-Infinity", "-1").forEach { version ->
             NetworkExtensionStore.ExtensionList(listOf(extension(version)))
                 .toAvailableExtensions(store)
-                .shouldBeEmpty()
+                .size shouldBe 0
         }
     }
 
