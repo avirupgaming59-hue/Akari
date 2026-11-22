@@ -1,0 +1,52 @@
+workflows:
+  akari-android-verify:
+    name: AKARI Android build and verification
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    environment:
+      java: 21
+      node: 20
+
+    scripts:
+      - name: Configure Android SDK
+        script: |
+          set -euo pipefail
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Verify Gradle wrapper
+        script: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          java -version
+          ./gradlew --version
+
+      - name: Build APKs and run unit tests
+        script: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace \
+            :app:assembleDebug \
+            :app:assembleRelease \
+            :app:testDebugUnitTest \
+            :data:testDebugUnitTest
+
+      - name: Run Android lint
+        script: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace :app:lintDebug :app:lintRelease
+
+      - name: Run browser simulator smoke test
+        script: |
+          set -euo pipefail
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node tools/akari-device-simulator/test.mjs
+
+    artifacts:
+      - app/build/outputs/apk/**/*.apk
+      - app/build/reports/**/*
+      - app/build/test-results/**/*
+      - app/build/outputs/androidTest-results/**/*
+      - app/build/reports/androidTests/**/*
