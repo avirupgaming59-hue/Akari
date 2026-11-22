@@ -1,34 +1,96 @@
 {
-  "catalogVersion":1,
-  "catalogName":"Akari Third-Party Extension Ecosystems",
-  "policy":{"mihonTachiyomiIncluded":false,"adultContentRepositoriesIncluded":false,"executionEnabledByCatalogEntry":false},
-  "ecosystems":[
-    {"id":"MANGAYOMI","name":"Mangayomi","platforms":["ANDROID","IOS"],"content":["MANGA","ANIME","NOVEL"],"packageTypes":["DART","JAVASCRIPT"],"status":"catalogued","repositories":[
-      {"id":"mangayomi-m2k3a-manga","url":"https://m2k3a.github.io/mangayomi-extensions/index.json","catalogues":["MANGA"]},
-      {"id":"mangayomi-m2k3a-anime","url":"https://m2k3a.github.io/mangayomi-extensions/anime_index.json","catalogues":["ANIME"]},
-      {"id":"mangayomi-m2k3a-novel","url":"https://m2k3a.github.io/mangayomi-extensions/novel_index.json","catalogues":["NOVEL"]},
-      {"id":"mangayomi-swakshan-manga","url":"https://raw.githubusercontent.com/Swakshan/mangayomi-swak-extensions/refs/heads/main/index.json","catalogues":["MANGA"]},
-      {"id":"mangayomi-swakshan-anime","url":"https://raw.githubusercontent.com/Swakshan/mangayomi-swak-extensions/refs/heads/main/anime_index.json","catalogues":["ANIME"]},
-      {"id":"mangayomi-swakshan-novel","url":"https://raw.githubusercontent.com/Swakshan/mangayomi-swak-extensions/refs/heads/main/novel_index.json","catalogues":["NOVEL"]}
-    ]},
-    {"id":"CLOUDSTREAM","name":"Cloudstream","platforms":["ANDROID"],"content":["VIDEO"],"packageTypes":["KOTLIN"],"status":"catalogued","repositories":[]},
-    {"id":"AIDOKU","name":"Aidoku","platforms":["IOS","IPADOS"],"content":["MANGA"],"packageTypes":["SWIFT","WASM"],"status":"catalogued","repositories":[]},
-    {"id":"PAPERBACK","name":"Paperback","platforms":["IOS","IPADOS"],"content":["MANGA"],"packageTypes":["TYPESCRIPT"],"status":"catalogued","repositories":[]},
-    {"id":"SORA","name":"Sora","platforms":["IOS","IPADOS"],"content":["MANGA"],"packageTypes":["APP_SPECIFIC"],"status":"catalogued","repositories":[]},
-    {"id":"SUWATTE","name":"Suwatte","platforms":["IOS","IPADOS"],"content":["MANGA"],"packageTypes":["JAVASCRIPT"],"status":"catalogued","repositories":[]},
-    {"id":"ECHO","name":"Echo","platforms":["ANDROID"],"content":["VIDEO"],"packageTypes":["APK","EAPK"],"status":"catalogued","repositories":[]},
-    {"id":"HAYASE","name":"Hayase","platforms":["ANDROID"],"content":["VIDEO"],"packageTypes":["APP_SPECIFIC"],"status":"catalogued","repositories":[]},
-    {"id":"IREADER","name":"IReader","platforms":["ANDROID"],"content":["MANGA"],"packageTypes":["APP_SPECIFIC"],"status":"catalogued","repositories":[]},
-    {"id":"KOTATSU","name":"Kotatsu","platforms":["ANDROID"],"content":["MANGA"],"packageTypes":["APP_SPECIFIC"],"status":"catalogued","repositories":[]},
-    {"id":"KOTOTORO","name":"Kototoro","platforms":["ANDROID"],"content":["MANGA"],"packageTypes":["APP_SPECIFIC"],"status":"catalogued","repositories":[]},
-    {"id":"LEGADO","name":"Legado","platforms":["ANDROID"],"content":["NOVEL"],"packageTypes":["RULES"],"status":"catalogued","repositories":[]},
-    {"id":"LNREADER","name":"LNReader","platforms":["ANDROID"],"content":["NOVEL"],"packageTypes":["JAVASCRIPT"],"status":"catalogued","repositories":[]},
-    {"id":"SHOSHETSU","name":"Shosetsu","platforms":["ANDROID"],"content":["NOVEL"],"packageTypes":["APP_SPECIFIC"],"status":"catalogued","repositories":[]},
-    {"id":"TSUNDOKU","name":"Tsundoku","platforms":["ANDROID"],"content":["NOVEL"],"packageTypes":["APP_SPECIFIC"],"status":"catalogued","repositories":[]},
-    {"id":"FUTON","name":"Futon","platforms":["ANDROID"],"content":["MANGA"],"packageTypes":["APP_SPECIFIC"],"status":"catalogued","repositories":[]},
-    {"id":"USAGI","name":"Usagi","platforms":["ANDROID"],"content":["MANGA"],"packageTypes":["APP_SPECIFIC"],"status":"catalogued","repositories":[]},
-    {"id":"ANYMEX","name":"Anymex","platforms":["ANDROID"],"content":["MANGA","ANIME"],"packageTypes":["APP_SPECIFIC"],"status":"catalogued","repositories":[]},
-    {"id":"DANTOTSU","name":"Dantotsu","platforms":["ANDROID"],"content":["ANIME","MANGA"],"packageTypes":["APP_SPECIFIC"],"status":"catalogued","repositories":[]}
+  "catalogVersion": 2,
+  "catalogName": "Akari Third-Party Extension Ecosystems",
+  "policy": {
+    "mihonTachiyomiIncluded": false,
+    "adultContentRepositoriesIncluded": false,
+    "executionEnabledByCatalogEntry": false,
+    "catalogueEntriesVisibleBeforeSafetyReview": false,
+    "mixedCataloguesRequireFiltering": true
+  },
+  "ecosystems": [
+    {
+      "id": "MANGAYOMI",
+      "name": "Mangayomi",
+      "platforms": ["ANDROID", "IOS"],
+      "content": ["MANGA", "ANIME", "NOVEL"],
+      "packageTypes": ["DART", "JAVASCRIPT"],
+      "status": "catalogued",
+      "repositories": [
+        {"id": "mangayomi-m2k3a-manga", "url": "https://m2k3a.github.io/mangayomi-extensions/index.json", "catalogues": ["MANGA"], "discoveryEnabled": false, "contentReviewStatus": "filter_before_display"},
+        {"id": "mangayomi-m2k3a-anime", "url": "https://m2k3a.github.io/mangayomi-extensions/anime_index.json", "catalogues": ["ANIME"], "discoveryEnabled": false, "contentReviewStatus": "filter_before_display"},
+        {"id": "mangayomi-m2k3a-novel", "url": "https://m2k3a.github.io/mangayomi-extensions/novel_index.json", "catalogues": ["NOVEL"], "discoveryEnabled": false, "contentReviewStatus": "filter_before_display"},
+        {"id": "mangayomi-swakshan-manga", "url": "https://raw.githubusercontent.com/Swakshan/mangayomi-swak-extensions/refs/heads/main/index.json", "catalogues": ["MANGA"], "discoveryEnabled": false, "contentReviewStatus": "filter_before_display"},
+        {"id": "mangayomi-swakshan-anime", "url": "https://raw.githubusercontent.com/Swakshan/mangayomi-swak-extensions/refs/heads/main/anime_index.json", "catalogues": ["ANIME"], "discoveryEnabled": false, "contentReviewStatus": "filter_before_display"},
+        {"id": "mangayomi-swakshan-novel", "url": "https://raw.githubusercontent.com/Swakshan/mangayomi-swak-extensions/refs/heads/main/novel_index.json", "catalogues": ["NOVEL"], "discoveryEnabled": false, "contentReviewStatus": "filter_before_display"}
+      ]
+    },
+    {"id": "CLOUDSTREAM", "name": "Cloudstream", "platforms": ["ANDROID"], "content": ["VIDEO"], "packageTypes": ["KOTLIN"], "status": "catalogued", "repositories": []},
+    {"id": "AIDOKU", "name": "Aidoku", "platforms": ["IOS", "IPADOS"], "content": ["MANGA"], "packageTypes": ["SWIFT", "WASM"], "status": "catalogued", "repositories": []},
+    {"id": "PAPERBACK", "name": "Paperback", "platforms": ["IOS", "IPADOS"], "content": ["MANGA"], "packageTypes": ["TYPESCRIPT"], "status": "catalogued", "repositories": []},
+    {"id": "SORA", "name": "Sora", "platforms": ["IOS", "IPADOS"], "content": ["MANGA"], "packageTypes": ["APP_SPECIFIC"], "status": "catalogued", "repositories": []},
+    {"id": "SUWATTE", "name": "Suwatte", "platforms": ["IOS", "IPADOS"], "content": ["MANGA"], "packageTypes": ["JAVASCRIPT"], "status": "catalogued", "repositories": []},
+    {"id": "ECHO", "name": "Echo", "platforms": ["ANDROID"], "content": ["VIDEO"], "packageTypes": ["APK", "EAPK"], "status": "catalogued", "repositories": []},
+    {"id": "HAYASE", "name": "Hayase", "platforms": ["ANDROID"], "content": ["VIDEO"], "packageTypes": ["APP_SPECIFIC"], "status": "catalogued", "repositories": []},
+    {"id": "IREADER", "name": "IReader", "platforms": ["ANDROID"], "content": ["MANGA"], "packageTypes": ["APP_SPECIFIC"], "status": "catalogued", "repositories": []},
+    {"id": "KOTATSU", "name": "Kotatsu", "platforms": ["ANDROID"], "content": ["MANGA"], "packageTypes": ["APP_SPECIFIC"], "status": "catalogued", "repositories": []},
+    {"id": "KOTOTORO", "name": "Kototoro", "platforms": ["ANDROID"], "content": ["MANGA"], "packageTypes": ["APP_SPECIFIC"], "status": "catalogued", "repositories": []},
+    {"id": "LEGADO", "name": "Legado", "platforms": ["ANDROID"], "content": ["NOVEL"], "packageTypes": ["RULES"], "status": "catalogued", "repositories": []},
+    {"id": "LNREADER", "name": "LNReader", "platforms": ["ANDROID"], "content": ["NOVEL"], "packageTypes": ["JAVASCRIPT"], "status": "catalogued", "repositories": []},
+    {"id": "SHOSETSU", "name": "Shosetsu", "platforms": ["ANDROID"], "content": ["NOVEL"], "packageTypes": ["APP_SPECIFIC"], "status": "catalogued", "repositories": []},
+    {"id": "TSUNDOKU", "name": "Tsundoku", "platforms": ["ANDROID"], "content": ["NOVEL"], "packageTypes": ["APP_SPECIFIC"], "status": "catalogued", "repositories": []},
+    {"id": "FUTON", "name": "Futon", "platforms": ["ANDROID"], "content": ["MANGA"], "packageTypes": ["APP_SPECIFIC"], "status": "catalogued", "repositories": []},
+    {"id": "USAGI", "name": "Usagi", "platforms": ["ANDROID"], "content": ["MANGA"], "packageTypes": ["APP_SPECIFIC"], "status": "catalogued", "repositories": []},
+    {"id": "ANYMEX", "name": "Anymex", "platforms": ["ANDROID"], "content": ["MANGA", "ANIME"], "packageTypes": ["APP_SPECIFIC"], "status": "catalogued", "repositories": []},
+    {"id": "DANTOTSU", "name": "Dantotsu", "platforms": ["ANDROID"], "content": ["ANIME", "MANGA"], "packageTypes": ["APP_SPECIFIC"], "status": "catalogued", "repositories": []},
+    {
+      "id": "GRIMOIRE",
+      "name": "Grimoire",
+      "platforms": ["ANDROID"],
+      "content": ["NOVEL"],
+      "packageTypes": ["ANDROID_APK"],
+      "extensionModel": "separate APK installed by Android and discovered through PackageManager",
+      "upstreamProjectUrl": "https://github.com/Operation-Grimoire/grimoire",
+      "extensionProjectUrl": "https://github.com/Operation-Grimoire/grimoire-extensions",
+      "status": "catalogued",
+      "repositoryReviewStatus": "pending_content_safety_review",
+      "discoveryEnabled": false,
+      "repositories": []
+    },
+    {
+      "id": "MIRUTIME",
+      "name": "MiruTime",
+      "platforms": ["ANDROID"],
+      "content": ["MANGA", "NOVEL", "VIDEO"],
+      "packageTypes": ["LUA"],
+      "extensionModel": "Lua source plugins installed from a repository or local file",
+      "upstreamProjectUrl": "https://github.com/HnDK0/MiruTime",
+      "extensionProjectUrl": "https://github.com/HnDK0/external-sources",
+      "status": "catalogued",
+      "repositoryReviewStatus": "pending_content_safety_review",
+      "discoveryEnabled": false,
+      "repositories": []
+    },
+    {
+      "id": "SEANIME",
+      "name": "Seanime",
+      "platforms": ["DESKTOP", "WEB"],
+      "content": ["ANIME", "MANGA"],
+      "packageTypes": ["JAVASCRIPT"],
+      "extensionModel": "JavaScript providers and plugins distributed through marketplace manifests",
+      "upstreamProjectUrl": "https://github.com/Seanime/Seanime",
+      "extensionProjectUrl": "https://github.com/AleBoss72/seanime",
+      "status": "catalogued",
+      "repositoryReviewStatus": "pending_content_safety_review",
+      "discoveryEnabled": false,
+      "repositories": []
+    }
   ],
-  "source":{"name":"Wotaku extension directory","url":"https://wotaku.wiki/ext/","mangayomiUrl":"https://wotaku.wiki/ext/mangayomi","iosUrl":"https://wotaku.wiki/ext/ios","miscUrl":"https://wotaku.wiki/ext/misc"}
+  "source": {
+    "name": "Wotaku extension directory",
+    "url": "https://wotaku.wiki/ext/",
+    "mangayomiUrl": "https://wotaku.wiki/ext/mangayomi",
+    "iosUrl": "https://wotaku.wiki/ext/ios",
+    "miscUrl": "https://wotaku.wiki/ext/misc"
+  }
 }
