@@ -96,7 +96,9 @@ data class NetworkExtensionStore(
 fun ExtensionList.toAvailableExtensions(store: ExtensionStore): List<TachiyomiExtension.Available> {
     return extensions.mapNotNull { extension ->
         // A malformed version string must not make every valid extension in this store disappear.
-        val libVersion = extension.extensionLib.toDoubleOrNull() ?: return@mapNotNull null
+        val libVersion = extension.extensionLib.toDoubleOrNull()
+            ?.takeIf { it.isFinite() && it >= 0.0 }
+            ?: return@mapNotNull null
         val lang = extension.sources.map { it.language }.toSet()
         TachiyomiExtension.Available(
             name = extension.name,
