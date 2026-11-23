@@ -11,7 +11,6 @@ import eu.kanade.tachiyomi.source.universal.RepositoryAddResult
 import eu.kanade.tachiyomi.source.universal.RepositoryTrust
 import eu.kanade.tachiyomi.source.universal.UniversalRepository
 import eu.kanade.tachiyomi.source.universal.UniversalRepositoryManifest
-import java.util.Locale
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
