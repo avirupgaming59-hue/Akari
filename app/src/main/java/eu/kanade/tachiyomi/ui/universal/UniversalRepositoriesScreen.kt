@@ -61,6 +61,10 @@ fun UniversalRepositoriesScreen() {
                 "Add HTTPS repository metadata sources. New repositories are disabled until you explicitly trust them. This does not install or run foreign APKs.",
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
+            Text(
+                "Native adapters: " + preferences.adapterRegistry.all().joinToString { it.id },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
             message?.let {
                 Text(it, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
