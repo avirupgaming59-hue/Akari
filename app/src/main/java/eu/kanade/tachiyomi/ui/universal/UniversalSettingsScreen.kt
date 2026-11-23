@@ -15,33 +15,44 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.source.universal.AkariSettingsValidator
 import eu.kanade.tachiyomi.source.universal.AkariUniversalSettings
 import eu.kanade.tachiyomi.source.universal.MangaReadingMode
 import eu.kanade.tachiyomi.source.universal.NovelScrollMode
+import mihon.app.di.appGraph
+import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.UniversalRepositoriesRoute
+import tachiyomi.presentation.core.util.collectAsState
 
-/**
- * Shared settings surface for Akari's manga, novel, video, and extension systems.
- * The app navigation graph must expose this composable as the Universal Settings entry.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UniversalSettingsScreen(
-    settings: AkariUniversalSettings,
-    onSettingsChange: (AkariUniversalSettings) -> Unit,
-    onNavigateUp: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun UniversalSettingsScreen() {
+    val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    val settingsPreference = remember { context.appGraph.akariUniversalPreferences.settings }
+    val settings by settingsPreference.collectAsState()
+    val onSettingsChange: (AkariUniversalSettings) -> Unit = { updated ->
+        settingsPreference.set(AkariSettingsValidator.normalize(updated))
+    }
+
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text("Universal Settings") },
                 navigationIcon = {
-                    TextButton(onClick = onNavigateUp) { Text("Back") }
+                    TextButton(onClick = navigator::pop) { Text("Back") }
+                },
+                actions = {
+                    TextButton(onClick = { navigator.push(UniversalRepositoriesRoute) }) {
+                        Text("Repositories")
+                    }
                 },
             )
         },
@@ -58,144 +69,91 @@ fun UniversalSettingsScreen(
                     title = "Continuous vertical reading",
                     checked = settings.manga.readingMode == MangaReadingMode.CONTINUOUS_VERTICAL,
                     onCheckedChange = { enabled ->
-                        onSettingsChange(
-                            settings.copy(
-                                manga = settings.manga.copy(
-                                    readingMode = if (enabled) MangaReadingMode.CONTINUOUS_VERTICAL else MangaReadingMode.PAGED,
-                                ),
-                            ),
-                        )
+                        onSettingsChange(settings.copy(manga = settings.manga.copy(
+                            readingMode = if (enabled) MangaReadingMode.CONTINUOUS_VERTICAL else MangaReadingMode.PAGED,
+                        )))
                     },
                 )
-                SettingSwitch(
-                    title = "Dual-page mode",
-                    checked = settings.manga.dualPage,
-                    onCheckedChange = { enabled ->
-                        onSettingsChange(settings.copy(manga = settings.manga.copy(dualPage = enabled)))
-                    },
-                )
-                SettingSwitch(
-                    title = "Crop page borders",
-                    checked = settings.manga.cropBorders,
-                    onCheckedChange = { enabled ->
-                        onSettingsChange(settings.copy(manga = settings.manga.copy(cropBorders = enabled)))
-                    },
-                )
-                SettingSwitch(
-                    title = "Keep screen on while reading",
-                    checked = settings.manga.keepScreenOn,
-                    onCheckedChange = { enabled ->
-                        onSettingsChange(settings.copy(manga = settings.manga.copy(keepScreenOn = enabled)))
-                    },
-                )
+                SettingSwitch("Dual-page mode", settings.manga.dualPage) {
+                    onSettingsChange(settings.copy(manga = settings.manga.copy(dualPage = it)))
+                }
+                SettingSwitch("Crop page borders", settings.manga.cropBorders) {
+                    onSettingsChange(settings.copy(manga = settings.manga.copy(cropBorders = it)))
+                }
+                SettingSwitch("Keep screen on while reading", settings.manga.keepScreenOn) {
+                    onSettingsChange(settings.copy(manga = settings.manga.copy(keepScreenOn = it)))
+                }
             }
-
             item { HorizontalDivider() }
-
             item {
                 SectionTitle("Novel & Light Novel Reader")
                 SettingSwitch(
-                    title = "Continuous scrolling",
-                    checked = settings.novel.scrollMode == NovelScrollMode.CONTINUOUS,
-                    onCheckedChange = { enabled ->
-                        onSettingsChange(
-                            settings.copy(
-                                novel = settings.novel.copy(
-                                    scrollMode = if (enabled) NovelScrollMode.CONTINUOUS else NovelScrollMode.PAGED,
-                                ),
-                            ),
-                        )
-                    },
-                )
-                SettingSwitch(
-                    title = "Justify text",
-                    checked = settings.novel.textAlignmentJustified,
-                    onCheckedChange = { enabled ->
-                        onSettingsChange(settings.copy(novel = settings.novel.copy(textAlignmentJustified = enabled)))
-                    },
-                )
+                    "Continuous scrolling",
+                    settings.novel.scrollMode == NovelScrollMode.CONTINUOUS,
+                ) {
+                    onSettingsChange(settings.copy(novel = settings.novel.copy(
+                        scrollMode = if (it) NovelScrollMode.CONTINUOUS else NovelScrollMode.PAGED,
+                    )))
+                }
+                SettingSwitch("Justify text", settings.novel.textAlignmentJustified) {
+                    onSettingsChange(settings.copy(novel = settings.novel.copy(textAlignmentJustified = it)))
+                }
                 Text("Font size: ${settings.novel.fontSizeSp} sp", modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
                 Slider(
                     value = settings.novel.fontSizeSp.toFloat(),
-                    onValueChange = { value ->
-                        onSettingsChange(
-                            AkariSettingsValidator.normalize(
-                                settings.copy(novel = settings.novel.copy(fontSizeSp = value.toInt())),
-                            ),
-                        )
+                    onValueChange = {
+                        onSettingsChange(AkariSettingsValidator.normalize(
+                            settings.copy(novel = settings.novel.copy(fontSizeSp = it.toInt())),
+                        ))
                     },
                     valueRange = 10f..48f,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
-
             item { HorizontalDivider() }
-
             item {
                 SectionTitle("Anime & Video Player")
-                SettingSwitch(
-                    title = "Auto-play next episode",
-                    checked = settings.video.autoPlayNextEpisode,
-                    onCheckedChange = { enabled ->
-                        onSettingsChange(settings.copy(video = settings.video.copy(autoPlayNextEpisode = enabled)))
-                    },
+                SettingSwitch("Auto-play next episode", settings.video.autoPlayNextEpisode) {
+                    onSettingsChange(settings.copy(video = settings.video.copy(autoPlayNextEpisode = it)))
+                }
+                SettingSwitch("Enable subtitles", settings.video.subtitlesEnabled) {
+                    onSettingsChange(settings.copy(video = settings.video.copy(subtitlesEnabled = it)))
+                }
+                SettingSwitch("Remember playback position", settings.video.rememberPlaybackPosition) {
+                    onSettingsChange(settings.copy(video = settings.video.copy(rememberPlaybackPosition = it)))
+                }
+                Text(
+                    "Default playback speed: ${"%.2f".format(settings.video.defaultPlaybackSpeed)}×",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 )
-                SettingSwitch(
-                    title = "Enable subtitles",
-                    checked = settings.video.subtitlesEnabled,
-                    onCheckedChange = { enabled ->
-                        onSettingsChange(settings.copy(video = settings.video.copy(subtitlesEnabled = enabled)))
-                    },
-                )
-                SettingSwitch(
-                    title = "Remember playback position",
-                    checked = settings.video.rememberPlaybackPosition,
-                    onCheckedChange = { enabled ->
-                        onSettingsChange(settings.copy(video = settings.video.copy(rememberPlaybackPosition = enabled)))
-                    },
-                )
-                Text("Default playback speed: ${"%.2f".format(settings.video.defaultPlaybackSpeed)}×", modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
                 Slider(
                     value = settings.video.defaultPlaybackSpeed,
-                    onValueChange = { value ->
-                        onSettingsChange(
-                            AkariSettingsValidator.normalize(
-                                settings.copy(video = settings.video.copy(defaultPlaybackSpeed = value)),
-                            ),
-                        )
+                    onValueChange = {
+                        onSettingsChange(AkariSettingsValidator.normalize(
+                            settings.copy(video = settings.video.copy(defaultPlaybackSpeed = it)),
+                        ))
                     },
                     valueRange = 0.25f..3f,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
-
             item { HorizontalDivider() }
-
             item {
-                SectionTitle("Universal Extensions & Repositories")
-                SettingSwitch(
-                    title = "Show incompatible extensions",
-                    checked = settings.extensions.showIncompatibleExtensions,
-                    onCheckedChange = { enabled ->
-                        onSettingsChange(settings.copy(extensions = settings.extensions.copy(showIncompatibleExtensions = enabled)))
-                    },
-                )
-                SettingSwitch(
-                    title = "Check repositories for updates on launch",
-                    checked = settings.extensions.checkRepositoryUpdatesOnLaunch,
-                    onCheckedChange = { enabled ->
-                        onSettingsChange(settings.copy(extensions = settings.extensions.copy(checkRepositoryUpdatesOnLaunch = enabled)))
-                    },
-                )
-                SettingSwitch(
-                    title = "Automatically update extensions",
-                    checked = settings.extensions.autoUpdateExtensions,
-                    onCheckedChange = { enabled ->
-                        onSettingsChange(settings.copy(extensions = settings.extensions.copy(autoUpdateExtensions = enabled)))
-                    },
-                )
+                SectionTitle("Universal Extensions")
+                SettingSwitch("Show incompatible extensions", settings.extensions.showIncompatibleExtensions) {
+                    onSettingsChange(settings.copy(extensions = settings.extensions.copy(showIncompatibleExtensions = it)))
+                }
+                SettingSwitch("Check repositories for updates on launch", settings.extensions.checkRepositoryUpdatesOnLaunch) {
+                    onSettingsChange(settings.copy(extensions = settings.extensions.copy(checkRepositoryUpdatesOnLaunch = it)))
+                }
+                SettingSwitch("Automatically update extensions", settings.extensions.autoUpdateExtensions) {
+                    onSettingsChange(settings.copy(extensions = settings.extensions.copy(autoUpdateExtensions = it)))
+                }
+                TextButton(onClick = { navigator.push(UniversalRepositoriesRoute) }) {
+                    Text("Manage repositories")
+                }
                 Text(
-                    "Repositories require explicit trust. Imported settings cannot enable third-party code execution or adult content.",
+                    "Repositories start disabled. Trust is a separate, explicit action. Third-party code execution and adult content remain disabled.",
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                 )
             }
@@ -205,10 +163,7 @@ fun UniversalSettingsScreen(
 
 @Composable
 private fun SectionTitle(title: String) {
-    Text(
-        text = title,
-        modifier = Modifier.padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 4.dp),
-    )
+    Text(title, modifier = Modifier.padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 4.dp))
 }
 
 @Composable
