@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 /** Extension ecosystems Akari can catalogue and progressively bridge through reviewed adapters. */
 @Serializable
 enum class ExtensionEcosystem {
+    MIHON, TACHIYOMI, ANIYOMI, FUSHI, SCANCORE, TSUKI,
     MANGAYOMI, CLOUDSTREAM, AIDOKU, PAPERBACK, SORA, SUWATTE,
     ECHO, HAYASE, IREADER, KOTATSU, KOTOTORO, LEGADO, LNREADER,
     SHOSETSU, TSUNDOKU, FUTON, USAGI, ANYMEX, DANTOTSU,
