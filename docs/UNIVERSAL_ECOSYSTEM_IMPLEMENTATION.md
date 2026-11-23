@@ -7,8 +7,9 @@
 - Universal Settings is connected to the app's Navigation 3 graph and exposed from the main Settings list.
 - Repository management UI supports adding HTTPS repository metadata URLs, duplicate detection, explicit trust, revocation, and removal.
 - Repository metadata is persisted locally. New entries start unverified and disabled.
-- A bounded JSON repository-index parser validates schema, manifests, duplicate IDs/URLs, and a 1 MB input limit.
+- A bounded HTTPS index client rejects HTTPS downgrade redirects, limits streamed responses to 1 MB, validates the JSON schema, and imports discovered repository metadata as untrusted and disabled.
 - A reviewed native Mihon APK adapter is registered against the existing Mihon-derived ExtensionManager/ExtensionLoader path. Existing APK signature and user-trust checks remain authoritative.
+- Repository sync preserves coroutine cancellation and re-checks repository trust/enablement after the network request before importing results.
 - Adapter registry rejects compatibility claims unless an actual adapter is registered.
 - Unit tests cover settings normalization, repository validation/trust lifecycle, index parsing, and adapter matching.
 
@@ -20,11 +21,12 @@ Akari does not execute arbitrary APK/DEX/JavaScript/WASM packages because a repo
 
 ## Remaining work before a release
 
-1. Implement repository index network fetching and a full extension-catalogue index format; current repository UI stores and manages source metadata but does not sync remote catalogue contents.
+1. Define and implement an extension-catalogue manifest schema (distinct from the repository-directory index) and connect it to Mihon's existing available-extension catalogue without bypassing package-signature checks.
 2. Add cryptographic repository index signature verification and key rotation/revocation policy.
-3. Implement and test adapters for additional ecosystems one at a time.
-4. Connect novel and video settings to actual reader/player implementations as those modules are added.
-5. Run full Gradle checks, lint, unit tests, and a signed Android build; no successful build or APK artifact has been verified for this branch.
+3. Implement and test adapters for additional ecosystems one at a time. An ecosystem enum entry is only a declaration; it is not a working adapter.
+4. Implement a real novel/light-novel ingestion and reading pipeline (local EPUB/HTML/TXT import, parsing, bookmarks/progress, and reader UI). Current novel preferences are stored and editable but do not power a novel reader.
+5. Implement a real anime/video pipeline (catalogue/source abstraction, playback using a supported media engine, subtitles, playback progress, and episode navigation). Current video preferences are stored and editable but do not power a video player.
+6. Run full Gradle checks, lint, unit tests, and a signed Android build. The latest GitHub Actions run failed, and its job logs were unavailable through the connected GitHub access; no successful build or APK artifact has been verified.
 
 ## Attribution
 
