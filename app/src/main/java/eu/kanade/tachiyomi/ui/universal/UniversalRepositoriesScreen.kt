@@ -49,7 +49,7 @@ fun UniversalRepositoriesScreen() {
         topBar = {
             TopAppBar(
                 title = { Text("Universal Repositories") },
-                navigationIcon = { TextButton(onClick = navigator::pop) { Text("Back") } },
+                navigationIcon = { TextButton(onClick = { navigator.pop() }) { Text("Back") } },
                 actions = { TextButton(onClick = { showAddDialog = true }) { Text("Add") } },
             )
         },
