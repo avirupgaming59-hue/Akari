@@ -43,6 +43,8 @@ import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.more.OnboardingScreen
 import eu.kanade.tachiyomi.ui.stats.StatsScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
+import eu.kanade.tachiyomi.ui.universal.UniversalSettingsScreen
+import eu.kanade.tachiyomi.ui.universal.UniversalRepositoriesScreen
 import mihon.feature.migration.config.MigrationConfigScreen
 import mihon.feature.migration.list.MigrationListScreen
 import mihon.feature.support.SupportUsScreen
@@ -140,6 +142,12 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<SettingsMainScreen>(metadata = TwoPaneSettingsScene.listPane()) {
         SettingsMainScreen.Content()
+    }
+    entry<UniversalSettingsRoute>(metadata = TwoPaneSettingsScene.fullScreen()) {
+        UniversalSettingsScreen()
+    }
+    entry<UniversalRepositoriesRoute>(metadata = TwoPaneSettingsScene.fullScreen()) {
+        UniversalRepositoriesScreen()
     }
     entry<StatsRoute> {
         StatsScreen()
