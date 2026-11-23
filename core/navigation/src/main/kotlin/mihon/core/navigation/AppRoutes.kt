@@ -142,3 +142,9 @@ data object SettingsSearchRoute : NavKey
 data object WorkerInfoRoute : NavKey {
     const val TITLE = "Worker info"
 }
+
+@kotlinx.serialization.Serializable
+data object UniversalSettingsRoute : NavKey
+
+@kotlinx.serialization.Serializable
+data object UniversalRepositoriesRoute : NavKey
