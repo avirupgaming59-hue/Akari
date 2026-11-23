@@ -2,7 +2,7 @@ package eu.kanade.tachiyomi.source.universal
 
 import kotlinx.serialization.Serializable
 
-/** Third-party extension ecosystems catalogued by Akari. Mihon/Tachiyomi are excluded. */
+/** Extension ecosystems Akari can catalogue and progressively bridge through reviewed adapters. */
 @Serializable
 enum class ExtensionEcosystem {
     MANGAYOMI, CLOUDSTREAM, AIDOKU, PAPERBACK, SORA, SUWATTE,
@@ -31,7 +31,7 @@ enum class ExtensionPackageFormat {
 
 @Serializable
 enum class ExtensionCapability {
-    CATALOGUE, SEARCH, METADATA, CHAPTER_LIST, PAGE_RESOLUTION, AUTHENTICATION,
+    CATALOGUE, MANGA_CATALOGUE, COMIC_CATALOGUE, SEARCH, METADATA, CHAPTER_LIST, PAGE_RESOLUTION, AUTHENTICATION,
     FILTERS, DOWNLOAD, READER_HANDOFF, VIDEO_CATALOGUE, VIDEO_PLAYBACK_HANDOFF,
     NOVEL_CATALOGUE, NOVEL_CONTENT, ANIME_CATALOGUE, VIDEO_STREAM_RESOLUTION,
     SUBTITLE_TRACKS,
