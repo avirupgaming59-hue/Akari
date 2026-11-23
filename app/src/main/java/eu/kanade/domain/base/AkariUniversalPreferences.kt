@@ -103,7 +103,7 @@ class AkariUniversalPreferences(
      * No extension payload is downloaded or executed by this operation.
      */
     suspend fun syncRepositoryIndex(id: String): RepositoryIndexSyncResult {
-        val source = repositories.get().firstOrNull { it.id == id }
+        val source = repositories.get().firstOrNull { it.id.equals(id, ignoreCase = true) }
             ?: return RepositoryIndexSyncResult.Failed("Repository not found")
         if (source.trust == RepositoryTrust.REVOKED || !source.enabled) {
             return RepositoryIndexSyncResult.Failed("Trust and enable this repository before syncing")
@@ -113,6 +113,13 @@ class AkariUniversalPreferences(
             is RepositoryIndexResult.Invalid ->
                 RepositoryIndexSyncResult.Failed(result.issues.joinToString { it.message })
             is RepositoryIndexResult.Valid -> {
+                // Re-check trust after the network request: the user may revoke or remove
+                // the repository while the request is in flight.
+                val latestSource = repositories.get().firstOrNull { it.id.equals(id, ignoreCase = true) }
+                if (latestSource == null || latestSource.trust == RepositoryTrust.REVOKED || !latestSource.enabled) {
+                    return RepositoryIndexSyncResult.Failed("Repository was removed, revoked, or disabled during sync")
+                }
+
                 val current = repositories.get().toMutableList()
                 var added = 0
                 var skipped = 0
@@ -156,11 +163,13 @@ class AkariUniversalPreferences(
     }
 
     fun removeRepository(id: String) {
-        repositories.set(repositories.get().filterNot { it.id == id })
+        repositories.set(repositories.get().filterNot { it.id.equals(id, ignoreCase = true) })
     }
 
     private fun updateRepository(id: String, transform: (UniversalRepository) -> UniversalRepository) {
-        repositories.set(repositories.get().map { if (it.id == id) transform(it) else it })
+        repositories.set(repositories.get().map {
+            if (it.id.equals(id, ignoreCase = true)) transform(it) else it
+        })
     }
 }
 
