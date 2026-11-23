@@ -122,7 +122,7 @@ class AkariUniversalPreferences(
                         current.any { it.manifest.indexUrl.equals(manifest.indexUrl, ignoreCase = true) }
                     ) {
                         skipped++
-                    } else {
+                    } else if (current.size < 500) {
                         current += UniversalRepository(
                             manifest = manifest,
                             trust = RepositoryTrust.UNVERIFIED,
@@ -130,9 +130,11 @@ class AkariUniversalPreferences(
                             addedAtEpochMillis = System.currentTimeMillis(),
                         )
                         added++
+                    } else {
+                        skipped++
                     }
                 }
-                repositories.set(current.take(500))
+                repositories.set(current)
                 RepositoryIndexSyncResult.Success(added, skipped)
             }
         }
