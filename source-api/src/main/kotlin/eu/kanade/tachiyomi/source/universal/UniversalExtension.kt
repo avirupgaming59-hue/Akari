@@ -14,20 +14,38 @@ enum class ExtensionEcosystem {
 }
 
 @Serializable
-enum class HostPlatform { ANDROID, IOS, IPADOS, WINDOWS, MACOS, LINUX, WEB, CHROME, CHROMIUM, FIREFOX, SAFARI, UNKNOWN }
+enum class HostPlatform {
+    ANDROID, IOS, IPADOS, WINDOWS, MACOS, LINUX, WEB, CHROME, CHROMIUM, FIREFOX, SAFARI, UNKNOWN,
+}
+
+@Serializable
+enum class ExtensionContentType {
+    MANGA, COMIC, WEBTOON, ANIME, VIDEO, NOVEL, LIGHT_NOVEL, TEXT,
+}
+
+@Serializable
+enum class ExtensionPackageFormat {
+    APK, EAPK, DART, KOTLIN, JAVASCRIPT, TYPESCRIPT, LUA, WASM, SWIFT,
+    RULES, WEB_API, APP_NATIVE, REMOTE_PROTOCOL, UNKNOWN,
+}
 
 @Serializable
 enum class ExtensionCapability {
     CATALOGUE, SEARCH, METADATA, CHAPTER_LIST, PAGE_RESOLUTION, AUTHENTICATION,
     FILTERS, DOWNLOAD, READER_HANDOFF, VIDEO_CATALOGUE, VIDEO_PLAYBACK_HANDOFF,
-    NOVEL_CATALOGUE, NOVEL_CONTENT,
+    NOVEL_CATALOGUE, NOVEL_CONTENT, ANIME_CATALOGUE, VIDEO_STREAM_RESOLUTION,
+    SUBTITLE_TRACKS,
 }
 
 @Serializable
 enum class CompatibilityLevel { NATIVE, BRIDGED, REMOTE, UNSUPPORTED }
 
 @Serializable
-data class ExtensionPlatformRequirement(val platform: HostPlatform, val level: CompatibilityLevel, val runtimeId: String? = null)
+data class ExtensionPlatformRequirement(
+    val platform: HostPlatform,
+    val level: CompatibilityLevel,
+    val runtimeId: String? = null,
+)
 
 @Serializable
 data class UniversalExtensionManifest(
@@ -36,6 +54,8 @@ data class UniversalExtensionManifest(
     val name: String,
     val version: String,
     val ecosystem: ExtensionEcosystem,
+    val contentTypes: Set<ExtensionContentType> = emptySet(),
+    val packageFormat: ExtensionPackageFormat = ExtensionPackageFormat.UNKNOWN,
     val capabilities: Set<ExtensionCapability> = emptySet(),
     val platformRequirements: List<ExtensionPlatformRequirement> = emptyList(),
     val entrypoint: String? = null,
@@ -43,12 +63,22 @@ data class UniversalExtensionManifest(
     val repositoryId: String? = null,
 ) {
     fun validate(): List<ManifestIssue> = buildList {
-        if (schemaVersion != CURRENT_SCHEMA_VERSION) add(ManifestIssue("schemaVersion", "Unsupported manifest schema: $schemaVersion"))
-        if (!ID_PATTERN.matches(id)) add(ManifestIssue("id", "ID must be a stable 2-128 character identifier"))
+        if (schemaVersion != CURRENT_SCHEMA_VERSION) {
+            add(ManifestIssue("schemaVersion", "Unsupported manifest schema: $schemaVersion"))
+        }
+        if (!ID_PATTERN.matches(id)) {
+            add(ManifestIssue("id", "ID must be a stable 2-128 character identifier"))
+        }
         if (name.isBlank()) add(ManifestIssue("name", "Name must not be blank"))
-        if (!VERSION_PATTERN.matches(version)) add(ManifestIssue("version", "Version must use a numeric major.minor.patch form"))
-        if (platformRequirements.map { it.platform }.distinct().size != platformRequirements.size) add(ManifestIssue("platformRequirements", "A platform may only be declared once"))
-        if (permissions.any { it.isBlank() }) add(ManifestIssue("permissions", "Permission identifiers must not be blank"))
+        if (!VERSION_PATTERN.matches(version)) {
+            add(ManifestIssue("version", "Version must use a numeric major.minor.patch form"))
+        }
+        if (platformRequirements.map { it.platform }.distinct().size != platformRequirements.size) {
+            add(ManifestIssue("platformRequirements", "A platform may only be declared once"))
+        }
+        if (permissions.any { it.isBlank() }) {
+            add(ManifestIssue("permissions", "Permission identifiers must not be blank"))
+        }
     }
 
     companion object {
