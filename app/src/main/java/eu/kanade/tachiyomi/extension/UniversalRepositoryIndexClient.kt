@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URI
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -68,6 +69,8 @@ class UniversalRepositoryIndexClient(
             }
         } catch (error: CancellationException) {
             // Preserve structured concurrency when the caller cancels the sync.
+            throw error
+        } catch (error: CancellationException) {
             throw error
         } catch (error: IOException) {
             invalid("Could not download repository index: ${error.message ?: "network error"}")
