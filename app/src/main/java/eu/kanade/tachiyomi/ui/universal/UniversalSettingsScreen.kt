@@ -47,7 +47,7 @@ fun UniversalSettingsScreen() {
             TopAppBar(
                 title = { Text("Universal Settings") },
                 navigationIcon = {
-                    TextButton(onClick = navigator::pop) { Text("Back") }
+                    TextButton(onClick = { navigator.pop() }) { Text("Back") }
                 },
                 actions = {
                     TextButton(onClick = { navigator.push(UniversalRepositoriesRoute) }) {
