@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,7 +31,8 @@ import eu.kanade.tachiyomi.source.universal.RepositoryTrust
 import eu.kanade.domain.base.RepositoryIndexSyncResult
 import mihon.app.di.appGraph
 import mihon.core.navigation.LocalNavigator
-import tachiyomi.presentation.core.util.collectAsState\nimport kotlinx.coroutines.launch
+import tachiyomi.presentation.core.util.collectAsState
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,7 +40,8 @@ fun UniversalRepositoriesScreen() {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val preferences = remember { context.appGraph.akariUniversalPreferences }
-    val scope = rememberCoroutineScope()\n    val repositoriesPreference = preferences.repositories
+    val scope = rememberCoroutineScope()
+    val repositoriesPreference = preferences.repositories
     val repositories by repositoriesPreference.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     var id by remember { mutableStateOf("") }
@@ -86,7 +89,18 @@ fun UniversalRepositoriesScreen() {
                                 Text(repository.manifest.id)
                                 Text(repository.manifest.indexUrl)
                                 Text("Trust: ${repository.trust} • ${if (repository.enabled) "Enabled" else "Disabled"}")
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n                                    if (repository.trust == RepositoryTrust.USER_TRUSTED || repository.trust == RepositoryTrust.SIGNATURE_VERIFIED) {\n                                        TextButton(onClick = {\n                                            scope.launch {\n                                                message = "Syncing ${repository.manifest.name}..."\n                                                message = when (val result = preferences.syncRepositoryIndex(repository.id)) {\n                                                    is RepositoryIndexSyncResult.Success -> "Sync complete: ${result.added} added, ${result.skipped} skipped. Imported entries remain untrusted."\n                                                    is RepositoryIndexSyncResult.Failed -> "Sync failed: ${result.reason}"\n                                                }\n                                            }\n                                        }) { Text("Sync index") }\n                                    }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (repository.trust == RepositoryTrust.USER_TRUSTED || repository.trust == RepositoryTrust.SIGNATURE_VERIFIED) {
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                message = "Syncing ${repository.manifest.name}..."
+                                                message = when (val result = preferences.syncRepositoryIndex(repository.id)) {
+                                                    is RepositoryIndexSyncResult.Success -> "Sync complete: ${result.added} added, ${result.skipped} skipped. Imported entries remain untrusted."
+                                                    is RepositoryIndexSyncResult.Failed -> "Sync failed: ${result.reason}"
+                                                }
+                                            }
+                                        }) { Text("Sync index") }
+                                    }
                                     if (repository.trust == RepositoryTrust.UNVERIFIED) {
                                         TextButton(onClick = {
                                             preferences.trustRepository(repository.id)
