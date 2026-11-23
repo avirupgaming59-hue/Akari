@@ -33,6 +33,7 @@ import mihon.core.navigation.AboutRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.Navigator
 import mihon.core.navigation.SettingsSearchRoute
+import mihon.core.navigation.UniversalSettingsRoute
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ChromeReaderMode
 import mihon.icons.materialsymbols.rounded.Code
@@ -209,6 +210,12 @@ data object SettingsMainScreen : NavKey {
             subtitleRes = MR.strings.pref_browse_summary,
             icon = MaterialSymbols.Rounded.Explore,
             screen = SettingsBrowseScreen,
+        ),
+        Item(
+            titleRes = MR.strings.pref_category_extensions,
+            formatSubtitle = { "Manga, novels, anime & repositories" },
+            icon = MaterialSymbols.Rounded.Code,
+            screen = UniversalSettingsRoute,
         ),
         Item(
             titleRes = MR.strings.label_data_storage,
