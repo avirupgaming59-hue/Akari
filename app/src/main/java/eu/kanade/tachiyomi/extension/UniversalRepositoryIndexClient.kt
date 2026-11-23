@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.source.universal.UniversalRepositoryIndexParser
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URI
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -65,6 +66,9 @@ class UniversalRepositoryIndexClient(
                 val document = output.toString(Charsets.UTF_8.name())
                 UniversalRepositoryIndexParser.parse(document)
             }
+        } catch (error: CancellationException) {
+            // Preserve structured concurrency when the caller cancels the sync.
+            throw error
         } catch (error: IOException) {
             invalid("Could not download repository index: ${error.message ?: "network error"}")
         } catch (error: Exception) {
