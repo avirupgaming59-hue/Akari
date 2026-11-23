@@ -8,13 +8,13 @@ import eu.kanade.tachiyomi.source.universal.AkariUniversalSettings
 import eu.kanade.tachiyomi.source.universal.ExtensionContentType
 import eu.kanade.tachiyomi.source.universal.ExtensionEcosystem
 import eu.kanade.tachiyomi.source.universal.RepositoryAddResult
+import eu.kanade.tachiyomi.source.universal.RepositoryIndexResult
 import eu.kanade.tachiyomi.source.universal.RepositoryTrust
 import eu.kanade.tachiyomi.source.universal.UniversalRepository
 import eu.kanade.tachiyomi.source.universal.UniversalRepositoryManifest
 import eu.kanade.tachiyomi.source.universal.UniversalExtensionAdapterRegistry
 import eu.kanade.tachiyomi.extension.MihonNativeExtensionAdapter
 import eu.kanade.tachiyomi.extension.UniversalRepositoryIndexClient
-import eu.kanade.tachiyomi.source.universal.RepositoryIndexResult
 import okhttp3.OkHttpClient
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
