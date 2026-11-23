@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.source.universal
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 
 /**
  * A bounded, metadata-only index format. It contains declarations, never executable
@@ -28,7 +28,6 @@ sealed interface RepositoryIndexResult {
 object UniversalRepositoryIndexParser {
     private val json = Json {
         ignoreUnknownKeys = true
-        explicitNulls = false
         isLenient = false
     }
 
