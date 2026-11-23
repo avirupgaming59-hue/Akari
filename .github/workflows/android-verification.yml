@@ -32,13 +32,13 @@ jobs:
         with:
           packages: platform-tools
       - name: Install Android platform and build tools
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0" "ndk;29.0.14206865"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
       - name: Build debug APK and run unit tests
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :data:testDebugUnitTest
+        run: ./gradlew --no-daemon --max-workers=1 :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :data:testDebugUnitTest
       - name: Run lint
-        run: ./gradlew --no-daemon :app:lintDebug :app:lintRelease
+        run: ./gradlew --no-daemon --max-workers=1 :app:lintDebug :app:lintRelease
       - name: Upload build and test reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -104,7 +104,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           emulator-boot-timeout: 600
           disable-animations: true
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+          script: ./gradlew --no-daemon --max-workers=1 :app:connectedDebugAndroidTest
       - name: Upload instrumentation reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
