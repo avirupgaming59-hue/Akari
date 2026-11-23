@@ -120,7 +120,7 @@ class UniversalRepositoryRegistry {
         val repository = UniversalRepository(
             manifest = manifest,
             trust = RepositoryTrust.UNVERIFIED,
-            enabled = true,
+            enabled = false,
             addedAtEpochMillis = nowEpochMillis,
         )
         repositories[manifest.id] = repository
@@ -136,12 +136,12 @@ class UniversalRepositoryRegistry {
     /** Trust is always an explicit user action. */
     @Synchronized
     fun trustByUser(id: String): Boolean = update(id) {
-        if (it.trust == RepositoryTrust.REVOKED) it else it.copy(trust = RepositoryTrust.USER_TRUSTED)
+        if (it.trust == RepositoryTrust.REVOKED) it else it.copy(trust = RepositoryTrust.USER_TRUSTED, enabled = true)
     }
 
     @Synchronized
     fun setEnabled(id: String, enabled: Boolean): Boolean = update(id) {
-        it.copy(enabled = enabled && it.trust != RepositoryTrust.REVOKED)
+        it.copy(enabled = enabled && (it.trust == RepositoryTrust.USER_TRUSTED || it.trust == RepositoryTrust.SIGNATURE_VERIFIED))
     }
 
     @Synchronized
