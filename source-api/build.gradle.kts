@@ -27,4 +27,5 @@ dependencies {
     implementation(libs.androidx.compose.runtime)
 
     testImplementation(libs.bundles.test)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
