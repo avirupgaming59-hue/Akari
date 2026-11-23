@@ -13,6 +13,9 @@ import eu.kanade.tachiyomi.source.universal.UniversalRepository
 import eu.kanade.tachiyomi.source.universal.UniversalRepositoryManifest
 import eu.kanade.tachiyomi.source.universal.UniversalExtensionAdapterRegistry
 import eu.kanade.tachiyomi.extension.MihonNativeExtensionAdapter
+import eu.kanade.tachiyomi.extension.UniversalRepositoryIndexClient
+import eu.kanade.tachiyomi.source.universal.RepositoryIndexResult
+import okhttp3.OkHttpClient
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -32,6 +35,8 @@ class AkariUniversalPreferences(
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
+
+    private val repositoryIndexClient = UniversalRepositoryIndexClient(OkHttpClient())
 
     val adapterRegistry = UniversalExtensionAdapterRegistry().apply {
         register(MihonNativeExtensionAdapter)
@@ -93,6 +98,46 @@ class AkariUniversalPreferences(
         return RepositoryAddResult.Added(repository)
     }
 
+    /**
+     * Fetches a metadata-only index and adds discovered manifests as untrusted entries.
+     * No extension payload is downloaded or executed by this operation.
+     */
+    suspend fun syncRepositoryIndex(id: String): RepositoryIndexSyncResult {
+        val source = repositories.get().firstOrNull { it.id == id }
+            ?: return RepositoryIndexSyncResult.Failed("Repository not found")
+        if (source.trust == RepositoryTrust.REVOKED || !source.enabled) {
+            return RepositoryIndexSyncResult.Failed("Trust and enable this repository before syncing")
+        }
+
+        return when (val result = repositoryIndexClient.fetch(source.manifest.indexUrl)) {
+            is RepositoryIndexResult.Invalid ->
+                RepositoryIndexSyncResult.Failed(result.issues.joinToString { it.message })
+            is RepositoryIndexResult.Valid -> {
+                val current = repositories.get().toMutableList()
+                var added = 0
+                var skipped = 0
+                result.index.repositories.forEach { manifest ->
+                    if (manifest.id.equals(source.id, ignoreCase = true) ||
+                        current.any { it.id.equals(manifest.id, ignoreCase = true) } ||
+                        current.any { it.manifest.indexUrl.equals(manifest.indexUrl, ignoreCase = true) }
+                    ) {
+                        skipped++
+                    } else {
+                        current += UniversalRepository(
+                            manifest = manifest,
+                            trust = RepositoryTrust.UNVERIFIED,
+                            enabled = false,
+                            addedAtEpochMillis = System.currentTimeMillis(),
+                        )
+                        added++
+                    }
+                }
+                repositories.set(current.take(500))
+                RepositoryIndexSyncResult.Success(added, skipped)
+            }
+        }
+    }
+
     fun trustRepository(id: String) = updateRepository(id) {
         if (it.trust == RepositoryTrust.REVOKED) it else it.copy(trust = RepositoryTrust.USER_TRUSTED, enabled = true)
     }
@@ -115,4 +160,9 @@ class AkariUniversalPreferences(
     private fun updateRepository(id: String, transform: (UniversalRepository) -> UniversalRepository) {
         repositories.set(repositories.get().map { if (it.id == id) transform(it) else it })
     }
+}
+
+sealed interface RepositoryIndexSyncResult {
+    data class Success(val added: Int, val skipped: Int) : RepositoryIndexSyncResult
+    data class Failed(val reason: String) : RepositoryIndexSyncResult
 }
