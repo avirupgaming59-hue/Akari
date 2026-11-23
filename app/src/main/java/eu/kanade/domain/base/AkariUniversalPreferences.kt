@@ -11,6 +11,8 @@ import eu.kanade.tachiyomi.source.universal.RepositoryAddResult
 import eu.kanade.tachiyomi.source.universal.RepositoryTrust
 import eu.kanade.tachiyomi.source.universal.UniversalRepository
 import eu.kanade.tachiyomi.source.universal.UniversalRepositoryManifest
+import eu.kanade.tachiyomi.source.universal.UniversalExtensionAdapterRegistry
+import eu.kanade.tachiyomi.extension.MihonNativeExtensionAdapter
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -29,6 +31,10 @@ class AkariUniversalPreferences(
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
+    }
+
+    val adapterRegistry = UniversalExtensionAdapterRegistry().apply {
+        register(MihonNativeExtensionAdapter)
     }
 
     val settings: Preference<AkariUniversalSettings> = preferenceStore.getObjectFromString(
