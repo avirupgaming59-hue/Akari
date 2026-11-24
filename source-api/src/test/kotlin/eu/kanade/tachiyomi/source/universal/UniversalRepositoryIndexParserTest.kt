@@ -20,6 +20,19 @@ class UniversalRepositoryIndexParserTest {
         }
     """.trimIndent()
 
+    private fun repositoryJson(id: String, indexUrl: String) = """
+        {
+          "id": "$id",
+          "name": "Sample repository",
+          "indexUrl": "$indexUrl",
+          "ecosystems": ["MIHON"],
+          "contentTypes": ["MANGA"]
+        }
+    """.trimIndent()
+
+    private fun indexWithRepositories(vararg repositories: String) =
+        """{"schemaVersion":1,"repositories":[${repositories.joinToString()}]}"""
+
     @Test
     fun parsesValidMetadataIndex() {
         assertTrue(UniversalRepositoryIndexParser.parse(validIndex) is RepositoryIndexResult.Valid)
@@ -28,6 +41,15 @@ class UniversalRepositoryIndexParserTest {
     @Test
     fun rejectsMalformedJson() {
         assertTrue(UniversalRepositoryIndexParser.parse("{not-json") is RepositoryIndexResult.Invalid)
+    }
+
+    @Test
+    fun rejectsUnknownIndexFields() {
+        val result = UniversalRepositoryIndexParser.parse(
+            """{"schemaVersion":1,"repositories":[],"unexpected":true}""",
+        )
+
+        assertTrue(result is RepositoryIndexResult.Invalid)
     }
 
     @Test
@@ -41,17 +63,9 @@ class UniversalRepositoryIndexParserTest {
 
     @Test
     fun rejectsDuplicateRepositoryIdsAndUrls() {
-        val duplicated = validIndex.replace(
-            "          ]",
-            """          ,
-            {
-              "id": "sample.repo",
-              "name": "Second repository",
-              "indexUrl": "https://example.org/index.json",
-              "ecosystems": ["MIHON"],
-              "contentTypes": ["MANGA"]
-            }
-          ]""",
+        val duplicated = indexWithRepositories(
+            repositoryJson("sample.repo", "https://example.org/index.json"),
+            repositoryJson("sample.repo", "https://example.org/index.json"),
         )
         val result = UniversalRepositoryIndexParser.parse(duplicated)
 
@@ -59,6 +73,22 @@ class UniversalRepositoryIndexParserTest {
         val issues = (result as RepositoryIndexResult.Invalid).issues
         assertTrue(issues.any { it.message.contains("Duplicate repository ID") })
         assertTrue(issues.any { it.message.contains("Duplicate repository index URL") })
+    }
+
+    @Test
+    fun rejectsRepositoryIdsThatDifferOnlyByCase() {
+        val duplicated = indexWithRepositories(
+            repositoryJson("sample.repo", "https://example.org/first.json"),
+            repositoryJson("SAMPLE.REPO", "https://example.org/second.json"),
+        )
+        val result = UniversalRepositoryIndexParser.parse(duplicated)
+
+        assertTrue(result is RepositoryIndexResult.Invalid)
+        assertTrue(
+            (result as RepositoryIndexResult.Invalid).issues.any {
+                it.message.contains("Duplicate repository ID")
+            },
+        )
     }
 
     @Test

@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,8 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.source.universal.AkariSettingsValidator
 import eu.kanade.tachiyomi.source.universal.AkariUniversalSettings
-import eu.kanade.tachiyomi.source.universal.MangaReadingMode
-import eu.kanade.tachiyomi.source.universal.NovelScrollMode
 import mihon.app.di.appGraph
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.UniversalRepositoriesRoute
@@ -65,95 +62,40 @@ fun UniversalSettingsScreen() {
         ) {
             item {
                 SectionTitle("Manga & Comic Reader")
-                SettingSwitch(
-                    title = "Continuous vertical reading",
-                    checked = settings.manga.readingMode == MangaReadingMode.CONTINUOUS_VERTICAL,
-                    onCheckedChange = { enabled ->
-                        onSettingsChange(settings.copy(manga = settings.manga.copy(
-                            readingMode = if (enabled) MangaReadingMode.CONTINUOUS_VERTICAL else MangaReadingMode.PAGED,
-                        )))
-                    },
+                Text(
+                    "Use Mihon's existing reader settings. Akari's separate manga settings are not connected to the reader.",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
-                SettingSwitch("Dual-page mode", settings.manga.dualPage) {
-                    onSettingsChange(settings.copy(manga = settings.manga.copy(dualPage = it)))
-                }
-                SettingSwitch("Crop page borders", settings.manga.cropBorders) {
-                    onSettingsChange(settings.copy(manga = settings.manga.copy(cropBorders = it)))
-                }
-                SettingSwitch("Keep screen on while reading", settings.manga.keepScreenOn) {
-                    onSettingsChange(settings.copy(manga = settings.manga.copy(keepScreenOn = it)))
-                }
             }
             item { HorizontalDivider() }
             item {
                 SectionTitle("Novel & Light Novel Reader")
-                SettingSwitch(
-                    "Continuous scrolling",
-                    settings.novel.scrollMode == NovelScrollMode.CONTINUOUS,
-                ) {
-                    onSettingsChange(settings.copy(novel = settings.novel.copy(
-                        scrollMode = if (it) NovelScrollMode.CONTINUOUS else NovelScrollMode.PAGED,
-                    )))
-                }
-                SettingSwitch("Justify text", settings.novel.textAlignmentJustified) {
-                    onSettingsChange(settings.copy(novel = settings.novel.copy(textAlignmentJustified = it)))
-                }
-                Text("Font size: ${settings.novel.fontSizeSp} sp", modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-                Slider(
-                    value = settings.novel.fontSizeSp.toFloat(),
-                    onValueChange = {
-                        onSettingsChange(AkariSettingsValidator.normalize(
-                            settings.copy(novel = settings.novel.copy(fontSizeSp = it.toInt())),
-                        ))
-                    },
-                    valueRange = 10f..48f,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                Text(
+                    "Not available: Akari does not yet include a novel import or reading runtime.",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
             }
             item { HorizontalDivider() }
             item {
                 SectionTitle("Anime & Video Player")
-                SettingSwitch("Auto-play next episode", settings.video.autoPlayNextEpisode) {
-                    onSettingsChange(settings.copy(video = settings.video.copy(autoPlayNextEpisode = it)))
-                }
-                SettingSwitch("Enable subtitles", settings.video.subtitlesEnabled) {
-                    onSettingsChange(settings.copy(video = settings.video.copy(subtitlesEnabled = it)))
-                }
-                SettingSwitch("Remember playback position", settings.video.rememberPlaybackPosition) {
-                    onSettingsChange(settings.copy(video = settings.video.copy(rememberPlaybackPosition = it)))
-                }
                 Text(
-                    "Default playback speed: ${"%.2f".format(settings.video.defaultPlaybackSpeed)}×",
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                )
-                Slider(
-                    value = settings.video.defaultPlaybackSpeed,
-                    onValueChange = {
-                        onSettingsChange(AkariSettingsValidator.normalize(
-                            settings.copy(video = settings.video.copy(defaultPlaybackSpeed = it)),
-                        ))
-                    },
-                    valueRange = 0.25f..3f,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    "Not available: Akari does not yet include an anime catalogue or video playback runtime.",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
             }
             item { HorizontalDivider() }
             item {
                 SectionTitle("Universal Extensions")
-                SettingSwitch("Show incompatible extensions", settings.extensions.showIncompatibleExtensions) {
-                    onSettingsChange(settings.copy(extensions = settings.extensions.copy(showIncompatibleExtensions = it)))
-                }
-                SettingSwitch("Check repositories for updates on launch", settings.extensions.checkRepositoryUpdatesOnLaunch) {
-                    onSettingsChange(settings.copy(extensions = settings.extensions.copy(checkRepositoryUpdatesOnLaunch = it)))
-                }
-                SettingSwitch("Automatically update extensions", settings.extensions.autoUpdateExtensions) {
-                    onSettingsChange(settings.copy(extensions = settings.extensions.copy(autoUpdateExtensions = it)))
+                SettingSwitch("Show entries without an adapter match", settings.extensions.showIncompatibleExtensions) {
+                    onSettingsChange(
+                        settings.copy(extensions = settings.extensions.copy(showIncompatibleExtensions = it)),
+                    )
                 }
                 TextButton(onClick = { navigator.push(UniversalRepositoriesRoute) }) {
                     Text("Manage repositories")
                 }
                 Text(
-                    "Repositories start disabled. Trust is a separate, explicit action. Third-party code execution and adult content remain disabled.",
+                    "Repository synchronization is manual. Foreign catalogue entries do not execute; native Mihon APK trust remains separate.",
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                 )
             }

@@ -1,10 +1,8 @@
 package eu.kanade.tachiyomi.source.universal
 
 /**
- * A reviewed adapter describes a real bridge implemented by Akari.
- *
- * Implementations must parse metadata and delegate operations through an explicit,
- * constrained interface. They must not execute an imported APK or script directly.
+ * Declares the compatibility boundary of a reviewed host bridge. This metadata
+ * does not load, install, or execute an extension.
  */
 interface UniversalExtensionAdapter {
     val id: String
@@ -35,6 +33,8 @@ class UniversalExtensionAdapterRegistry {
     fun register(adapter: UniversalExtensionAdapter): Boolean {
         if (adapter.id.isBlank() || adapter.ecosystems.isEmpty()) return false
         if (adapter.packageFormats.isEmpty() || adapter.platforms.isEmpty()) return false
+        if (adapter.contentTypes.isEmpty() || adapter.capabilities.isEmpty()) return false
+        if (adapter.compatibilityLevel == CompatibilityLevel.UNSUPPORTED) return false
         if (adapters.containsKey(adapter.id)) return false
         adapters[adapter.id] = adapter
         return true
@@ -51,6 +51,29 @@ class UniversalExtensionAdapterRegistry {
         manifest: UniversalExtensionManifest,
         hostPlatform: HostPlatform,
     ): AdapterMatch {
+        val manifestIssues = manifest.validate()
+        if (manifestIssues.isNotEmpty()) {
+            return AdapterMatch(
+                adapter = null,
+                compatibility = ExtensionCompatibility(
+                    level = CompatibilityLevel.UNSUPPORTED,
+                    reason = "Invalid extension manifest: ${manifestIssues.joinToString { it.field }}",
+                ),
+            )
+        }
+        val platformRequirement = manifest.platformRequirements.firstOrNull { it.platform == hostPlatform }
+        if (manifest.platformRequirements.isNotEmpty() &&
+            (platformRequirement == null || platformRequirement.level == CompatibilityLevel.UNSUPPORTED)
+        ) {
+            return AdapterMatch(
+                adapter = null,
+                compatibility = ExtensionCompatibility(
+                    level = CompatibilityLevel.UNSUPPORTED,
+                    reason = "Extension does not support host platform $hostPlatform.",
+                ),
+            )
+        }
+
         val adapter = adapters.values.firstOrNull {
             manifest.ecosystem in it.ecosystems &&
                 manifest.packageFormat in it.packageFormats &&
@@ -60,7 +83,7 @@ class UniversalExtensionAdapterRegistry {
             adapter = null,
             compatibility = ExtensionCompatibility(
                 level = CompatibilityLevel.UNSUPPORTED,
-                reason = "No reviewed adapter supports this ecosystem, package format, platform, and content type combination.",
+                reason = "No reviewed adapter supports this ecosystem/package/platform/content-type combination.",
             ),
         )
 

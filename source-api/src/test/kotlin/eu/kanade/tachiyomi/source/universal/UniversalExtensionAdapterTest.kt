@@ -68,6 +68,34 @@ class UniversalExtensionAdapterTest {
     }
 
     @Test
+    fun rejectsInvalidManifestAndUnspecifiedContentTypes() {
+        val registry = UniversalExtensionAdapterRegistry()
+        registry.register(MangaAdapter())
+
+        val invalidManifest = registry.resolve(manifest().copy(id = "x"), HostPlatform.ANDROID)
+        val unspecifiedContent = registry.resolve(manifest().copy(contentTypes = emptySet()), HostPlatform.ANDROID)
+
+        assertFalse(invalidManifest.isSupported)
+        assertFalse(unspecifiedContent.isSupported)
+    }
+
+    @Test
+    fun honorsDeclaredHostPlatformRequirements() {
+        val registry = UniversalExtensionAdapterRegistry()
+        registry.register(MangaAdapter())
+        val unsupportedAndroid = manifest().copy(
+            platformRequirements = listOf(
+                ExtensionPlatformRequirement(HostPlatform.ANDROID, CompatibilityLevel.UNSUPPORTED),
+            ),
+        )
+
+        val result = registry.resolve(unsupportedAndroid, HostPlatform.ANDROID)
+
+        assertFalse(result.isSupported)
+        assertEquals(CompatibilityLevel.UNSUPPORTED, result.compatibility.level)
+    }
+
+    @Test
     fun rejectsDuplicateAndIncompleteAdapters() {
         val registry = UniversalExtensionAdapterRegistry()
         assertTrue(registry.register(MangaAdapter()))
@@ -79,8 +107,8 @@ class UniversalExtensionAdapterTest {
                     override val ecosystems = emptySet<ExtensionEcosystem>()
                     override val packageFormats = setOf(ExtensionPackageFormat.KOTLIN)
                     override val platforms = setOf(HostPlatform.ANDROID)
-                    override val contentTypes = emptySet<ExtensionContentType>()
-                    override val capabilities = emptySet<ExtensionCapability>()
+                    override val contentTypes = setOf(ExtensionContentType.MANGA)
+                    override val capabilities = setOf(ExtensionCapability.CATALOGUE)
                     override val compatibilityLevel = CompatibilityLevel.BRIDGED
                 },
             ),

@@ -74,8 +74,6 @@ data class UniversalExtensionSettings(
     val allowThirdPartyCodeExecution: Boolean = false,
     val safeContentFilterEnabled: Boolean = true,
     val showAdultContent: Boolean = false,
-    val autoUpdateExtensions: Boolean = false,
-    val checkRepositoryUpdatesOnLaunch: Boolean = false,
 )
 
 @Serializable

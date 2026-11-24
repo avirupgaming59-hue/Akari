@@ -5,28 +5,38 @@
 - Unified serializable settings models for manga/comic, novel/light-novel, anime/video, and extension preferences.
 - Persistent settings storage using the app's existing PreferenceStore abstraction, with bounded-value normalization and safe defaults.
 - Universal Settings is connected to the app's Navigation 3 graph and exposed from the main Settings list.
-- Repository management UI supports adding HTTPS repository metadata URLs, duplicate detection, explicit trust, revocation, and removal.
-- Repository metadata is persisted locally. New entries start unverified and disabled.
-- A bounded HTTPS index client rejects HTTPS downgrade redirects, limits streamed responses to 1 MB, validates the JSON schema, and imports discovered repository metadata as untrusted and disabled.
-- A reviewed native Mihon APK adapter is registered against the existing Mihon-derived ExtensionManager/ExtensionLoader path. Existing APK signature and user-trust checks remain authoritative.
-- Repository sync preserves coroutine cancellation and re-checks repository trust/enablement after the network request before importing results.
-- Adapter registry rejects compatibility claims unless an actual adapter is registered.
-- Unit tests cover settings normalization, repository validation/trust lifecycle, index parsing, and adapter matching.
+- Unsupported reader/player preference controls are not exposed as functional settings: manga uses Mihon's existing settings, while novel and video runtime settings await those runtimes.
+- Repository management UI supports adding HTTPS repository metadata and catalogue URLs, optional pinned key fingerprints, explicit trust, enable/disable, revocation, removal, and manual sync.
+- Repository metadata and discovered catalogue entries are persisted locally. New repositories and discovered repositories start unverified and disabled.
+- Repository index and extension catalogue have separate parsers and schemas. Catalogue records are validated against the repository's declared ecosystems/content types and matched against reviewed compatibility declarations; this does not make catalogue records installable.
+- Signed documents use an RSA-SHA256 signature over the exact UTF-8 payload bytes. The public-key SHA-256 fingerprint must match a user-supplied pin; a pinned repository rejects unsigned documents. Unpinned unsigned metadata is accepted only after explicit repository trust.
+- The HTTPS client bounds documents, manually follows at most five HTTPS-only redirects, rejects redirect cycles and credential-bearing URLs, and preserves coroutine cancellation.
+- The native Mihon APK compatibility declaration is backed by the existing Mihon-derived ExtensionManager/ExtensionLoader path. Existing APK signature and user-trust checks remain authoritative.
+- An explicitly trusted repository can add its declared Mihon store through the existing `ExtensionStoreRepository`; catalogue metadata never bypasses the existing installer or APK-signature checks.
+- Repository sync re-checks repository identity, pin, trust, and enablement after network access before persisting metadata.
+- The compatibility registry reports a match only when a reviewed compatibility profile is registered.
+- Duplicate adapter registries were consolidated into one universal compatibility registry. Resolution now rejects invalid manifests, missing content declarations, and unsupported declared host platforms.
+- ExtensionManager rethrows coroutine cancellation during extension loading, store discovery, and update checks.
+- Focused test source now covers repository document signatures, catalogue validation, adapter compatibility, repository validation, and settings normalization. Tests were not executed during this implementation phase.
 
 ## Compatibility boundary
 
-The native adapter currently covers the Mihon Android APK extension API only. The presence of an ecosystem name in the catalogue does not make its package format or API compatible. Aniyomi, Fushi, SCANCORE, Tsuki, Mangayomi, CloudStream, Aidoku, Paperback, Sora, Suwatte, Kotatsu/Kototoro, Legado, LNReader, Shosetsu, Futon, and other ecosystems still require separate reviewed adapters.
+The native compatibility profile covers the Mihon Android APK extension API only. The presence of an ecosystem name in the catalogue does not make its package format or API compatible. Aniyomi, Fushi, SCANCORE, Tsuki, Mangayomi, CloudStream, Aidoku, Paperback, Sora, Suwatte, Kotatsu/Kototoro, Legado, LNReader, Shosetsu, Futon, and other ecosystems still require separate reviewed integrations.
 
 Akari does not execute arbitrary APK/DEX/JavaScript/WASM packages because a repository lists them. Imported settings cannot enable third-party code execution or adult content. Repositories remain disabled until the user explicitly trusts them.
 
+The signing fingerprint is an out-of-band pin entered by the user. There is no automatic key rotation or network key-revocation service: replacing a pin requires removing and re-adding the repository with the new fingerprint. This metadata signature is separate from the existing Mihon APK certificate trust check.
+
+An extension catalogue is metadata discovery only; its entries do not contain an installable artifact contract. Only a declared native Mihon store can be handed to the existing Mihon extension store and installer pipeline.
+
 ## Remaining work before a release
 
-1. Define and implement an extension-catalogue manifest schema (distinct from the repository-directory index) and connect it to Mihon's existing available-extension catalogue without bypassing package-signature checks.
-2. Add cryptographic repository index signature verification and key rotation/revocation policy.
-3. Implement and test adapters for additional ecosystems one at a time. An ecosystem enum entry is only a declaration; it is not a working adapter.
-4. Implement a real novel/light-novel ingestion and reading pipeline (local EPUB/HTML/TXT import, parsing, bookmarks/progress, and reader UI). Current novel preferences are stored and editable but do not power a novel reader.
-5. Implement a real anime/video pipeline (catalogue/source abstraction, playback using a supported media engine, subtitles, playback progress, and episode navigation). Current video preferences are stored and editable but do not power a video player.
-6. Run full Gradle checks, lint, unit tests, and a signed Android build. The latest GitHub Actions run failed, and its job logs were unavailable through the connected GitHub access; no successful build or APK artifact has been verified.
+1. Implement a reviewed adapter/runtime for any additional ecosystem before claiming it compatible. The ecosystem enum alone is descriptive, not support.
+2. Provide an installable artefact schema and an explicit, reviewed bridge to the native Mihon extension catalogue for any additional package ecosystem. Arbitrary APK/DEX/JavaScript/WASM execution remains prohibited.
+3. Implement real novel/light-novel ingestion and reading (local EPUB/HTML/TXT import, text rendering, navigation, bookmarks/progress, and reader UI). Current novel preferences do not power a novel reader.
+4. Implement real anime/video catalogue and playback infrastructure (source contract, supported media engine, subtitles, playback progress, and episode navigation). Current video preferences do not power a player.
+5. Add in-app signing-key rotation and a key-revocation policy if repositories require unattended key changes.
+6. Run full Gradle checks, lint, unit tests, device tests, and a signed Android build after the JDK/Android SDK environment is available. The latest recorded Actions run failed before jobs started, so no successful build or APK artifact has been verified for the current branch.
 
 ## Attribution
 

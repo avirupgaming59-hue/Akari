@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.source.universal
 
-import java.net.URI
 import kotlinx.serialization.Serializable
+import java.net.URI
 
 /**
  * A repository is a catalogue of extension metadata, not executable code.
@@ -20,20 +20,30 @@ data class UniversalRepositoryManifest(
     val contentTypes: Set<ExtensionContentType> = emptySet(),
     val websiteUrl: String? = null,
     val signingKeyFingerprint: String? = null,
+    val extensionCatalogueUrl: String? = null,
+    val mihonStoreIndexUrl: String? = null,
 ) {
     fun validate(): List<RepositoryIssue> = buildList {
         if (schemaVersion != CURRENT_SCHEMA_VERSION) {
             add(RepositoryIssue("schemaVersion", "Unsupported repository schema: $schemaVersion"))
         }
         if (!ID_PATTERN.matches(id)) {
-            add(RepositoryIssue("id", "ID must be 2-128 characters and use letters, digits, dot, underscore, or hyphen"))
+            add(RepositoryIssue("id", "ID must be 2-128 characters using letters, digits, '.', '_' or '-'"))
         }
-        if (name.isBlank()) add(RepositoryIssue("name", "Repository name must not be blank"))
+        if (name.isBlank() || name.length > MAX_NAME_LENGTH) {
+            add(RepositoryIssue("name", "Repository name must contain 1-160 characters"))
+        }
         if (!isHttpsUrl(indexUrl)) {
             add(RepositoryIssue("indexUrl", "Repository index must use a valid HTTPS URL"))
         }
         if (websiteUrl != null && !isHttpsUrl(websiteUrl)) {
             add(RepositoryIssue("websiteUrl", "Website must use a valid HTTPS URL"))
+        }
+        if (extensionCatalogueUrl != null && !isHttpsUrl(extensionCatalogueUrl)) {
+            add(RepositoryIssue("extensionCatalogueUrl", "Extension catalogue must use a valid HTTPS URL"))
+        }
+        if (mihonStoreIndexUrl != null && !isHttpsUrl(mihonStoreIndexUrl)) {
+            add(RepositoryIssue("mihonStoreIndexUrl", "Mihon store index must use a valid HTTPS URL"))
         }
         if (ecosystems.isEmpty()) {
             add(RepositoryIssue("ecosystems", "At least one extension ecosystem must be declared"))
@@ -50,6 +60,7 @@ data class UniversalRepositoryManifest(
         const val CURRENT_SCHEMA_VERSION = 1
         private val ID_PATTERN = Regex("[a-zA-Z0-9][a-zA-Z0-9._-]{1,127}")
         private val FINGERPRINT_PATTERN = Regex("(?i)[a-f0-9]{64}")
+        const val MAX_NAME_LENGTH = 160
 
         private fun isHttpsUrl(value: String): Boolean = runCatching {
             val uri = URI(value)
@@ -77,6 +88,7 @@ data class UniversalRepository(
     val trust: RepositoryTrust = RepositoryTrust.UNVERIFIED,
     val enabled: Boolean = true,
     val addedAtEpochMillis: Long = 0L,
+    val extensions: List<UniversalExtensionManifest> = emptyList(),
 ) {
     val id: String get() = manifest.id
 }
@@ -141,7 +153,10 @@ class UniversalRepositoryRegistry {
 
     @Synchronized
     fun setEnabled(id: String, enabled: Boolean): Boolean = update(id) {
-        it.copy(enabled = enabled && (it.trust == RepositoryTrust.USER_TRUSTED || it.trust == RepositoryTrust.SIGNATURE_VERIFIED))
+        it.copy(
+            enabled =
+            enabled && (it.trust == RepositoryTrust.USER_TRUSTED || it.trust == RepositoryTrust.SIGNATURE_VERIFIED),
+        )
     }
 
     @Synchronized

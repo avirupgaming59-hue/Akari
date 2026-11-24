@@ -3,22 +3,24 @@ package eu.kanade.domain.base
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.tachiyomi.extension.MihonNativeExtensionAdapter
+import eu.kanade.tachiyomi.extension.UniversalRepositoryIndexClient
+import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.universal.AkariSettingsValidator
 import eu.kanade.tachiyomi.source.universal.AkariUniversalSettings
+import eu.kanade.tachiyomi.source.universal.ExtensionCatalogueResult
 import eu.kanade.tachiyomi.source.universal.ExtensionContentType
 import eu.kanade.tachiyomi.source.universal.ExtensionEcosystem
 import eu.kanade.tachiyomi.source.universal.RepositoryAddResult
 import eu.kanade.tachiyomi.source.universal.RepositoryIndexResult
 import eu.kanade.tachiyomi.source.universal.RepositoryTrust
+import eu.kanade.tachiyomi.source.universal.UniversalExtensionAdapterRegistry
 import eu.kanade.tachiyomi.source.universal.UniversalRepository
 import eu.kanade.tachiyomi.source.universal.UniversalRepositoryManifest
-import eu.kanade.tachiyomi.source.universal.UniversalExtensionAdapterRegistry
-import eu.kanade.tachiyomi.extension.MihonNativeExtensionAdapter
-import eu.kanade.tachiyomi.extension.UniversalRepositoryIndexClient
-import okhttp3.OkHttpClient
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import mihon.domain.extension.repository.ExtensionStoreRepository
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 
@@ -30,16 +32,20 @@ import tachiyomi.core.common.preference.PreferenceStore
 @SingleIn(AppScope::class)
 class AkariUniversalPreferences(
     preferenceStore: PreferenceStore,
+    networkHelper: NetworkHelper,
+    private val extensionStoreRepository: ExtensionStoreRepository,
 ) {
+    private val repositoryLock = Any()
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
 
-    private val repositoryIndexClient = UniversalRepositoryIndexClient(OkHttpClient())
+    private val repositoryIndexClient = UniversalRepositoryIndexClient(networkHelper.client)
 
     val adapterRegistry = UniversalExtensionAdapterRegistry().apply {
-        register(MihonNativeExtensionAdapter)
+        check(register(MihonNativeExtensionAdapter))
     }
 
     val settings: Preference<AkariUniversalSettings> = preferenceStore.getObjectFromString(
@@ -61,18 +67,33 @@ class AkariUniversalPreferences(
                 json.decodeFromString<List<UniversalRepository>>(it)
                     .filter { repository -> repository.manifest.validate().isEmpty() }
                     .distinctBy { repository -> repository.id }
+                    .map { repository ->
+                        repository.copy(
+                            extensions = repository.extensions.filter { extension -> extension.validate().isEmpty() },
+                        )
+                    }
                     .take(500)
             }.getOrDefault(emptyList())
         },
     )
 
-    fun addRepository(id: String, name: String, indexUrl: String): RepositoryAddResult {
+    fun addRepository(
+        id: String,
+        name: String,
+        indexUrl: String,
+        extensionCatalogueUrl: String? = null,
+        signingKeyFingerprint: String? = null,
+        mihonStoreIndexUrl: String? = null,
+    ): RepositoryAddResult = synchronized(repositoryLock) {
         val manifest = UniversalRepositoryManifest(
             id = id.trim(),
             name = name.trim(),
             indexUrl = indexUrl.trim(),
             ecosystems = setOf(ExtensionEcosystem.MIHON),
             contentTypes = setOf(ExtensionContentType.MANGA),
+            signingKeyFingerprint = signingKeyFingerprint?.trim()?.takeIf(String::isNotEmpty),
+            extensionCatalogueUrl = extensionCatalogueUrl?.trim()?.takeIf(String::isNotEmpty),
+            mihonStoreIndexUrl = mihonStoreIndexUrl?.trim()?.takeIf(String::isNotEmpty),
         )
         val issues = manifest.validate()
         if (issues.isNotEmpty()) return RepositoryAddResult.Invalid(issues)
@@ -84,7 +105,12 @@ class AkariUniversalPreferences(
         }
         if (current.size >= 500) {
             return RepositoryAddResult.Invalid(
-                listOf(eu.kanade.tachiyomi.source.universal.RepositoryIssue("repositories", "Maximum 500 repositories reached")),
+                listOf(
+                    eu.kanade.tachiyomi.source.universal.RepositoryIssue(
+                        "repositories",
+                        "Maximum 500 repositories reached",
+                    ),
+                ),
             )
         }
 
@@ -95,7 +121,7 @@ class AkariUniversalPreferences(
             addedAtEpochMillis = System.currentTimeMillis(),
         )
         repositories.set(current + repository)
-        return RepositoryAddResult.Added(repository)
+        RepositoryAddResult.Added(repository)
     }
 
     /**
@@ -103,48 +129,137 @@ class AkariUniversalPreferences(
      * No extension payload is downloaded or executed by this operation.
      */
     suspend fun syncRepositoryIndex(id: String): RepositoryIndexSyncResult {
-        val source = repositories.get().firstOrNull { it.id.equals(id, ignoreCase = true) }
-            ?: return RepositoryIndexSyncResult.Failed("Repository not found")
-        if (source.trust == RepositoryTrust.REVOKED || !source.enabled) {
+        val source = synchronized(repositoryLock) {
+            repositories.get().firstOrNull { it.id.equals(id, ignoreCase = true) }
+        } ?: return RepositoryIndexSyncResult.Failed("Repository not found")
+        if (!source.isTrustedAndEnabled()) {
             return RepositoryIndexSyncResult.Failed("Trust and enable this repository before syncing")
         }
 
-        return when (val result = repositoryIndexClient.fetch(source.manifest.indexUrl)) {
+        return when (
+            val result = repositoryIndexClient.fetch(
+                source.manifest.indexUrl,
+                source.manifest.signingKeyFingerprint,
+            )
+        ) {
             is RepositoryIndexResult.Invalid ->
                 RepositoryIndexSyncResult.Failed(result.issues.joinToString { it.message })
             is RepositoryIndexResult.Valid -> {
-                // Re-check trust after the network request: the user may revoke or remove
-                // the repository while the request is in flight.
-                val latestSource = repositories.get().firstOrNull { it.id.equals(id, ignoreCase = true) }
-                if (latestSource == null || latestSource.trust == RepositoryTrust.REVOKED || !latestSource.enabled) {
-                    return RepositoryIndexSyncResult.Failed("Repository was removed, revoked, or disabled during sync")
-                }
-
-                val current = repositories.get().toMutableList()
-                var added = 0
-                var skipped = 0
-                result.index.repositories.forEach { manifest ->
-                    if (manifest.id.equals(source.id, ignoreCase = true) ||
-                        current.any { it.id.equals(manifest.id, ignoreCase = true) } ||
-                        current.any { it.manifest.indexUrl.equals(manifest.indexUrl, ignoreCase = true) }
+                synchronized(repositoryLock) {
+                    val current = repositories.get().toMutableList()
+                    val sourceIndex = current.indexOfFirst { it.id.equals(id, ignoreCase = true) }
+                    val latestSource = current.getOrNull(sourceIndex)
+                    if (latestSource == null ||
+                        latestSource.manifest.indexUrl != source.manifest.indexUrl ||
+                        latestSource.manifest.signingKeyFingerprint != source.manifest.signingKeyFingerprint ||
+                        !latestSource.isTrustedAndEnabled()
                     ) {
-                        skipped++
-                    } else if (current.size < 500) {
-                        current += UniversalRepository(
-                            manifest = manifest,
-                            trust = RepositoryTrust.UNVERIFIED,
-                            enabled = false,
-                            addedAtEpochMillis = System.currentTimeMillis(),
+                        return RepositoryIndexSyncResult.Failed(
+                            "Repository was removed, changed, revoked, or disabled during sync",
                         )
-                        added++
-                    } else {
-                        skipped++
                     }
+
+                    var added = 0
+                    var skipped = 0
+                    result.index.repositories.forEach { manifest ->
+                        if (manifest.id.equals(source.id, ignoreCase = true) ||
+                            current.any { it.id.equals(manifest.id, ignoreCase = true) } ||
+                            current.any { it.manifest.indexUrl.equals(manifest.indexUrl, ignoreCase = true) }
+                        ) {
+                            skipped++
+                        } else if (current.size < MAX_REPOSITORIES) {
+                            current += UniversalRepository(
+                                manifest = manifest,
+                                trust = RepositoryTrust.UNVERIFIED,
+                                enabled = false,
+                                addedAtEpochMillis = System.currentTimeMillis(),
+                            )
+                            added++
+                        } else {
+                            skipped++
+                        }
+                    }
+                    if (result.signatureVerified) {
+                        current[sourceIndex] = latestSource.copy(trust = RepositoryTrust.SIGNATURE_VERIFIED)
+                    }
+                    repositories.set(current)
+                    RepositoryIndexSyncResult.Success(added, skipped, result.signatureVerified)
                 }
-                repositories.set(current)
-                RepositoryIndexSyncResult.Success(added, skipped)
             }
         }
+    }
+
+    suspend fun syncRepositoryCatalogue(id: String): RepositoryCatalogueSyncResult {
+        val source = synchronized(repositoryLock) {
+            repositories.get().firstOrNull { it.id.equals(id, ignoreCase = true) }
+        } ?: return RepositoryCatalogueSyncResult.Failed("Repository not found")
+        if (!source.isTrustedAndEnabled()) {
+            return RepositoryCatalogueSyncResult.Failed("Trust and enable this repository before syncing")
+        }
+        val catalogueUrl = source.manifest.extensionCatalogueUrl
+            ?: return RepositoryCatalogueSyncResult.Failed("Repository does not declare an extension catalogue")
+
+        return when (
+            val result = repositoryIndexClient.fetchCatalogue(
+                catalogueUrl,
+                source.manifest.signingKeyFingerprint,
+                source.manifest,
+            )
+        ) {
+            is ExtensionCatalogueResult.Invalid ->
+                RepositoryCatalogueSyncResult.Failed(result.issues.joinToString { it.message })
+            is ExtensionCatalogueResult.Valid -> synchronized(repositoryLock) {
+                val current = repositories.get().toMutableList()
+                val sourceIndex = current.indexOfFirst { it.id.equals(id, ignoreCase = true) }
+                val latestSource = current.getOrNull(sourceIndex)
+                if (latestSource == null ||
+                    latestSource.manifest.indexUrl != source.manifest.indexUrl ||
+                    latestSource.manifest.extensionCatalogueUrl != catalogueUrl ||
+                    latestSource.manifest.signingKeyFingerprint != source.manifest.signingKeyFingerprint ||
+                    !latestSource.isTrustedAndEnabled()
+                ) {
+                    return RepositoryCatalogueSyncResult.Failed(
+                        "Repository was removed, changed, revoked, or disabled during sync",
+                    )
+                }
+                current[sourceIndex] = latestSource.copy(
+                    trust = if (result.signatureVerified) RepositoryTrust.SIGNATURE_VERIFIED else latestSource.trust,
+                    extensions = result.catalogue.extensions,
+                )
+                repositories.set(current)
+                RepositoryCatalogueSyncResult.Success(result.catalogue.extensions.size, result.signatureVerified)
+            }
+        }
+    }
+
+    suspend fun connectMihonStore(id: String): MihonStoreConnectionResult {
+        val repository = synchronized(repositoryLock) {
+            repositories.get().firstOrNull { it.id.equals(id, ignoreCase = true) }
+        } ?: return MihonStoreConnectionResult.Failed("Repository not found")
+        if (!repository.isTrustedAndEnabled()) {
+            return MihonStoreConnectionResult.Failed(
+                "Trust and enable this repository before connecting its Mihon store",
+            )
+        }
+        if (ExtensionEcosystem.MIHON !in repository.manifest.ecosystems ||
+            repository.manifest.contentTypes.none {
+                it == ExtensionContentType.MANGA || it == ExtensionContentType.COMIC
+            }
+        ) {
+            return MihonStoreConnectionResult.Failed("Repository does not declare compatible Mihon manga content")
+        }
+        val storeUrl = repository.manifest.mihonStoreIndexUrl
+            ?: return MihonStoreConnectionResult.Failed("Repository does not declare a Mihon store index")
+        if (extensionStoreRepository.getAll().any { it.indexUrl.equals(storeUrl, ignoreCase = true) }) {
+            return MihonStoreConnectionResult.AlreadyConnected
+        }
+        return extensionStoreRepository.insert(storeUrl)
+            .fold(
+                onSuccess = { MihonStoreConnectionResult.Connected },
+                onFailure = {
+                    MihonStoreConnectionResult.Failed(it.message ?: "Could not connect Mihon extension store")
+                },
+            )
     }
 
     fun trustRepository(id: String) = updateRepository(id) {
@@ -162,18 +277,43 @@ class AkariUniversalPreferences(
         it.copy(trust = RepositoryTrust.REVOKED, enabled = false)
     }
 
-    fun removeRepository(id: String) {
+    fun removeRepository(id: String) = synchronized(repositoryLock) {
         repositories.set(repositories.get().filterNot { it.id.equals(id, ignoreCase = true) })
     }
 
-    private fun updateRepository(id: String, transform: (UniversalRepository) -> UniversalRepository) {
-        repositories.set(repositories.get().map {
-            if (it.id.equals(id, ignoreCase = true)) transform(it) else it
-        })
+    private fun updateRepository(id: String, transform: (UniversalRepository) -> UniversalRepository) =
+        synchronized(repositoryLock) {
+            repositories.set(
+                repositories.get().map {
+                    if (it.id.equals(id, ignoreCase = true)) transform(it) else it
+                },
+            )
+        }
+
+    private fun UniversalRepository.isTrustedAndEnabled() =
+        enabled && (trust == RepositoryTrust.USER_TRUSTED || trust == RepositoryTrust.SIGNATURE_VERIFIED)
+
+    private companion object {
+        const val MAX_REPOSITORIES = 500
     }
 }
 
 sealed interface RepositoryIndexSyncResult {
-    data class Success(val added: Int, val skipped: Int) : RepositoryIndexSyncResult
+    data class Success(
+        val added: Int,
+        val skipped: Int,
+        val signatureVerified: Boolean = false,
+    ) : RepositoryIndexSyncResult
     data class Failed(val reason: String) : RepositoryIndexSyncResult
+}
+
+sealed interface RepositoryCatalogueSyncResult {
+    data class Success(val discovered: Int, val signatureVerified: Boolean) : RepositoryCatalogueSyncResult
+    data class Failed(val reason: String) : RepositoryCatalogueSyncResult
+}
+
+sealed interface MihonStoreConnectionResult {
+    data object Connected : MihonStoreConnectionResult
+    data object AlreadyConnected : MihonStoreConnectionResult
+    data class Failed(val reason: String) : MihonStoreConnectionResult
 }

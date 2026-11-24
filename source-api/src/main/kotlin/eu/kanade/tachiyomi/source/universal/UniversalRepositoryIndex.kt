@@ -11,7 +11,7 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class UniversalRepositoryIndex(
     val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
-    val repositories: List<UniversalRepositoryManifest> = emptyList(),
+    val repositories: List<UniversalRepositoryManifest>,
 ) {
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
@@ -21,13 +21,16 @@ data class UniversalRepositoryIndex(
 }
 
 sealed interface RepositoryIndexResult {
-    data class Valid(val index: UniversalRepositoryIndex) : RepositoryIndexResult
+    data class Valid(
+        val index: UniversalRepositoryIndex,
+        val signatureVerified: Boolean = false,
+    ) : RepositoryIndexResult
     data class Invalid(val issues: List<RepositoryIssue>) : RepositoryIndexResult
 }
 
 object UniversalRepositoryIndexParser {
     private val json = Json {
-        ignoreUnknownKeys = true
+        ignoreUnknownKeys = false
         isLenient = false
     }
 
@@ -54,7 +57,9 @@ object UniversalRepositoryIndexParser {
                     add(RepositoryIssue("repositories[$indexPosition].${issue.field}", issue.message))
                 }
             }
-            val duplicateIds = index.repositories.groupingBy { it.id }.eachCount().filterValues { it > 1 }.keys
+            val duplicateIds = index.repositories.groupingBy {
+                it.id.lowercase()
+            }.eachCount().filterValues { it > 1 }.keys
             duplicateIds.forEach { add(RepositoryIssue("repositories", "Duplicate repository ID: $it")) }
             val duplicateUrls = index.repositories
                 .groupBy { it.indexUrl.lowercase() }

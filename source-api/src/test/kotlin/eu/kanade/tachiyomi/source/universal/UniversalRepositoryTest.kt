@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.source.universal
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.AssertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class UniversalRepositoryTest {
 
@@ -21,8 +21,21 @@ class UniversalRepositoryTest {
     @Test
     fun rejectsNonHttpsAndCredentialBearingUrls() {
         assertTrue(validManifest(indexUrl = "http://example.org/index.json").validate().any { it.field == "indexUrl" })
-        assertTrue(validManifest(indexUrl = "https://user:pass@example.org/index.json").validate().any { it.field == "indexUrl" })
+        assertTrue(
+            validManifest(indexUrl = "https://user:pass@example.org/index.json").validate().any {
+                it.field ==
+                    "indexUrl"
+            },
+        )
         assertTrue(validManifest(indexUrl = "not a url").validate().any { it.field == "indexUrl" })
+        assertTrue(
+            validManifest().copy(extensionCatalogueUrl = "http://example.org/catalogue.json")
+                .validate().any { it.field == "extensionCatalogueUrl" },
+        )
+        assertTrue(
+            validManifest().copy(mihonStoreIndexUrl = "http://example.org/repo.json")
+                .validate().any { it.field == "mihonStoreIndexUrl" },
+        )
     }
 
     @Test

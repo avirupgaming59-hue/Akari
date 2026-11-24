@@ -18,7 +18,11 @@ object MihonNativeExtensionAdapter : UniversalExtensionAdapter {
     override val ecosystems = setOf(ExtensionEcosystem.MIHON)
     override val packageFormats = setOf(ExtensionPackageFormat.APK)
     override val platforms = setOf(HostPlatform.ANDROID)
-    override val contentTypes = setOf(ExtensionContentType.MANGA, ExtensionContentType.COMIC)
+    override val contentTypes = setOf(
+        ExtensionContentType.MANGA,
+        ExtensionContentType.COMIC,
+        ExtensionContentType.WEBTOON,
+    )
     override val capabilities = setOf(
         ExtensionCapability.CATALOGUE,
         ExtensionCapability.MANGA_CATALOGUE,
