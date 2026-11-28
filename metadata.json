@@ -1,0 +1,8 @@
+{
+  "name": "AKARI",
+  "description": "Unified Android manga, novel, and anime reader with safe declarative extensions, multi-language localization, AMOLED themes, and a modular AI workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
