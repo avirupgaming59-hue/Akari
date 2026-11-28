@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://akari.app/schemas/universal-extension-catalogue-v1.json",
+  "title": "Akari Universal Extension Catalogue",
+  "description": "A bounded list of extension metadata. Entries do not authorize package execution or installation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "extensions"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "extensions": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "universal-extension-manifest.schema.json"
+      }
+    }
+  }
+}

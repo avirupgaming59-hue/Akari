@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://akari.app/schemas/universal-extension-manifest-v1.json",
+  "title": "Akari Universal Extension Manifest",
+  "description": "Portable metadata contract. A manifest never authorizes execution by itself.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "version",
+    "ecosystem"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,127}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:[-+][0-9A-Za-z.-]+)?$"
+    },
+    "ecosystem": {
+      "enum": [
+        "MANGAYOMI",
+        "CLOUDSTREAM",
+        "AIDOKU",
+        "PAPERBACK",
+        "SORA",
+        "SUWATTE",
+        "ECHO",
+        "HAYASE",
+        "IREADER",
+        "KOTATSU",
+        "KOTOTORO",
+        "LEGADO",
+        "LNREADER",
+        "SHOSETSU",
+        "TSUNDOKU",
+        "FUTON",
+        "USAGI",
+        "ANYMEX",
+        "DANTOTSU",
+        "GRIMOIRE",
+        "MIRUTIME",
+        "SEANIME",
+        "JAVASCRIPT",
+        "TYPESCRIPT",
+        "WASM",
+        "WEB_API",
+        "BROWSER_WEB_EXTENSION",
+        "ANDROID_PACKAGE",
+        "IOS_PACKAGE",
+        "DESKTOP_PACKAGE",
+        "REMOTE_PROTOCOL",
+        "UNKNOWN"
+      ]
+    },
+    "contentTypes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "MANGA",
+          "COMIC",
+          "WEBTOON",
+          "ANIME",
+          "VIDEO",
+          "NOVEL",
+          "LIGHT_NOVEL",
+          "TEXT"
+        ]
+      },
+      "default": []
+    },
+    "packageFormat": {
+      "enum": [
+        "APK",
+        "EAPK",
+        "DART",
+        "KOTLIN",
+        "JAVASCRIPT",
+        "TYPESCRIPT",
+        "LUA",
+        "WASM",
+        "SWIFT",
+        "RULES",
+        "WEB_API",
+        "APP_NATIVE",
+        "REMOTE_PROTOCOL",
+        "UNKNOWN"
+      ],
+      "default": "UNKNOWN"
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "CATALOGUE",
+          "SEARCH",
+          "METADATA",
+          "CHAPTER_LIST",
+          "PAGE_RESOLUTION",
+          "AUTHENTICATION",
+          "FILTERS",
+          "DOWNLOAD",
+          "READER_HANDOFF",
+          "VIDEO_CATALOGUE",
+          "VIDEO_PLAYBACK_HANDOFF",
+          "NOVEL_CATALOGUE",
+          "NOVEL_CONTENT",
+          "ANIME_CATALOGUE",
+          "VIDEO_STREAM_RESOLUTION",
+          "SUBTITLE_TRACKS"
+        ]
+      },
+      "default": []
+    },
+    "platformRequirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "platform",
+          "level"
+        ],
+        "properties": {
+          "platform": {
+            "enum": [
+              "ANDROID",
+              "IOS",
+              "IPADOS",
+              "WINDOWS",
+              "MACOS",
+              "LINUX",
+              "WEB",
+              "CHROME",
+              "CHROMIUM",
+              "FIREFOX",
+              "SAFARI",
+              "UNKNOWN"
+            ]
+          },
+          "level": {
+            "enum": [
+              "NATIVE",
+              "BRIDGED",
+              "REMOTE",
+              "UNSUPPORTED"
+            ]
+          },
+          "runtimeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 128
+          }
+        }
+      },
+      "default": []
+    },
+    "entrypoint": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 512
+    },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "default": []
+    },
+    "repositoryId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256
+    }
+  }
+}
