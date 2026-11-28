@@ -32,14 +32,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.NavigateBefore
+import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.NavigateBefore
-import androidx.compose.material.icons.filled.NavigateNext
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Speed
@@ -96,6 +96,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.akari.reader.core.media.SubtitleCue
 import com.akari.reader.core.media.SubtitleParser
+import com.akari.reader.domain.ResolvedStream
 import com.akari.reader.ui.viewmodel.ReaderViewModel
 import kotlinx.coroutines.delay
 
@@ -525,7 +526,7 @@ fun AnimePlayerScreen(
                         enabled = currentIndex > 0,
                         onClick = { chapters.getOrNull(currentIndex - 1)?.let { onNavigateEpisode(it.id) } }
                     ) {
-                        Icon(Icons.Filled.NavigateBefore, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = null)
                         Text("Prev Ep")
                     }
                     Text(
@@ -537,7 +538,7 @@ fun AnimePlayerScreen(
                         onClick = { chapters.getOrNull(currentIndex + 1)?.let { onNavigateEpisode(it.id) } }
                     ) {
                         Text("Next Ep")
-                        Icon(Icons.Filled.NavigateNext, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = null)
                     }
                 }
 
@@ -578,13 +579,15 @@ fun AnimePlayerScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = {
-                                    val clean = urlInput.trim()
-                                    if (clean.startsWith("https://") || clean.startsWith("content://")) {
-                                        activeStreamUrl = clean
-                                        playerError = null
-                                        readerViewModel.saveVideoStreamUrl(chapterId, clean)
-                                    } else {
-                                        playerError = "Stream URL must use https:// or content://"
+                                    when (val resolved = readerViewModel.resolveAnimeStream(urlInput)) {
+                                        is ResolvedStream.Ready -> {
+                                            activeStreamUrl = resolved.uriString
+                                            playerError = null
+                                            readerViewModel.saveVideoStreamUrl(chapterId, resolved.uriString)
+                                        }
+                                        is ResolvedStream.Invalid -> {
+                                            playerError = resolved.reason
+                                        }
                                     }
                                 },
                                 modifier = Modifier.testTag("anime_play_url_button")

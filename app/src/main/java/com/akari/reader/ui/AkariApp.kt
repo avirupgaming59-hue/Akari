@@ -55,6 +55,7 @@ import com.akari.reader.ui.components.FloatingAiOrbOverlay
 import com.akari.reader.ui.navigation.AkariRoute
 import com.akari.reader.ui.screens.AiWorkspaceScreen
 import com.akari.reader.ui.screens.AnimePlayerScreen
+import com.akari.reader.ui.screens.BackupRestoreScreen
 import com.akari.reader.ui.screens.BrowseScreen
 import com.akari.reader.ui.screens.CoreSettingsScreen
 import com.akari.reader.ui.screens.DownloadsScreen
@@ -104,6 +105,8 @@ fun AkariApp(
     val ecosystemSources by mainViewModel.ecosystemSources.collectAsStateWithLifecycle()
     val ecosystemBusy by mainViewModel.ecosystemBusy.collectAsStateWithLifecycle()
     val exportedTsv by mainViewModel.exportedImmersionTsv.collectAsStateWithLifecycle()
+    val backupBusy by mainViewModel.backupBusy.collectAsStateWithLifecycle()
+    val backupStatus by mainViewModel.backupStatus.collectAsStateWithLifecycle()
     val browseState by mainViewModel.browseState.collectAsStateWithLifecycle()
     val pendingReview by mainViewModel.pendingExtensionReview.collectAsStateWithLifecycle()
     val statusBanner by mainViewModel.statusBanner.collectAsStateWithLifecycle()
@@ -329,6 +332,7 @@ fun AkariApp(
                                     onOpenAiWorkspace = { navController.navigate(AkariRoute.AiWorkspace) },
                                     onOpenThemeStudio = { navController.navigate(AkariRoute.ThemeStudio) },
                                     onOpenLanguageManager = { navController.navigate(AkariRoute.LanguageManager) },
+                                    onOpenBackupRestore = { navController.navigate(AkariRoute.BackupRestore) },
                                     onOpenSettings = { navController.navigate(AkariRoute.CoreSettings) }
                                 )
                             }
@@ -462,6 +466,15 @@ fun AkariApp(
                                     readerPreferences = readerPrefs,
                                     onToggleFloatingOrb = mainViewModel::setFloatingAiOrbEnabled,
                                     onSetMangaReaderMode = mainViewModel::setMangaReaderMode,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable<AkariRoute.BackupRestore> {
+                                BackupRestoreScreen(
+                                    isBusy = backupBusy,
+                                    lastStatusMessage = backupStatus,
+                                    onExportEncryptedBackup = mainViewModel::exportEncryptedBackup,
+                                    onRestoreEncryptedBackup = mainViewModel::restoreEncryptedBackup,
                                     onBack = { navController.popBackStack() }
                                 )
                             }

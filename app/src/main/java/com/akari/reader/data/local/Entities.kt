@@ -147,3 +147,16 @@ data class CustomLanguagePackEntity(
     val translationsJson: String,
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "translation_memory")
+data class TranslationMemoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val sourceHash: String,
+    val sourceText: String,
+    val translatedText: String,
+    val targetLanguage: String,
+    val style: String,
+    val providerId: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
+

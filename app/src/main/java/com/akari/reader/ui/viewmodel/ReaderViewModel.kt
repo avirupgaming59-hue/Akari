@@ -7,6 +7,7 @@ import com.akari.reader.AkariApplication
 import com.akari.reader.data.local.BookmarkEntity
 import com.akari.reader.data.local.ChapterEntity
 import com.akari.reader.data.local.MediaItemEntity
+import com.akari.reader.domain.ResolvedStream
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,8 @@ import kotlinx.coroutines.launch
 class ReaderViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as AkariApplication
     private val repository = app.repository
+    private val mangaPageLoader = app.mangaPageLoader
+    private val animeStreamResolver = app.animeStreamResolver
 
     private var observeMediaJob: Job? = null
     private var observeChaptersJob: Job? = null
@@ -156,4 +159,15 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
             repository.updateChapterVideoStream(chapterId, streamUrl.trim())
         }
     }
+
+    fun preloadMangaPages(pageUrls: List<String>, currentIndex: Int) {
+        viewModelScope.launch {
+            mangaPageLoader.preloadPages(app, pageUrls, currentIndex)
+        }
+    }
+
+    fun resolveAnimeStream(rawUrlOrUri: String): ResolvedStream {
+        return animeStreamResolver.resolveStream(rawUrlOrUri)
+    }
 }
+

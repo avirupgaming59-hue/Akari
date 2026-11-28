@@ -134,6 +134,19 @@ object NovelParser {
         return out
     }
 
+    fun cleanMarkdownForReader(rawMarkdown: String): String {
+        return rawMarkdown
+            .replace("\uFEFF", "")
+            .replace("\r\n", "\n")
+            .replace(Regex("!\\[[^\\]]*\\]\\([^)]+\\)"), "")
+            .replace(Regex("\\[([^\\]]+)\\]\\([^)]+\\)"), "$1")
+            .replace(Regex("`{1,3}([^`]+)`{1,3}"), "$1")
+            .replace(Regex("\\*\\*([^*]+)\\*\\*"), "$1")
+            .replace(Regex("__([^_]+)__"), "$1")
+            .replace(Regex("(?m)^>\\s?"), "")
+            .trim()
+    }
+
     fun parseFb2(xmlContent: String, fallbackTitle: String): ParsedNovelBook {
         val bookTitle = Regex("(?is)<book-title[^>]*>(.*?)</book-title>").find(xmlContent)
             ?.groupValues?.getOrNull(1)?.let(::decodeHtmlEntities)?.trim()

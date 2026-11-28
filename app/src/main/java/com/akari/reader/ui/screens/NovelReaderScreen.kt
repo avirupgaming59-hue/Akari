@@ -25,14 +25,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.NavigateBefore
+import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FormatAlignJustify
 import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.NavigateBefore
-import androidx.compose.material.icons.filled.NavigateNext
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -88,6 +88,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @kotlin.OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
@@ -278,7 +279,7 @@ fun NovelReaderScreen(
                             enabled = currentIndex > 0,
                             onClick = { chapters.getOrNull(currentIndex - 1)?.let { onNavigateChapter(it.id) } }
                         ) {
-                            Icon(Icons.Filled.NavigateBefore, contentDescription = "Previous chapter", tint = textColor)
+                            Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Previous chapter", tint = textColor)
                         }
                         Text(
                             text = if (paragraphs.isEmpty()) "No text"
@@ -292,7 +293,7 @@ fun NovelReaderScreen(
                             enabled = currentIndex in 0 until chapters.lastIndex,
                             onClick = { chapters.getOrNull(currentIndex + 1)?.let { onNavigateChapter(it.id) } }
                         ) {
-                            Icon(Icons.Filled.NavigateNext, contentDescription = "Next chapter", tint = textColor)
+                            Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Next chapter", tint = textColor)
                         }
                     }
                 }
@@ -575,7 +576,7 @@ fun NovelReaderScreen(
                     valueRange = 13f..28f
                 )
 
-                Text("Line Spacing: ${String.format("%.1f", readerPreferences.novelLineHeightMultiplier)}x")
+                Text("Line Spacing: ${String.format(Locale.getDefault(), "%.1f", readerPreferences.novelLineHeightMultiplier)}x")
                 Slider(
                     value = readerPreferences.novelLineHeightMultiplier,
                     onValueChange = { onUpdateTypography(readerPreferences.novelFontSizeSp, it) },

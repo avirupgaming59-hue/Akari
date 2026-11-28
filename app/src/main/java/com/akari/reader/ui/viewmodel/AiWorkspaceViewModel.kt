@@ -9,9 +9,9 @@ import com.akari.reader.AkariApplication
 import com.akari.reader.core.model.AiProviderType
 import com.akari.reader.core.model.AiUiState
 import com.akari.reader.core.model.TranslationStyle
-import com.akari.reader.data.ai.GlossaryPromptBuilder
 import com.akari.reader.data.local.AiProviderEntity
 import com.akari.reader.data.local.GlossaryEntryEntity
+import com.akari.reader.data.local.TranslationMemoryEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +41,9 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val glossary: StateFlow<List<GlossaryEntryEntity>> = repository.glossary
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val translationMemory: StateFlow<List<TranslationMemoryEntity>> = repository.translationMemory
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val targetLanguage: StateFlow<String> = prefs.aiTargetLanguage
@@ -86,14 +89,13 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             targetState.value = AiUiState.Loading
             try {
-                val prompt = GlossaryPromptBuilder.buildTranslationPrompt(
-                    sourceText = sourceText,
-                    targetLanguageLabel = languageLabel(targetLanguage.value),
-                    style = translationStyle.value,
-                    glossary = glossary.value
-                )
                 var latest = ""
-                aiRouter.streamChatOrTranslation(prompt).collect { accumulated ->
+                aiRouter.streamTranslationWithMemory(
+                    sourceText = sourceText,
+                    targetLanguageCode = targetLanguage.value,
+                    targetLanguageLabel = languageLabel(targetLanguage.value),
+                    style = translationStyle.value
+                ).collect { accumulated ->
                     latest = accumulated
                     targetState.value = AiUiState.Streaming(accumulated)
                 }
@@ -253,6 +255,12 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun hasSavedKey(providerId: String): Boolean = credentialStore.hasApiKey(providerId)
+
+    fun isPersistentEncryptionReady(): Boolean = credentialStore.isPersistentEncryptionReady()
+
+    fun clearTranslationMemory() {
+        viewModelScope.launch { repository.clearTranslationMemory() }
+    }
 
     fun testProvider(provider: AiProviderEntity) {
         viewModelScope.launch {

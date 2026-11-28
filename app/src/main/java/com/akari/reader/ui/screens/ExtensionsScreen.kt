@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.akari.reader.core.ecosystem.CompatibilityManager
 import com.akari.reader.core.ecosystem.EcosystemCompatibilityMode
 import com.akari.reader.core.ecosystem.EcosystemDescriptor
 import com.akari.reader.core.ecosystem.EcosystemRegistry
@@ -107,6 +108,9 @@ fun ExtensionsScreen(
     var ecoSearch by remember { mutableStateOf("") }
     var ecoFilter by remember { mutableStateOf(EcosystemFilter.ALL) }
     var selectedEcosystem by remember { mutableStateOf<EcosystemDescriptor?>(null) }
+    val matrixById = remember {
+        CompatibilityManager.buildVerificationMatrix().associateBy { it.descriptor.id }
+    }
 
     val filteredEcosystems = remember(ecoSearch, ecoFilter) {
         EcosystemRegistry.all.filter { eco ->
@@ -193,7 +197,7 @@ fun ExtensionsScreen(
                 }
 
                 items(ecosystemSources, key = { it.id }) { src ->
-                    val canLiveBrowse = src.ecosystemId in setOf("suwayomi", "sumidoku", "moku", "legado")
+                    val canLiveBrowse = src.ecosystemId in setOf("suwayomi", "sumidoku", "moku", "legado", "opds")
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         modifier = Modifier.fillMaxWidth()
@@ -274,6 +278,7 @@ fun ExtensionsScreen(
 
             items(filteredEcosystems, key = { it.id }) { eco ->
                 val connectedCount = ecosystemSources.count { it.ecosystemId == eco.id }
+                val matrixRow = matrixById[eco.id]
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier = Modifier
@@ -307,6 +312,13 @@ fun ExtensionsScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (matrixRow != null) {
+                            Text(
+                                text = "Status: ${matrixRow.verificationCategory.label}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
                     }
                 }
             }
@@ -484,12 +496,20 @@ fun ExtensionsScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
+                val detailRow = matrixById[eco.id]
                 Text("#${eco.rank} ${eco.name}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
                     text = "${eco.compatibilityMode.badgeLabel} • ${eco.protocolFamily}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
+                if (detailRow != null) {
+                    Text(
+                        text = "Verification: ${detailRow.verificationCategory.label}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
                 Text(
                     text = "Upstream: ${eco.upstreamRepo} (${eco.license})",
                     style = MaterialTheme.typography.bodyMedium,
@@ -499,11 +519,27 @@ fun ExtensionsScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = eco.runtimeBoundaryNote,
-                        style = MaterialTheme.typography.bodyMedium,
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.padding(12.dp)
-                    )
+                    ) {
+                        Text(
+                            text = eco.runtimeBoundaryNote,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        if (detailRow != null) {
+                            Text(
+                                text = "Capabilities: ${detailRow.runtimeCapabilities.joinToString(" • ")}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Security Boundary: ${detailRow.nonExecutableSecurityReason}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
 
                 if (eco.compatibilityMode == EcosystemCompatibilityMode.IMMERSION_BRIDGE) {

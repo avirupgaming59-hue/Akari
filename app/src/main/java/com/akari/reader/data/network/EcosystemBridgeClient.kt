@@ -231,6 +231,53 @@ class EcosystemBridgeClient {
         }
     }
 
+    suspend fun fetchSuwayomiChapterPages(chapterApiUrl: String): Result<List<String>> = withContext(Dispatchers.IO) {
+        runCatching {
+            validateEndpointUrl(chapterApiUrl, allowLocalHttp = true)
+            val body = fetchText(chapterApiUrl)
+            val obj = json.parseToJsonElement(body).jsonObject
+            val pageCount = obj["pageCount"]?.jsonPrimitive?.intOrNull
+                ?: error("Suwayomi chapter reported 0 pages.")
+            if (pageCount <= 0) error("Suwayomi chapter reported 0 pages.")
+            (0 until pageCount).map { p -> "${chapterApiUrl.trimEnd('/')}/page/$p" }
+        }
+    }
+
+    suspend fun fetchOpdsItemChapters(media: MediaItemEntity): Result<List<ChapterEntity>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val targetUrl = media.externalUrl.trim()
+            validateEndpointUrl(targetUrl, allowLocalHttp = true)
+            val raw = fetchText(targetUrl)
+            if (raw.trimStart().startsWith("<entry") || raw.trimStart().startsWith("<feed") || raw.contains("<html", ignoreCase = true)) {
+                val (heading, plain) = NovelParser.stripHtmlToText(raw)
+                val parsed = NovelParser.splitTxtIntoChapters(plain, fallbackPrefix = heading ?: "Chapter")
+                parsed.mapIndexed { idx, ch ->
+                    ChapterEntity(
+                        id = "${media.id}_ch_${idx + 1}",
+                        mediaId = media.id,
+                        chapterNumber = (idx + 1).toFloat(),
+                        title = ch.title,
+                        contentUrlOrPath = targetUrl,
+                        textContent = ch.content,
+                        isDownloaded = true
+                    )
+                }
+            } else {
+                NovelParser.splitTxtIntoChapters(raw, fallbackPrefix = "Chapter").mapIndexed { idx, ch ->
+                    ChapterEntity(
+                        id = "${media.id}_ch_${idx + 1}",
+                        mediaId = media.id,
+                        chapterNumber = (idx + 1).toFloat(),
+                        title = ch.title,
+                        contentUrlOrPath = targetUrl,
+                        textContent = ch.content,
+                        isDownloaded = true
+                    )
+                }
+            }
+        }
+    }
+
     private fun connectSuwayomiServer(baseUrl: String): EcosystemImportOutcome {
         val aboutQuery = """{"query":"{ aboutServer { name version buildType } }"}"""
         val req = Request.Builder()
@@ -324,15 +371,13 @@ class EcosystemBridgeClient {
             if (clean.startsWith("https://")) return
             if (allowLocalHttp && (clean.startsWith("http://localhost") ||
                     clean.startsWith("http://127.0.0.1") ||
-                    clean.startsWith("http://10.0.2.2") ||
-                    clean.startsWith("http://192.168.") ||
-                    clean.startsWith("http://10."))
+                    clean.startsWith("http://10.0.2.2"))
             ) {
                 return
             }
             error(
                 if (allowLocalHttp) {
-                    "URL must start with https:// (or http://localhost / local LAN IP for self-hosted servers)."
+                    "URL must start with https:// (or http://localhost / 127.0.0.1 / 10.0.2.2 for self-hosted servers)."
                 } else {
                     "URL must use HTTPS transport."
                 }
@@ -1034,8 +1079,15 @@ class EcosystemBridgeClient {
                     ?: "Discovered via OPDS ($sourceName)."
                 val coverHref = Regex("""(?is)<link[^>]*rel\s*=\s*["']http://opds-spec\.org/image[^"']*["'][^>]*href\s*=\s*["']([^"']+)["']""")
                     .find(block)?.groupValues?.getOrNull(1).orEmpty()
+                val acqHref = Regex("""(?is)<link[^>]*rel\s*=\s*["']http://opds-spec\.org/acquisition[^"']*["'][^>]*href\s*=\s*["']([^"']+)["']""")
+                    .find(block)?.groupValues?.getOrNull(1).orEmpty()
                 val resolvedCover = if (coverHref.startsWith("/")) "${baseUrl.trimEnd('/')}$coverHref" else coverHref
-                val isNovel = block.contains("epub", ignoreCase = true) || ecosystemId == "moku"
+                val resolvedAcq = when {
+                    acqHref.startsWith("/") -> "${baseUrl.trimEnd('/')}$acqHref"
+                    acqHref.isNotBlank() -> acqHref
+                    else -> baseUrl
+                }
+                val isNovel = block.contains("epub", ignoreCase = true) || block.contains("text/plain", ignoreCase = true) || ecosystemId == "moku"
                 MediaItemEntity(
                     id = "${ecosystemId}_opds_${idx}_${title.hashCode()}",
                     title = title,
@@ -1045,7 +1097,7 @@ class EcosystemBridgeClient {
                     sourceId = sourceId,
                     sourceName = sourceName,
                     coverUrl = resolvedCover,
-                    externalUrl = baseUrl
+                    externalUrl = resolvedAcq
                 )
             }
         }

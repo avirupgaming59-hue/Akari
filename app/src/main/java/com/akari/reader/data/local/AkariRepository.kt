@@ -32,6 +32,7 @@ class AkariRepository(
     val ecosystemSources: Flow<List<EcosystemSourceEntity>> = dao.observeEcosystemSources()
     val aiProviders: Flow<List<AiProviderEntity>> = dao.observeAiProviders()
     val customLanguagePacks: Flow<List<CustomLanguagePackEntity>> = dao.observeCustomLanguagePacks()
+    val translationMemory: Flow<List<TranslationMemoryEntity>> = dao.observeTranslationMemory()
 
     fun observeMedia(id: String): Flow<MediaItemEntity?> = dao.observeMediaById(id)
     fun observeChapters(mediaId: String): Flow<List<ChapterEntity>> = dao.observeChaptersForMedia(mediaId)
@@ -181,6 +182,11 @@ class AkariRepository(
                     dao.upsertChapters(chapters)
                 }
             }
+            media.id.contains("_opds_") && media.externalUrl.isNotBlank() -> {
+                ecosystemBridge.fetchOpdsItemChapters(media).onSuccess { chapters ->
+                    dao.upsertChapters(chapters)
+                }
+            }
             else -> Result.success(emptyList())
         }
     }
@@ -189,6 +195,11 @@ class AkariRepository(
         val localPages = discoveryClient.decodePageUrls(chapter.pageUrlsJson)
         if (localPages.isNotEmpty()) return Result.success(localPages)
         if (chapter.id.startsWith("suw_ch_")) {
+            if (chapter.contentUrlOrPath.startsWith("http")) {
+                return ecosystemBridge.fetchSuwayomiChapterPages(chapter.contentUrlOrPath).onSuccess { pages ->
+                    dao.upsertChapter(chapter.copy(pageUrlsJson = discoveryClient.encodePageUrls(pages)))
+                }
+            }
             return Result.failure(IllegalStateException("No pages reported for this Suwayomi chapter."))
         }
         return discoveryClient.fetchMangaDexPages(chapter.id).onSuccess { pages ->
@@ -350,8 +361,10 @@ class AkariRepository(
 
     suspend fun saveCustomLanguagePack(pack: CustomLanguagePackEntity) = dao.upsertCustomLanguagePack(pack)
     suspend fun deleteCustomLanguagePack(code: String) = dao.deleteCustomLanguagePack(code)
+    suspend fun clearTranslationMemory() = dao.clearTranslationMemory()
     suspend fun updateChapterVideoStream(chapterId: String, streamUrl: String) {
         val ch = dao.getChapterById(chapterId) ?: return
         dao.upsertChapter(ch.copy(videoStreamUrl = streamUrl))
     }
 }
+

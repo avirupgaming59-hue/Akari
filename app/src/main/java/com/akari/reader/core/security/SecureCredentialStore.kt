@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "SecureCredentialStore"
 private const val PREFS_FILE = "akari_secure_ai_keys"
@@ -12,7 +13,10 @@ private const val KEY_PREFIX = "provider_key_"
 
 class SecureCredentialStore(context: Context) {
 
-    private val prefs: SharedPreferences by lazy {
+    private val volatileSessionFallback = ConcurrentHashMap<String, String>()
+    private var persistentEncryptionAvailable = false
+
+    private val encryptedPrefs: SharedPreferences? by lazy {
         try {
             val masterKey = MasterKey.Builder(context)
                 .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
@@ -23,11 +27,20 @@ class SecureCredentialStore(context: Context) {
                 masterKey,
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
+            ).also {
+                persistentEncryptionAvailable = true
+            }
         } catch (e: Exception) {
-            Log.e(TAG, "EncryptedSharedPreferences unavailable, falling back to private prefs", e)
-            context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+            // Never fall back to plaintext SharedPreferences on disk for API keys.
+            Log.e(TAG, "EncryptedSharedPreferences unavailable; using session-only memory store", e)
+            persistentEncryptionAvailable = false
+            null
         }
+    }
+
+    fun isPersistentEncryptionReady(): Boolean {
+        encryptedPrefs
+        return persistentEncryptionAvailable
     }
 
     fun saveApiKey(providerId: String, apiKey: String) {
@@ -36,11 +49,23 @@ class SecureCredentialStore(context: Context) {
             clearApiKey(providerId)
             return
         }
-        prefs.edit().putString("$KEY_PREFIX$providerId", trimmed).apply()
+        val prefs = encryptedPrefs
+        if (prefs != null) {
+            prefs.edit().putString("$KEY_PREFIX$providerId", trimmed).apply()
+            volatileSessionFallback.remove(providerId)
+        } else {
+            volatileSessionFallback[providerId] = trimmed
+        }
     }
 
     fun getApiKey(providerId: String): String? {
-        return prefs.getString("$KEY_PREFIX$providerId", null)?.takeIf { it.isNotBlank() }
+        val prefs = encryptedPrefs
+        val stored = if (prefs != null) {
+            prefs.getString("$KEY_PREFIX$providerId", null)
+        } else {
+            volatileSessionFallback[providerId]
+        }
+        return stored?.takeIf { it.isNotBlank() }
     }
 
     fun hasApiKey(providerId: String): Boolean {
@@ -48,6 +73,7 @@ class SecureCredentialStore(context: Context) {
     }
 
     fun clearApiKey(providerId: String) {
-        prefs.edit().remove("$KEY_PREFIX$providerId").apply()
+        encryptedPrefs?.edit()?.remove("$KEY_PREFIX$providerId")?.apply()
+        volatileSessionFallback.remove(providerId)
     }
 }

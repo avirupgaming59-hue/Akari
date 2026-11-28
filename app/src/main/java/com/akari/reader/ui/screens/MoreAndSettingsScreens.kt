@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
@@ -60,6 +61,7 @@ fun MoreScreen(
     onOpenAiWorkspace: () -> Unit,
     onOpenThemeStudio: () -> Unit,
     onOpenLanguageManager: () -> Unit,
+    onOpenBackupRestore: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -123,6 +125,15 @@ fun MoreScreen(
                 subtitle = "Active: ${activeLanguageCode.uppercase()} • EN / বাংলা / 日本語 + Custom",
                 tag = "more_language_manager",
                 onClick = onOpenLanguageManager
+            )
+        }
+        item {
+            MoreActionTile(
+                icon = Icons.Filled.Backup,
+                title = "Encrypted Backup & Restore",
+                subtitle = "AES-256-GCM encrypted library, progress & settings export",
+                tag = "more_backup_restore",
+                onClick = onOpenBackupRestore
             )
         }
         item {

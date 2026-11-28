@@ -54,6 +54,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = app.preferencesRepository
     private val discovery = app.discoveryClient
     private val ecosystemBridge = app.ecosystemBridgeClient
+    private val backupManager = app.backupManager
     private val importer = LocalMediaImporter(application)
 
     val libraryItems: StateFlow<List<MediaItemEntity>> = repository.libraryItems
@@ -112,6 +113,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _exportedImmersionTsv = MutableStateFlow<String?>(null)
     val exportedImmersionTsv: StateFlow<String?> = _exportedImmersionTsv.asStateFlow()
+
+    private val _backupBusy = MutableStateFlow(false)
+    val backupBusy: StateFlow<Boolean> = _backupBusy.asStateFlow()
+
+    private val _backupStatus = MutableStateFlow<String?>(null)
+    val backupStatus: StateFlow<String?> = _backupStatus.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -398,4 +405,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setNovelSurfaceTheme(surface: NovelSurfaceTheme) {
         viewModelScope.launch { prefs.setNovelSurfaceTheme(surface) }
     }
+
+    fun exportEncryptedBackup(uri: Uri, passphrase: String) {
+        viewModelScope.launch {
+            _backupBusy.value = true
+            backupManager.exportEncryptedBackup(uri, passphrase)
+                .onSuccess { summary ->
+                    val msg = "Encrypted backup saved (${summary.mediaCount} titles, ${summary.chaptersCountLabel()})."
+                    _backupStatus.value = msg
+                    _statusBanner.value = msg
+                }
+                .onFailure { err ->
+                    _backupStatus.value = err.localizedMessage ?: "Encrypted backup export failed."
+                }
+            _backupBusy.value = false
+        }
+    }
+
+    fun restoreEncryptedBackup(uri: Uri, passphrase: String) {
+        viewModelScope.launch {
+            _backupBusy.value = true
+            backupManager.restoreEncryptedBackup(uri, passphrase)
+                .onSuccess { summary ->
+                    val msg = "Restored ${summary.mediaCount} titles, ${summary.chapterCount} chapters, ${summary.glossaryCount} glossary & ${summary.ecosystemSourceCount} sources."
+                    _backupStatus.value = msg
+                    _statusBanner.value = msg
+                }
+                .onFailure { err ->
+                    _backupStatus.value = err.localizedMessage ?: "Encrypted backup restore failed."
+                }
+            _backupBusy.value = false
+        }
+    }
+
+    private fun com.akari.reader.domain.BackupSummary.chaptersCountLabel(): String =
+        "$chapterCount chapters, $glossaryCount glossary"
 }
+

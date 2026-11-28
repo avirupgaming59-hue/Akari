@@ -20,4 +20,5 @@ sealed interface AkariRoute {
     @Serializable data object ThemeStudio : AkariRoute
     @Serializable data object LanguageManager : AkariRoute
     @Serializable data object CoreSettings : AkariRoute
+    @Serializable data object BackupRestore : AkariRoute
 }

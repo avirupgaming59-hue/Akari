@@ -187,4 +187,79 @@ interface AkariDao {
 
     @Query("DELETE FROM custom_language_packs WHERE code = :code")
     suspend fun deleteCustomLanguagePack(code: String)
+
+    // Translation Memory
+    @Query("SELECT * FROM translation_memory ORDER BY createdAt DESC LIMIT 200")
+    fun observeTranslationMemory(): Flow<List<TranslationMemoryEntity>>
+
+    @Query("SELECT * FROM translation_memory WHERE sourceHash = :sourceHash AND targetLanguage = :targetLanguage AND style = :style LIMIT 1")
+    suspend fun findTranslationMemory(sourceHash: String, targetLanguage: String, style: String): TranslationMemoryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTranslationMemory(entry: TranslationMemoryEntity)
+
+    @Query("DELETE FROM translation_memory")
+    suspend fun clearTranslationMemory()
+
+    // Backup & Restore Snapshots
+    @Query("SELECT * FROM media_items")
+    suspend fun getAllMediaItems(): List<MediaItemEntity>
+
+    @Query("SELECT * FROM chapters")
+    suspend fun getAllChapters(): List<ChapterEntity>
+
+    @Query("SELECT * FROM bookmarks")
+    suspend fun getAllBookmarks(): List<BookmarkEntity>
+
+    @Query("SELECT * FROM history_entries")
+    suspend fun getAllHistory(): List<HistoryEntryEntity>
+
+    @Query("SELECT * FROM download_tasks")
+    suspend fun getAllDownloads(): List<DownloadTaskEntity>
+
+    @Query("SELECT * FROM extension_manifests")
+    suspend fun getAllExtensions(): List<ExtensionManifestEntity>
+
+    @Query("SELECT * FROM extension_repos")
+    suspend fun getAllRepos(): List<ExtensionRepoEntity>
+
+    @Query("SELECT * FROM ecosystem_sources")
+    suspend fun getAllEcosystemSources(): List<EcosystemSourceEntity>
+
+    @Query("SELECT * FROM custom_language_packs")
+    suspend fun getAllCustomLanguagePacks(): List<CustomLanguagePackEntity>
+
+    @Query("SELECT * FROM translation_memory")
+    suspend fun getAllTranslationMemory(): List<TranslationMemoryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMediaList(items: List<MediaItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertBookmarks(items: List<BookmarkEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertHistoryList(items: List<HistoryEntryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDownloads(items: List<DownloadTaskEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGlossaryList(items: List<GlossaryEntryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertExtensions(items: List<ExtensionManifestEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRepos(items: List<ExtensionRepoEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAiProviders(items: List<AiProviderEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCustomLanguagePacks(items: List<CustomLanguagePackEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTranslationMemoryList(items: List<TranslationMemoryEntity>)
 }
+

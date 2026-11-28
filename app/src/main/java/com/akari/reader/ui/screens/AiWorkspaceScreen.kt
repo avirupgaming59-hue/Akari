@@ -75,6 +75,7 @@ fun AiWorkspaceScreen(
     val providers by aiViewModel.providers.collectAsStateWithLifecycle()
     val activeProvider = providers.find { it.isActive } ?: providers.firstOrNull()
     val glossary by aiViewModel.glossary.collectAsStateWithLifecycle()
+    val translationMemory by aiViewModel.translationMemory.collectAsStateWithLifecycle()
     val targetLang by aiViewModel.targetLanguage.collectAsStateWithLifecycle()
     val style by aiViewModel.translationStyle.collectAsStateWithLifecycle()
     val translationInput by aiViewModel.translationInput.collectAsStateWithLifecycle()
@@ -131,6 +132,8 @@ fun AiWorkspaceScreen(
                     onTranslate = { aiViewModel.runTextTranslation() },
                     translationState = translationState,
                     glossary = glossary,
+                    translationMemoryCount = translationMemory.size,
+                    onClearTranslationMemory = aiViewModel::clearTranslationMemory,
                     onAddGlossary = aiViewModel::saveGlossaryEntry,
                     onDeleteGlossary = aiViewModel::deleteGlossaryEntry
                 )
@@ -148,6 +151,7 @@ fun AiWorkspaceScreen(
                     providers = providers,
                     testMessage = testMsg,
                     hasSavedKey = aiViewModel::hasSavedKey,
+                    isEncryptionReady = aiViewModel.isPersistentEncryptionReady(),
                     onActivate = aiViewModel::activateProvider,
                     onTest = aiViewModel::testProvider,
                     onAddCustom = aiViewModel::addCustomProvider,
@@ -168,6 +172,8 @@ private fun TranslateWorkspaceTab(
     onTranslate: () -> Unit,
     translationState: AiUiState,
     glossary: List<GlossaryEntryEntity>,
+    translationMemoryCount: Int,
+    onClearTranslationMemory: () -> Unit,
     onAddGlossary: (String, String, String, String) -> Unit,
     onDeleteGlossary: (Long) -> Unit
 ) {
@@ -235,6 +241,35 @@ private fun TranslateWorkspaceTab(
                 is AiUiState.Success -> ResultCard(title = "Translation Result", body = translationState.text)
                 is AiUiState.Error -> ErrorCard(translationState.message)
                 AiUiState.Idle -> Unit
+            }
+        }
+
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Translation Memory ($translationMemoryCount cached)", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "Reuses identical translations locally before calling cloud models.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (translationMemoryCount > 0) {
+                        OutlinedButton(onClick = onClearTranslationMemory) {
+                            Text("Clear")
+                        }
+                    }
+                }
             }
         }
 
@@ -499,6 +534,7 @@ private fun ProvidersWorkspaceTab(
     providers: List<AiProviderEntity>,
     testMessage: String?,
     hasSavedKey: (String) -> Boolean,
+    isEncryptionReady: Boolean,
     onActivate: (String) -> Unit,
     onTest: (AiProviderEntity) -> Unit,
     onAddCustom: (String, AiProviderType, String, String, String) -> Unit,
@@ -517,7 +553,14 @@ private fun ProvidersWorkspaceTab(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("AI Providers", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("AI Providers", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (isEncryptionReady) "Android Keystore AES-256 encryption active" else "Session-only memory key storage",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Button(
                     onClick = { showAddDialog = true },
                     modifier = Modifier.testTag("add_custom_ai_provider_button")
