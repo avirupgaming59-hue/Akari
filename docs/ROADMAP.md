@@ -7,33 +7,26 @@
 
 ## Phase 1 — Baseline app and branding
 - [x] Preserve Mihon-style core navigation (`Library`, `Updates`, `History`, `Browse`, `More`) and reading workflow.
-- [x] Apply AKARI (`আকারি`) branding, custom adaptive launcher icon, and local bundled typography.
+- [x] Apply AKARI (`আকারি`) branding, custom adaptive launcher icon, and local bundled typography (`Outfit`, `Plus Jakarta Sans`, `Newsreader`, `Noto Sans Bengali`).
 - [x] Build debug APK and run unit + Robolectric checks.
 
-## Phase 2 — Product shell
-- [x] Add dedicated `More` hub for Downloads, Extensions, AI Workspace, Theme Studio, Language Manager, and Core Settings.
-- [x] Add draggable floating AKARI AI entry orb with feature flag toggle and separate AI Workspace shell.
-- [x] Separate AI Workspace provider controls from Core Settings.
+## Phase 2 — Product shell & media readers
+- [x] Complete Novel Reader: SAF import for TXT/MD/EPUB(OPF+NCX)/FB2/HTML, multilingual chapter detection, TOC drawer, Room `BookmarkEntity`, position restoration, margins/justify/fonts.
+- [x] Complete Anime/Video Viewer: Media3 ExoPlayer with lifecycle position resume, embedded Audio & Subtitle track switching, external `.srt`/`.vtt`/`.ass` loading + sync offset slider, fullscreen landscape mode, episode navigation, error retry.
+- [x] Add dedicated `More` hub and draggable floating AKARI AI orb separated from core settings.
 
 ## Phase 3 — AI and translation
 - [x] Multi-provider AI router supporting built-in keyless **Firebase AI Logic** (`gemini-3.8-flash` / `gemini-3.5-flash-lite` + App Check) and user-configured **Custom AI APIs**.
 - [x] Android Keystore (`EncryptedSharedPreferences`) API-key storage, connection test, coroutine timeouts, and transparent error states.
-- [x] Multimodal Manga page OCR/translation and Novel paragraph translation.
-- [x] Glossary management, auto language detection, and translation style presets.
+- [x] Multimodal Manga page OCR/translation, Novel paragraph translation, Glossary management, and Fushi/Manatan Anki TSV export.
 
-## Phase 4 — Extension ecosystem
-- [x] Declarative HTTPS extension manifest model (`ExtensionManifest`), Room persistence, and repository manager.
-- [x] AI-assisted structured JSON extension authoring workflow with validation and preview.
-- [x] Explicit permission review and installation confirmation dialog (`ExtensionReviewDialog`).
-- [x] Anti-DCL validation blocking external `.dex`/`.jar`/`.so`/script payloads.
+## Phase 4 — 33 Universal Extension Ecosystems
+- [x] Implement `EcosystemRegistry` & `EcosystemBridgeClient` covering all 33 ecosystems (Mihon, Tachiyomi, Aniyomi, Aidoku, Paperback, Mangayomi, Venera, VeneraNext, Kototoro, Kotatsu, Suwayomi, Nyora, Legado, IReader, LNReader, Shosetsu, Sora, Tsundoku, CloudStream, TVBox, HakuNeko, Komikku, Cimoc, Houdoku, UMA Plugin, Fushi, Anymex, Dantotsu, Dartotsu, Usagi, Moku, Manatan, Sumidoku).
+- [x] Live Suwayomi GraphQL/OPDS client, live Sumidoku/Moku OPDS XML client, live Legado BookSource search runner, live TVBox `box.json`/M3U stream extractor, and Play-Policy compliant zero-DCL repo index parsers.
+- [x] Explicit permission review dialog (`ExtensionReviewDialog`) and Room persistence (`EcosystemSourceEntity`, `ExtensionManifestEntity`, `ExtensionRepoEntity`).
 
 ## Phase 5 — Quality and release
 - [x] Multi-language localization (**English**, **Bengali / বাংলা**, **Japanese / 日本語**) plus runtime Custom Language Pack editor.
 - [x] **Light**, **Dark**, **Pure AMOLED Black (`#000000`)**, **System Default** themes, and live custom Accent/UI color customization.
-- [x] Real MangaDex, Gutendex, AniList discovery + SAF local `.cbz`/`.epub`/`.txt`/video import + Jetpack Media3 ExoPlayer playback.
-- [x] Automated JVM unit & Robolectric tests (`ExtensionValidatorTest`, `LocalizationAndGlossaryTest`, `AkariRobolectricCujTest`).
+- [x] Automated JVM unit & Robolectric tests (`ExtensionValidatorTest`, `LocalizationAndGlossaryTest`, `EcosystemBridgeTest`, `SubtitleAndNovelParserTest`, `AkariRobolectricCujTest`).
 - [ ] Re-verify against private GitHub branches (`akari-development`, `akari-phase-2`, `akari__universal-ecosystem-integration`, `mihon-baseline`) if repository access or `.branch-imports/` snapshots are provided later.
-
-## Current status
-
-Implemented as a unified Kotlin + Jetpack Compose Android application on `main` (`com.akari.reader`). Note: the four private GitHub branches on `avirupgaming59-hue/Akari` were unreachable (`HTTP 404`) and `.branch-imports/` was absent in the workspace, so the consolidated codebase was built from the repository specifications and approved plan.

@@ -5,6 +5,8 @@ import com.akari.reader.core.model.DownloadStatus
 import com.akari.reader.core.model.ExtensionManifest
 import com.akari.reader.core.model.ExtensionPermission
 import com.akari.reader.core.model.MediaType
+import com.akari.reader.data.network.EcosystemBridgeClient
+import com.akari.reader.data.network.EcosystemImportOutcome
 import com.akari.reader.data.network.MediaDiscoveryClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +16,8 @@ import java.util.UUID
 
 class AkariRepository(
     private val dao: AkariDao,
-    private val discoveryClient: MediaDiscoveryClient
+    private val discoveryClient: MediaDiscoveryClient,
+    private val ecosystemBridge: EcosystemBridgeClient
 ) {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
@@ -26,11 +29,13 @@ class AkariRepository(
     val extensions: Flow<List<ExtensionManifestEntity>> = dao.observeExtensions()
     val trustedExtensions: Flow<List<ExtensionManifestEntity>> = dao.observeTrustedInstalledExtensions()
     val repos: Flow<List<ExtensionRepoEntity>> = dao.observeRepos()
+    val ecosystemSources: Flow<List<EcosystemSourceEntity>> = dao.observeEcosystemSources()
     val aiProviders: Flow<List<AiProviderEntity>> = dao.observeAiProviders()
     val customLanguagePacks: Flow<List<CustomLanguagePackEntity>> = dao.observeCustomLanguagePacks()
 
     fun observeMedia(id: String): Flow<MediaItemEntity?> = dao.observeMediaById(id)
     fun observeChapters(mediaId: String): Flow<List<ChapterEntity>> = dao.observeChaptersForMedia(mediaId)
+    fun observeBookmarks(mediaId: String): Flow<List<BookmarkEntity>> = dao.observeBookmarksForMedia(mediaId)
 
     suspend fun ensureDefaultsSeeded() {
         val existingProviders = dao.getAllAiProviders()
@@ -146,18 +151,18 @@ class AkariRepository(
     }
 
     suspend fun loadChaptersForMedia(media: MediaItemEntity): Result<List<ChapterEntity>> {
-        return when (media.sourceId) {
-            "source_mangadex" -> {
+        return when {
+            media.sourceId == "source_mangadex" -> {
                 discoveryClient.fetchMangaDexChapters(media.id).onSuccess { chapters ->
                     dao.upsertChapters(chapters)
                 }
             }
-            "source_gutendex" -> {
+            media.sourceId == "source_gutendex" -> {
                 discoveryClient.fetchGutendexNovelChapters(media).onSuccess { chapters ->
                     dao.upsertChapters(chapters)
                 }
             }
-            "source_anilist" -> {
+            media.sourceId == "source_anilist" -> {
                 val count = media.unreadCount.coerceIn(1, 24)
                 val episodes = (1..count).map { num ->
                     ChapterEntity(
@@ -171,6 +176,11 @@ class AkariRepository(
                 dao.upsertChapters(episodes)
                 Result.success(episodes)
             }
+            media.id.startsWith("suwayomi_") && media.externalUrl.isNotBlank() -> {
+                ecosystemBridge.fetchSuwayomiChapters(media.externalUrl, media.id).onSuccess { chapters ->
+                    dao.upsertChapters(chapters)
+                }
+            }
             else -> Result.success(emptyList())
         }
     }
@@ -178,6 +188,9 @@ class AkariRepository(
     suspend fun getMangaChapterPages(chapter: ChapterEntity): Result<List<String>> {
         val localPages = discoveryClient.decodePageUrls(chapter.pageUrlsJson)
         if (localPages.isNotEmpty()) return Result.success(localPages)
+        if (chapter.id.startsWith("suw_ch_")) {
+            return Result.failure(IllegalStateException("No pages reported for this Suwayomi chapter."))
+        }
         return discoveryClient.fetchMangaDexPages(chapter.id).onSuccess { pages ->
             dao.upsertChapter(chapter.copy(pageUrlsJson = discoveryClient.encodePageUrls(pages)))
         }
@@ -205,6 +218,13 @@ class AkariRepository(
             )
         )
     }
+
+    suspend fun saveChapterPosition(chapterId: String, position: Long) {
+        dao.saveChapterPosition(chapterId, position)
+    }
+
+    suspend fun saveBookmark(bookmark: BookmarkEntity) = dao.upsertBookmark(bookmark)
+    suspend fun deleteBookmark(id: String) = dao.deleteBookmark(id)
 
     suspend fun queueChapterDownload(media: MediaItemEntity, chapter: ChapterEntity) {
         val taskId = "dl_${chapter.id}_${UUID.randomUUID().toString().take(6)}"
@@ -262,6 +282,7 @@ class AkariRepository(
 
     suspend fun saveGlossaryEntry(entry: GlossaryEntryEntity) = dao.upsertGlossary(entry)
     suspend fun deleteGlossaryEntry(id: Long) = dao.deleteGlossary(id)
+    suspend fun getGlossarySnapshot(): List<GlossaryEntryEntity> = dao.getGlossarySnapshot()
 
     suspend fun saveApprovedExtension(manifest: ExtensionManifest, rawJson: String) {
         dao.upsertExtension(
@@ -286,6 +307,36 @@ class AkariRepository(
     suspend fun removeExtension(id: String) = dao.deleteExtension(id)
     suspend fun addRepo(url: String, name: String) = dao.upsertRepo(ExtensionRepoEntity(url = url, name = name))
     suspend fun removeRepo(url: String) = dao.deleteRepo(url)
+
+    suspend fun persistEcosystemOutcome(outcome: EcosystemImportOutcome) {
+        if (outcome.sources.isNotEmpty()) {
+            dao.upsertEcosystemSources(outcome.sources)
+        }
+        if (outcome.mediaItems.isNotEmpty()) {
+            upsertDiscoveredMedia(outcome.mediaItems)
+        }
+        if (outcome.chapters.isNotEmpty()) {
+            dao.upsertChapters(outcome.chapters)
+        }
+        outcome.importedGlossary.forEach { dao.upsertGlossary(it) }
+    }
+
+    suspend fun searchEcosystemSource(
+        source: EcosystemSourceEntity,
+        query: String
+    ): Result<List<MediaItemEntity>> {
+        return ecosystemBridge.searchEcosystemSource(source, query).map { (items, chapters) ->
+            if (items.isNotEmpty()) {
+                upsertDiscoveredMedia(items)
+            }
+            if (chapters.isNotEmpty()) {
+                dao.upsertChapters(chapters)
+            }
+            items
+        }
+    }
+
+    suspend fun deleteEcosystemSource(id: String) = dao.deleteEcosystemSource(id)
 
     suspend fun setActiveAiProvider(id: String) = dao.setActiveAiProvider(id)
     suspend fun saveCustomAiProvider(provider: AiProviderEntity, activate: Boolean = true) {

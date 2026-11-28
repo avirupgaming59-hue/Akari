@@ -4,32 +4,30 @@
 
 ## Features
 
-- **Unified Library & Mihon-Style Reading Workflow**: Primary navigation focused on **Library**, **Updates**, **History**, **Browse**, and **More** (switching seamlessly between `NavigationBar` on phones and `NavigationRail` on tablets).
-- **Manga, Novel & Anime Support**:
-  - **Manga Reader**: Vertical Webtoon, Left-to-Right, and Right-to-Left modes with Coil image loading, chapter switching, and multimodal **AI Page OCR & Translation**.
-  - **Novel Reader**: Editorial serif typography (`Newsreader`), font/line-spacing sliders, Paper Light / Warm Sepia / Dark Ink / Pure AMOLED Black surfaces, and **AI Paragraph Translation** with Glossary saving.
-  - **Anime Player**: Powered by **Jetpack Media3 (ExoPlayer)** with playback speed control, local Storage Access Framework (SAF) video playback, and HTTPS stream URL binding.
-- **Real Catalog Discovery & Zero-Permission Local Import**:
-  - Live search across **MangaDex**, **Gutendex** (public-domain novels), and **AniList**.
-  - Import local `.cbz`, `.epub`, `.txt`, `.md`, `.mp4`/`.mkv`/`.webm`, and `.json` extension manifests using Android SAF (`OpenDocument`) without broad storage permissions.
-- **Safe Declarative Extension Ecosystem**:
-  - Supports validated HTTPS-only JSON extension manifests (`ExtensionValidator`), rejecting dynamic executable payloads (`.dex`/`.jar`/`.so`/scripts) and requiring explicit user permission review and approval before installation.
+- **Unified Library & Mihon-Style Reading Workflow**: Primary navigation focused on **Library**, **Updates**, **History**, **Browse**, and **More** (adaptive `NavigationBar` on phones and `NavigationRail` on tablets).
+- **Manga Reader**: Vertical Webtoon, Left-to-Right, and Right-to-Left modes with Coil image loading, chapter switching, CBZ local import, and multimodal **AI Page OCR & Translation**.
+- **Complete Novel Reader**:
+  - Supports **TXT**, **MD**, **EPUB** (OPF `<spine>` ordering + NCX/EPUB3 TOC titles + cover extraction), **FB2**, **HTML/XHTML**, and **Gutendex** public-domain novels.
+  - Smart multilingual chapter heading detection (English, Markdown, Bengali `অধ্যায়`/`পর্ব`, Japanese `第...章`).
+  - Chapter drawer, persistent Room **Bookmarks** (`BookmarkEntity`), automatic scroll position restoration, horizontal margins (`10dp–44dp`), Left/Justified alignment, and **Newsreader / Jakarta Sans / Noto Sans Bengali / Monospace** fonts with Paper Light, Warm Sepia, Dark Ink, and Pure AMOLED Black surfaces.
+- **Complete Anime / Video Viewer**:
+  - Powered by **Jetpack Media3 (ExoPlayer)** with lifecycle pause/resume position saving, `-10s` / `+10s` seek, `0.5x–2.0x` playback speed, episode previous/next navigation, and Episode Selector sheet.
+  - Embedded **Audio Track** and **Subtitle Track** selection (`TrackSelectionOverride`), plus external **`.srt` / `.vtt` / `.ass`** subtitle loading via SAF with a real-time **`-5.0s` to `+5.0s` sync offset slider**.
+  - Landscape **Fullscreen** orientation & system-bar immersion toggle (`WindowInsetsControllerCompat`) and structured `PlaybackException` retry handling.
+- **33 Universal Extension Ecosystems**:
+  - Unified registry, repository index parsers, live server clients, declarative rule runners, and immersion bridges for all 33 ecosystems: **Mihon, Tachiyomi, Aniyomi, Aidoku, Paperback, Mangayomi, Venera, VeneraNext, Kototoro, Kotatsu, Suwayomi, Nyora, Legado, IReader, LNReader, Shosetsu, Sora, Tsundoku, CloudStream, TVBox, HakuNeko, Komikku, Cimoc, Houdoku, UMA Plugin, Fushi, Anymex, Dantotsu, Dartotsu, Usagi, Moku, Manatan, and Sumidoku**.
+  - Play-Policy compliant zero-DCL security architecture: rejects `.dex`/`.jar`/`.so`/`.apk`/script execution, enforces HTTPS (allowing loopback `localhost`/`10.0.2.2` only for user-hosted local servers via `network_security_config.xml`), and requires explicit permission approval.
 - **Separate Multi-Provider AKARI AI Workspace**:
-  - Accessible via **More** or the toggleable **Draggable Floating AI Orb**.
-  - **Built-in Gemini** via **Firebase AI Logic** (`gemini-3.8-flash` and `gemini-3.5-flash-lite`) protected by Firebase App Check—ready out of the box with no client-side API key.
-  - **User Custom AI APIs** (Custom Gemini or OpenAI-compatible HTTPS endpoints) with API keys stored securely in Android Keystore `EncryptedSharedPreferences`.
-  - Four studio tabs: **Translate** (with Glossary & Style presets), **Assistant** (streaming AKARI Skills chat), **Author** (structured JSON extension manifest drafting), and **Providers** (switch/test/configure all AI providers).
+  - Built-in keyless **Firebase AI Logic** (`gemini-3.8-flash` & `gemini-3.5-flash-lite` + App Check) alongside user-configured **Custom Gemini / OpenAI-compatible APIs** stored in Android Keystore `EncryptedSharedPreferences`.
+  - Translate + Glossary (with Fushi/Manatan Anki TSV export), Streaming Assistant, Guided JSON Extension Authoring, and Provider Testing/Switching.
 - **Multi-Language Localization & Theme Studio**:
-  - Instant switching between **English**, **Bengali (বাংলা)**, and **Japanese (日本語)**, plus a **Custom Language Pack** manager to add and activate new languages at runtime.
-  - **System Default**, **Light**, **Dark**, and **Pure AMOLED Black (`#000000`)** themes with curated presets, custom RGB accent/UI color sliders, and adjustable card corner radius.
+  - Built-in **English**, **Bengali (বাংলা)**, and **Japanese (日本語)** plus runtime Custom Language Pack authoring.
+  - **System Default**, **Light**, **Dark**, and **Pure AMOLED Black (`#000000`)** with custom RGB accent/secondary colors and card corner radius controls.
 
-## Manual Verification Steps
+## Verification
 
-1. Open **Library** -> tap **Import File** to import a local `.txt`, `.epub`, `.cbz`, or `.mp4` file via SAF, or open **Browse** to search MangaDex, Gutendex, or AniList and add titles to Library.
-2. Open a manga chapter -> tap the translate icon in the reader top bar to trigger **AI Manga OCR & Translation**; open a novel chapter -> tap any paragraph to translate and save terms to **Glossary**.
-3. Open **More -> AKARI AI Workspace** (or tap the draggable floating AI orb) -> test **Translate**, **Assistant**, **Author**, and **Providers** (including adding and testing a Custom AI API endpoint).
-4. Open **More -> Extension Ecosystem** -> paste or import a `.json` manifest and verify the **Extension Permission Review** dialog blocks activation until explicitly approved.
-5. Open **More -> Theme & Color Studio** to toggle **Pure AMOLED Black** and custom accent colors, and **More -> Language & Localization** to switch between `English`, `বাংলা`, `日本語`, or add a custom language pack.
+- Build & unit/Robolectric test command: `gradle assembleDebug testDebugUnitTest --console=plain`
+- Unit & Robolectric suites: `ExtensionValidatorTest`, `LocalizationAndGlossaryTest`, `EcosystemBridgeTest`, `SubtitleAndNovelParserTest`, and `AkariRobolectricCujTest`.
 
 ## License & Attribution
 

@@ -101,6 +101,9 @@ fun AkariApp(
     val downloads by mainViewModel.downloads.collectAsStateWithLifecycle()
     val extensions by mainViewModel.extensions.collectAsStateWithLifecycle()
     val repos by mainViewModel.repos.collectAsStateWithLifecycle()
+    val ecosystemSources by mainViewModel.ecosystemSources.collectAsStateWithLifecycle()
+    val ecosystemBusy by mainViewModel.ecosystemBusy.collectAsStateWithLifecycle()
+    val exportedTsv by mainViewModel.exportedImmersionTsv.collectAsStateWithLifecycle()
     val browseState by mainViewModel.browseState.collectAsStateWithLifecycle()
     val pendingReview by mainViewModel.pendingExtensionReview.collectAsStateWithLifecycle()
     val statusBanner by mainViewModel.statusBanner.collectAsStateWithLifecycle()
@@ -193,7 +196,16 @@ fun AkariApp(
 
     fun launchSafImport() {
         filePickerLauncher.launch(
-            arrayOf("text/*", "application/epub+zip", "application/vnd.comicbook+zip", "application/zip", "application/json", "video/*")
+            arrayOf(
+                "text/*",
+                "application/epub+zip",
+                "application/vnd.comicbook+zip",
+                "application/zip",
+                "application/json",
+                "application/x-fictionbook+xml",
+                "application/octet-stream",
+                "video/*"
+            )
         )
     }
 
@@ -297,7 +309,9 @@ fun AkariApp(
                                 BrowseScreen(
                                     state = browseState,
                                     installedExtensions = extensions,
+                                    ecosystemSources = ecosystemSources,
                                     onSelectType = mainViewModel::selectBrowseType,
+                                    onSelectEcosystemSource = mainViewModel::selectEcosystemSourceForBrowse,
                                     onQueryChange = mainViewModel::updateBrowseQuery,
                                     onSearch = { mainViewModel.searchBrowse() },
                                     onMediaClick = { id -> navController.navigate(AkariRoute.MediaDetail(id)) },
@@ -308,7 +322,7 @@ fun AkariApp(
                             composable<AkariRoute.More> {
                                 MoreScreen(
                                     downloadsCount = downloads.size,
-                                    extensionsCount = extensions.size,
+                                    extensionsCount = extensions.size + ecosystemSources.size,
                                     activeLanguageCode = activeLang,
                                     onOpenDownloads = { navController.navigate(AkariRoute.Downloads) },
                                     onOpenExtensions = { navController.navigate(AkariRoute.Extensions) },
@@ -354,6 +368,7 @@ fun AkariApp(
                                     chapterId = route.chapterId,
                                     readerPreferences = readerPrefs,
                                     onUpdateTypography = mainViewModel::setNovelTypography,
+                                    onUpdateLayoutAndFont = mainViewModel::setNovelLayoutAndFont,
                                     onUpdateSurface = mainViewModel::setNovelSurfaceTheme,
                                     readerViewModel = readerViewModel,
                                     aiViewModel = aiViewModel,
@@ -373,7 +388,14 @@ fun AkariApp(
                                     mediaId = route.mediaId,
                                     chapterId = route.chapterId,
                                     readerViewModel = readerViewModel,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { navController.popBackStack() },
+                                    onNavigateEpisode = { nextId ->
+                                        navController.navigate(AkariRoute.AnimePlayer(route.mediaId, nextId)) {
+                                            popUpTo(AkariRoute.AnimePlayer(route.mediaId, route.chapterId)) {
+                                                inclusive = true
+                                            }
+                                        }
+                                    }
                                 )
                             }
                             composable<AkariRoute.Downloads> {
@@ -388,12 +410,24 @@ fun AkariApp(
                                 ExtensionsScreen(
                                     extensions = extensions,
                                     repos = repos,
+                                    ecosystemSources = ecosystemSources,
+                                    isBusy = ecosystemBusy,
+                                    exportedTsv = exportedTsv,
                                     onBack = { navController.popBackStack() },
                                     onImportJsonFile = ::launchSafImport,
                                     onSubmitManifestJson = mainViewModel::submitExtensionManifestForReview,
                                     onRemoveExtension = mainViewModel::removeExtension,
                                     onAddRepo = mainViewModel::addRepo,
-                                    onRemoveRepo = mainViewModel::removeRepo
+                                    onRemoveRepo = mainViewModel::removeRepo,
+                                    onImportEcosystemUrl = mainViewModel::importEcosystemFromUrl,
+                                    onImportEcosystemPayload = mainViewModel::importEcosystemPayload,
+                                    onDeleteEcosystemSource = mainViewModel::deleteEcosystemSource,
+                                    onBrowseEcosystemSource = { src ->
+                                        mainViewModel.selectEcosystemSourceForBrowse(src)
+                                        navController.navigate(AkariRoute.Browse)
+                                    },
+                                    onExportImmersionTsv = mainViewModel::exportImmersionTsv,
+                                    onDismissExportedTsv = mainViewModel::clearExportedTsv
                                 )
                             }
                             composable<AkariRoute.AiWorkspace> {

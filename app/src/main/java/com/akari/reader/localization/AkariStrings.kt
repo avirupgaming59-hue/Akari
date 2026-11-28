@@ -1,7 +1,10 @@
 package com.akari.reader.localization
 
 import androidx.compose.runtime.compositionLocalOf
-import org.json.JSONObject
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 data class AkariStrings(
     val appName: String = "AKARI",
@@ -17,7 +20,7 @@ data class AkariStrings(
     val searchHint: String = "Search titles, authors, or sources…",
     val importLocal: String = "Import File",
     val emptyLibraryTitle: String = "Your Sanctuary is Quiet",
-    val emptyLibraryBody: String = "Discover manga, public-domain novels, and anime in Browse—or import CBZ, EPUB, TXT, or video files directly from your device.",
+    val emptyLibraryBody: String = "Discover manga, public-domain novels, and anime in Browse—or import CBZ, EPUB, FB2, TXT, or video files directly from your device.",
     val browseSources: String = "Browse Catalogs",
     val addToLibrary: String = "Add to Library",
     val inLibrary: String = "In Library",
@@ -25,7 +28,7 @@ data class AkariStrings(
     val download: String = "Download",
     val downloaded: String = "Downloaded",
     val downloads: String = "Downloads",
-    val extensions: String = "Extension Ecosystem",
+    val extensions: String = "33 Extension Ecosystems",
     val aiWorkspace: String = "AKARI AI Workspace",
     val themeStudio: String = "Theme & Color Studio",
     val languageManager: String = "Language & Localization",
@@ -51,56 +54,59 @@ data class AkariStrings(
     val noticesAndLicenses: String = "Licenses & Attribution"
 ) {
     fun toJsonMapString(): String {
-        return JSONObject().apply {
-            put("appName", appName)
-            put("navLibrary", navLibrary)
-            put("navUpdates", navUpdates)
-            put("navHistory", navHistory)
-            put("navBrowse", navBrowse)
-            put("navMore", navMore)
-            put("all", all)
-            put("manga", manga)
-            put("novels", novels)
-            put("anime", anime)
-            put("searchHint", searchHint)
-            put("importLocal", importLocal)
-            put("emptyLibraryTitle", emptyLibraryTitle)
-            put("emptyLibraryBody", emptyLibraryBody)
-            put("browseSources", browseSources)
-            put("addToLibrary", addToLibrary)
-            put("inLibrary", inLibrary)
-            put("chaptersAndEpisodes", chaptersAndEpisodes)
-            put("download", download)
-            put("downloaded", downloaded)
-            put("downloads", downloads)
-            put("extensions", extensions)
-            put("aiWorkspace", aiWorkspace)
-            put("themeStudio", themeStudio)
-            put("languageManager", languageManager)
-            put("coreSettings", coreSettings)
-            put("translateTab", translateTab)
-            put("assistantTab", assistantTab)
-            put("authorTab", authorTab)
-            put("providersTab", providersTab)
-            put("glossary", glossary)
-            put("clearAll", clearAll)
-            put("untrustedExtensionTitle", untrustedExtensionTitle)
-            put("approveAndInstall", approveAndInstall)
-            put("cancel", cancel)
-            put("save", save)
-            put("testConnection", testConnection)
-            put("themeModeLabel", themeModeLabel)
-            put("amoledBlack", amoledBlack)
-            put("lightMode", lightMode)
-            put("darkMode", darkMode)
-            put("systemDefault", systemDefault)
-            put("floatingAiOrb", floatingAiOrb)
-            put("readerPreferences", readerPreferences)
-            put("noticesAndLicenses", noticesAndLicenses)
-        }.toString(2)
+        val map = mapOf(
+            "appName" to appName,
+            "navLibrary" to navLibrary,
+            "navUpdates" to navUpdates,
+            "navHistory" to navHistory,
+            "navBrowse" to navBrowse,
+            "navMore" to navMore,
+            "all" to all,
+            "manga" to manga,
+            "novels" to novels,
+            "anime" to anime,
+            "searchHint" to searchHint,
+            "importLocal" to importLocal,
+            "emptyLibraryTitle" to emptyLibraryTitle,
+            "emptyLibraryBody" to emptyLibraryBody,
+            "browseSources" to browseSources,
+            "addToLibrary" to addToLibrary,
+            "inLibrary" to inLibrary,
+            "chaptersAndEpisodes" to chaptersAndEpisodes,
+            "download" to download,
+            "downloaded" to downloaded,
+            "downloads" to downloads,
+            "extensions" to extensions,
+            "aiWorkspace" to aiWorkspace,
+            "themeStudio" to themeStudio,
+            "languageManager" to languageManager,
+            "coreSettings" to coreSettings,
+            "translateTab" to translateTab,
+            "assistantTab" to assistantTab,
+            "authorTab" to authorTab,
+            "providersTab" to providersTab,
+            "glossary" to glossary,
+            "clearAll" to clearAll,
+            "untrustedExtensionTitle" to untrustedExtensionTitle,
+            "approveAndInstall" to approveAndInstall,
+            "cancel" to cancel,
+            "save" to save,
+            "testConnection" to testConnection,
+            "themeModeLabel" to themeModeLabel,
+            "amoledBlack" to amoledBlack,
+            "lightMode" to lightMode,
+            "darkMode" to darkMode,
+            "systemDefault" to systemDefault,
+            "floatingAiOrb" to floatingAiOrb,
+            "readerPreferences" to readerPreferences,
+            "noticesAndLicenses" to noticesAndLicenses
+        )
+        return prettyJson.encodeToString(map)
     }
 
     companion object {
+        private val prettyJson = Json { prettyPrint = true; ignoreUnknownKeys = true }
+
         val English = AkariStrings()
 
         val Bengali = AkariStrings(
@@ -117,7 +123,7 @@ data class AkariStrings(
             searchHint = "শিরোনাম, লেখক বা সোর্স খুঁজুন…",
             importLocal = "ফাইল ইম্পোর্ট",
             emptyLibraryTitle = "আপনার পাঠাগার এখনো খালি",
-            emptyLibraryBody = "ব্রাউজ থেকে মাঙ্গা, উপন্যাস ও অ্যানিমে খুঁজুন অথবা ডিভাইস থেকে CBZ, EPUB, TXT বা ভিডিও ফাইল ইম্পোর্ট করুন।",
+            emptyLibraryBody = "ব্রাউজ থেকে মাঙ্গা, উপন্যাস ও অ্যানিমে খুঁজুন অথবা ডিভাইস থেকে CBZ, EPUB, FB2, TXT বা ভিডিও ফাইল ইম্পোর্ট করুন।",
             browseSources = "ক্যাটালগ দেখুন",
             addToLibrary = "লাইব্রেরিতে যোগ করুন",
             inLibrary = "লাইব্রেরিতে আছে",
@@ -125,7 +131,7 @@ data class AkariStrings(
             download = "ডাউনলোড",
             downloaded = "ডাউনলোড সম্পন্ন",
             downloads = "ডাউনলোডসমূহ",
-            extensions = "এক্সটেনশন ইকোসিস্টেম",
+            extensions = "৩৩ এক্সটেনশন ইকোসিস্টেম",
             aiWorkspace = "আকারি এআই ওয়ার্কস্পেস",
             themeStudio = "থিম ও কালার স্টুডিও",
             languageManager = "ভাষা ও লোকালাইজেশন",
@@ -165,7 +171,7 @@ data class AkariStrings(
             searchHint = "作品名・著者・ソースを検索…",
             importLocal = "ファイル読込",
             emptyLibraryTitle = "ライブラリは空です",
-            emptyLibraryBody = "「探す」からマンガ・小説・アニメを見つけるか、端末からCBZ・EPUB・TXT・動画を読み込みます。",
+            emptyLibraryBody = "「探す」からマンガ・小説・アニメを見つけるか、端末からCBZ・EPUB・FB2・TXT・動画を読み込みます。",
             browseSources = "カタログを見る",
             addToLibrary = "ライブラリに追加",
             inLibrary = "追加済み",
@@ -173,7 +179,7 @@ data class AkariStrings(
             download = "ダウンロード",
             downloaded = "保存済み",
             downloads = "ダウンロード",
-            extensions = "拡張エコシステム",
+            extensions = "33 拡張エコシステム",
             aiWorkspace = "AKARI AI ワークスペース",
             themeStudio = "テーマ・カラー設定",
             languageManager = "言語・ローカライズ",
@@ -207,53 +213,56 @@ data class AkariStrings(
             }
             val rawOverride = customPacksJson[code] ?: return base
             return runCatching {
-                val j = JSONObject(rawOverride)
+                val obj = prettyJson.parseToJsonElement(rawOverride).jsonObject
+                fun str(key: String, fallback: String): String =
+                    obj[key]?.jsonPrimitive?.content ?: fallback
+
                 base.copy(
-                    appName = j.optString("appName", base.appName),
-                    navLibrary = j.optString("navLibrary", base.navLibrary),
-                    navUpdates = j.optString("navUpdates", base.navUpdates),
-                    navHistory = j.optString("navHistory", base.navHistory),
-                    navBrowse = j.optString("navBrowse", base.navBrowse),
-                    navMore = j.optString("navMore", base.navMore),
-                    all = j.optString("all", base.all),
-                    manga = j.optString("manga", base.manga),
-                    novels = j.optString("novels", base.novels),
-                    anime = j.optString("anime", base.anime),
-                    searchHint = j.optString("searchHint", base.searchHint),
-                    importLocal = j.optString("importLocal", base.importLocal),
-                    emptyLibraryTitle = j.optString("emptyLibraryTitle", base.emptyLibraryTitle),
-                    emptyLibraryBody = j.optString("emptyLibraryBody", base.emptyLibraryBody),
-                    browseSources = j.optString("browseSources", base.browseSources),
-                    addToLibrary = j.optString("addToLibrary", base.addToLibrary),
-                    inLibrary = j.optString("inLibrary", base.inLibrary),
-                    chaptersAndEpisodes = j.optString("chaptersAndEpisodes", base.chaptersAndEpisodes),
-                    download = j.optString("download", base.download),
-                    downloaded = j.optString("downloaded", base.downloaded),
-                    downloads = j.optString("downloads", base.downloads),
-                    extensions = j.optString("extensions", base.extensions),
-                    aiWorkspace = j.optString("aiWorkspace", base.aiWorkspace),
-                    themeStudio = j.optString("themeStudio", base.themeStudio),
-                    languageManager = j.optString("languageManager", base.languageManager),
-                    coreSettings = j.optString("coreSettings", base.coreSettings),
-                    translateTab = j.optString("translateTab", base.translateTab),
-                    assistantTab = j.optString("assistantTab", base.assistantTab),
-                    authorTab = j.optString("authorTab", base.authorTab),
-                    providersTab = j.optString("providersTab", base.providersTab),
-                    glossary = j.optString("glossary", base.glossary),
-                    clearAll = j.optString("clearAll", base.clearAll),
-                    untrustedExtensionTitle = j.optString("untrustedExtensionTitle", base.untrustedExtensionTitle),
-                    approveAndInstall = j.optString("approveAndInstall", base.approveAndInstall),
-                    cancel = j.optString("cancel", base.cancel),
-                    save = j.optString("save", base.save),
-                    testConnection = j.optString("testConnection", base.testConnection),
-                    themeModeLabel = j.optString("themeModeLabel", base.themeModeLabel),
-                    amoledBlack = j.optString("amoledBlack", base.amoledBlack),
-                    lightMode = j.optString("lightMode", base.lightMode),
-                    darkMode = j.optString("darkMode", base.darkMode),
-                    systemDefault = j.optString("systemDefault", base.systemDefault),
-                    floatingAiOrb = j.optString("floatingAiOrb", base.floatingAiOrb),
-                    readerPreferences = j.optString("readerPreferences", base.readerPreferences),
-                    noticesAndLicenses = j.optString("noticesAndLicenses", base.noticesAndLicenses)
+                    appName = str("appName", base.appName),
+                    navLibrary = str("navLibrary", base.navLibrary),
+                    navUpdates = str("navUpdates", base.navUpdates),
+                    navHistory = str("navHistory", base.navHistory),
+                    navBrowse = str("navBrowse", base.navBrowse),
+                    navMore = str("navMore", base.navMore),
+                    all = str("all", base.all),
+                    manga = str("manga", base.manga),
+                    novels = str("novels", base.novels),
+                    anime = str("anime", base.anime),
+                    searchHint = str("searchHint", base.searchHint),
+                    importLocal = str("importLocal", base.importLocal),
+                    emptyLibraryTitle = str("emptyLibraryTitle", base.emptyLibraryTitle),
+                    emptyLibraryBody = str("emptyLibraryBody", base.emptyLibraryBody),
+                    browseSources = str("browseSources", base.browseSources),
+                    addToLibrary = str("addToLibrary", base.addToLibrary),
+                    inLibrary = str("inLibrary", base.inLibrary),
+                    chaptersAndEpisodes = str("chaptersAndEpisodes", base.chaptersAndEpisodes),
+                    download = str("download", base.download),
+                    downloaded = str("downloaded", base.downloaded),
+                    downloads = str("downloads", base.downloads),
+                    extensions = str("extensions", base.extensions),
+                    aiWorkspace = str("aiWorkspace", base.aiWorkspace),
+                    themeStudio = str("themeStudio", base.themeStudio),
+                    languageManager = str("languageManager", base.languageManager),
+                    coreSettings = str("coreSettings", base.coreSettings),
+                    translateTab = str("translateTab", base.translateTab),
+                    assistantTab = str("assistantTab", base.assistantTab),
+                    authorTab = str("authorTab", base.authorTab),
+                    providersTab = str("providersTab", base.providersTab),
+                    glossary = str("glossary", base.glossary),
+                    clearAll = str("clearAll", base.clearAll),
+                    untrustedExtensionTitle = str("untrustedExtensionTitle", base.untrustedExtensionTitle),
+                    approveAndInstall = str("approveAndInstall", base.approveAndInstall),
+                    cancel = str("cancel", base.cancel),
+                    save = str("save", base.save),
+                    testConnection = str("testConnection", base.testConnection),
+                    themeModeLabel = str("themeModeLabel", base.themeModeLabel),
+                    amoledBlack = str("amoledBlack", base.amoledBlack),
+                    lightMode = str("lightMode", base.lightMode),
+                    darkMode = str("darkMode", base.darkMode),
+                    systemDefault = str("systemDefault", base.systemDefault),
+                    floatingAiOrb = str("floatingAiOrb", base.floatingAiOrb),
+                    readerPreferences = str("readerPreferences", base.readerPreferences),
+                    noticesAndLicenses = str("noticesAndLicenses", base.noticesAndLicenses)
                 )
             }.getOrDefault(base)
         }

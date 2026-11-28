@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.akari.reader.core.model.NovelFontFamily
 import com.akari.reader.core.model.NovelSurfaceTheme
 import com.akari.reader.core.model.ReaderMode
 import com.akari.reader.core.model.ReaderPreferences
@@ -33,6 +34,9 @@ class PreferencesRepository(private val context: Context) {
         val MANGA_READER_MODE = stringPreferencesKey("manga_reader_mode")
         val NOVEL_FONT_SIZE = floatPreferencesKey("novel_font_size")
         val NOVEL_LINE_HEIGHT = floatPreferencesKey("novel_line_height")
+        val NOVEL_MARGIN_DP = intPreferencesKey("novel_margin_dp")
+        val NOVEL_FONT_FAMILY = stringPreferencesKey("novel_font_family")
+        val NOVEL_JUSTIFY = booleanPreferencesKey("novel_justify")
         val NOVEL_SURFACE = stringPreferencesKey("novel_surface")
         val AI_TARGET_LANG = stringPreferencesKey("ai_target_lang")
         val AI_STYLE = stringPreferencesKey("ai_style")
@@ -61,6 +65,10 @@ class PreferencesRepository(private val context: Context) {
                 ?: ReaderMode.VERTICAL_WEBTOON,
             novelFontSizeSp = prefs[Keys.NOVEL_FONT_SIZE] ?: 18f,
             novelLineHeightMultiplier = prefs[Keys.NOVEL_LINE_HEIGHT] ?: 1.6f,
+            novelHorizontalMarginDp = prefs[Keys.NOVEL_MARGIN_DP] ?: 20,
+            novelFontFamily = prefs[Keys.NOVEL_FONT_FAMILY]?.let { runCatching { NovelFontFamily.valueOf(it) }.getOrNull() }
+                ?: NovelFontFamily.SERIF,
+            novelJustifyText = prefs[Keys.NOVEL_JUSTIFY] ?: false,
             novelSurfaceTheme = prefs[Keys.NOVEL_SURFACE]?.let { runCatching { NovelSurfaceTheme.valueOf(it) }.getOrNull() }
                 ?: NovelSurfaceTheme.FOLLOW_APP
         )
@@ -106,6 +114,14 @@ class PreferencesRepository(private val context: Context) {
         context.akariDataStore.edit {
             it[Keys.NOVEL_FONT_SIZE] = fontSizeSp.coerceIn(13f, 28f)
             it[Keys.NOVEL_LINE_HEIGHT] = lineHeight.coerceIn(1.2f, 2.2f)
+        }
+    }
+
+    suspend fun setNovelLayoutAndFont(marginDp: Int, fontFamily: NovelFontFamily, justify: Boolean) {
+        context.akariDataStore.edit {
+            it[Keys.NOVEL_MARGIN_DP] = marginDp.coerceIn(10, 44)
+            it[Keys.NOVEL_FONT_FAMILY] = fontFamily.name
+            it[Keys.NOVEL_JUSTIFY] = justify
         }
     }
 

@@ -26,6 +26,14 @@ enum class NovelSurfaceTheme {
 }
 
 @Serializable
+enum class NovelFontFamily {
+    SERIF,
+    SANS,
+    BENGALI,
+    MONO
+}
+
+@Serializable
 enum class ThemeMode {
     SYSTEM,
     LIGHT,
@@ -52,5 +60,8 @@ data class ReaderPreferences(
     val mangaReaderMode: ReaderMode = ReaderMode.VERTICAL_WEBTOON,
     val novelFontSizeSp: Float = 18f,
     val novelLineHeightMultiplier: Float = 1.6f,
+    val novelHorizontalMarginDp: Int = 20,
+    val novelFontFamily: NovelFontFamily = NovelFontFamily.SERIF,
+    val novelJustifyText: Boolean = false,
     val novelSurfaceTheme: NovelSurfaceTheme = NovelSurfaceTheme.FOLLOW_APP
 )

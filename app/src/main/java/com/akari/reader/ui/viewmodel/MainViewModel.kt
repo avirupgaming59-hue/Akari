@@ -8,6 +8,7 @@ import com.akari.reader.AkariApplication
 import com.akari.reader.core.model.ExtensionManifest
 import com.akari.reader.core.model.ExtensionValidationResult
 import com.akari.reader.core.model.MediaType
+import com.akari.reader.core.model.NovelFontFamily
 import com.akari.reader.core.model.NovelSurfaceTheme
 import com.akari.reader.core.model.ReaderMode
 import com.akari.reader.core.model.ReaderPreferences
@@ -16,10 +17,12 @@ import com.akari.reader.core.model.ThemeMode
 import com.akari.reader.data.local.ChapterEntity
 import com.akari.reader.data.local.CustomLanguagePackEntity
 import com.akari.reader.data.local.DownloadTaskEntity
+import com.akari.reader.data.local.EcosystemSourceEntity
 import com.akari.reader.data.local.ExtensionManifestEntity
 import com.akari.reader.data.local.ExtensionRepoEntity
 import com.akari.reader.data.local.HistoryEntryEntity
 import com.akari.reader.data.local.MediaItemEntity
+import com.akari.reader.data.network.EcosystemBridgeClient
 import com.akari.reader.data.network.ExtensionValidator
 import com.akari.reader.data.network.LocalImportResult
 import com.akari.reader.data.network.LocalMediaImporter
@@ -33,6 +36,7 @@ import kotlinx.coroutines.launch
 
 data class BrowseState(
     val selectedType: MediaType = MediaType.MANGA,
+    val selectedEcosystemSourceId: String? = null,
     val query: String = "",
     val isLoading: Boolean = false,
     val results: List<MediaItemEntity> = emptyList(),
@@ -49,6 +53,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = app.repository
     private val prefs = app.preferencesRepository
     private val discovery = app.discoveryClient
+    private val ecosystemBridge = app.ecosystemBridgeClient
     private val importer = LocalMediaImporter(application)
 
     val libraryItems: StateFlow<List<MediaItemEntity>> = repository.libraryItems
@@ -67,6 +72,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val repos: StateFlow<List<ExtensionRepoEntity>> = repository.repos
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val ecosystemSources: StateFlow<List<EcosystemSourceEntity>> = repository.ecosystemSources
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val customLanguagePacks: StateFlow<List<CustomLanguagePackEntity>> = repository.customLanguagePacks
@@ -99,6 +107,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
+    private val _ecosystemBusy = MutableStateFlow(false)
+    val ecosystemBusy: StateFlow<Boolean> = _ecosystemBusy.asStateFlow()
+
+    private val _exportedImmersionTsv = MutableStateFlow<String?>(null)
+    val exportedImmersionTsv: StateFlow<String?> = _exportedImmersionTsv.asStateFlow()
+
     init {
         viewModelScope.launch {
             repository.ensureDefaultsSeeded()
@@ -109,8 +123,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _statusBanner.value = null
     }
 
+    fun clearExportedTsv() {
+        _exportedImmersionTsv.value = null
+    }
+
     fun selectBrowseType(type: MediaType) {
-        _browseState.value = _browseState.value.copy(selectedType = type, errorMessage = null)
+        _browseState.value = _browseState.value.copy(
+            selectedType = type,
+            selectedEcosystemSourceId = null,
+            errorMessage = null
+        )
+        searchBrowse(_browseState.value.query)
+    }
+
+    fun selectEcosystemSourceForBrowse(source: EcosystemSourceEntity?) {
+        _browseState.value = _browseState.value.copy(
+            selectedEcosystemSourceId = source?.id,
+            errorMessage = null
+        )
         searchBrowse(_browseState.value.query)
     }
 
@@ -119,20 +149,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun searchBrowse(query: String = _browseState.value.query) {
-        val targetType = _browseState.value.selectedType
+        val stateSnapshot = _browseState.value
+        val activeEcoSource = stateSnapshot.selectedEcosystemSourceId?.let { id ->
+            ecosystemSources.value.find { it.id == id }
+        }
         viewModelScope.launch {
             _browseState.value = _browseState.value.copy(
                 query = query,
                 isLoading = true,
                 errorMessage = null
             )
-            val result = when (targetType) {
-                MediaType.MANGA -> discovery.searchMangaDex(query)
-                MediaType.NOVEL -> discovery.searchGutendexNovels(query)
-                MediaType.ANIME -> discovery.searchAniListAnime(query)
+            val result = if (activeEcoSource != null) {
+                repository.searchEcosystemSource(activeEcoSource, query)
+            } else {
+                when (stateSnapshot.selectedType) {
+                    MediaType.MANGA -> discovery.searchMangaDex(query)
+                    MediaType.NOVEL -> discovery.searchGutendexNovels(query)
+                    MediaType.ANIME -> discovery.searchAniListAnime(query)
+                }
             }
             result.onSuccess { items ->
-                repository.upsertDiscoveredMedia(items)
+                if (activeEcoSource == null) {
+                    repository.upsertDiscoveredMedia(items)
+                }
                 _browseState.value = _browseState.value.copy(
                     isLoading = false,
                     results = items,
@@ -159,14 +198,69 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     if (validation.isValid && validation.manifest != null) {
                         _pendingExtensionReview.value = PendingExtensionReview(validation, res.content)
                     } else {
-                        _statusBanner.value = validation.errors.firstOrNull()
-                            ?: "Unsupported JSON file (${res.fileName})."
+                        val tvOrLegado = runCatching {
+                            when {
+                                res.content.contains("bookSourceName") -> EcosystemBridgeClient.parseEcosystemPayload("legado", res.content)
+                                res.content.contains("\"sites\"") || res.content.contains("\"lives\"") -> EcosystemBridgeClient.parseEcosystemPayload("tvbox", res.content)
+                                else -> null
+                            }
+                        }.getOrNull()
+                        if (tvOrLegado != null && tvOrLegado.sources.isNotEmpty()) {
+                            repository.persistEcosystemOutcome(tvOrLegado)
+                            _statusBanner.value = tvOrLegado.summary
+                        } else {
+                            _statusBanner.value = validation.errors.firstOrNull()
+                                ?: "Unsupported JSON file (${res.fileName})."
+                        }
                     }
                 }
                 is LocalImportResult.Failed -> {
                     _statusBanner.value = res.reason
                 }
             }
+        }
+    }
+
+    fun importEcosystemFromUrl(ecosystemId: String, url: String) {
+        viewModelScope.launch {
+            _ecosystemBusy.value = true
+            ecosystemBridge.importFromUrl(ecosystemId, url)
+                .onSuccess { outcome ->
+                    repository.persistEcosystemOutcome(outcome)
+                    _statusBanner.value = outcome.summary
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Failed to import from $ecosystemId."
+                }
+            _ecosystemBusy.value = false
+        }
+    }
+
+    fun importEcosystemPayload(ecosystemId: String, rawPayload: String) {
+        viewModelScope.launch {
+            _ecosystemBusy.value = true
+            runCatching {
+                EcosystemBridgeClient.parseEcosystemPayload(ecosystemId, rawPayload)
+            }.onSuccess { outcome ->
+                repository.persistEcosystemOutcome(outcome)
+                _statusBanner.value = outcome.summary
+            }.onFailure { err ->
+                _statusBanner.value = err.localizedMessage ?: "Invalid $ecosystemId payload."
+            }
+            _ecosystemBusy.value = false
+        }
+    }
+
+    fun deleteEcosystemSource(id: String) {
+        viewModelScope.launch {
+            repository.deleteEcosystemSource(id)
+        }
+    }
+
+    fun exportImmersionTsv() {
+        viewModelScope.launch {
+            val entries = repository.getGlossarySnapshot()
+            _exportedImmersionTsv.value = EcosystemBridgeClient.exportImmersionTsv(entries)
         }
     }
 
@@ -295,6 +389,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setNovelTypography(fontSizeSp: Float, lineHeight: Float) {
         viewModelScope.launch { prefs.setNovelTypography(fontSizeSp, lineHeight) }
+    }
+
+    fun setNovelLayoutAndFont(marginDp: Int, fontFamily: NovelFontFamily, justify: Boolean) {
+        viewModelScope.launch { prefs.setNovelLayoutAndFont(marginDp, fontFamily, justify) }
     }
 
     fun setNovelSurfaceTheme(surface: NovelSurfaceTheme) {

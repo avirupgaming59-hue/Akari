@@ -34,15 +34,17 @@ class AkariTypeConverters {
     entities = [
         MediaItemEntity::class,
         ChapterEntity::class,
+        BookmarkEntity::class,
         HistoryEntryEntity::class,
         DownloadTaskEntity::class,
         GlossaryEntryEntity::class,
         ExtensionManifestEntity::class,
         ExtensionRepoEntity::class,
+        EcosystemSourceEntity::class,
         AiProviderEntity::class,
         CustomLanguagePackEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(AkariTypeConverters::class)
@@ -59,7 +61,9 @@ abstract class AkariDatabase : RoomDatabase() {
                     context.applicationContext,
                     AkariDatabase::class.java,
                     "akari_database.db"
-                ).build().also { INSTANCE = it }
+                ).fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

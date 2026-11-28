@@ -1,5 +1,6 @@
 package com.akari.reader.data.network
 
+import com.akari.reader.core.media.NovelParser
 import com.akari.reader.core.model.MediaType
 import com.akari.reader.data.local.ChapterEntity
 import com.akari.reader.data.local.MediaItemEntity
@@ -201,16 +202,16 @@ class MediaDiscoveryClient {
                 if (!resp.isSuccessful) error("Novel download HTTP ${resp.code}")
                 val fullText = resp.body?.string().orEmpty()
                     .replace("\r\n", "\n")
-                    .take(160_000) // Keep memory light on Android 11+
-                val chunks = splitNovelIntoChapters(fullText)
-                chunks.mapIndexed { idx, chunk ->
+                    .take(220_000)
+                val parsed = NovelParser.splitTxtIntoChapters(fullText, fallbackPrefix = "Section")
+                parsed.mapIndexed { idx, ch ->
                     ChapterEntity(
                         id = "${media.id}_ch_${idx + 1}",
                         mediaId = media.id,
                         chapterNumber = (idx + 1).toFloat(),
-                        title = "Section ${idx + 1}",
+                        title = ch.title,
                         contentUrlOrPath = textUrl,
-                        textContent = chunk,
+                        textContent = ch.content,
                         isDownloaded = true
                     )
                 }
@@ -295,22 +296,8 @@ class MediaDiscoveryClient {
 
     companion object {
         fun splitNovelIntoChapters(text: String, maxCharsPerChapter: Int = 6500): List<String> {
-            val cleaned = text.trim()
-            if (cleaned.isEmpty()) return listOf("No readable text content found.")
-            val paragraphs = cleaned.split(Regex("\n{2,}"))
-            val chapters = mutableListOf<String>()
-            val current = StringBuilder()
-            for (p in paragraphs) {
-                if (current.length + p.length > maxCharsPerChapter && current.isNotEmpty()) {
-                    chapters.add(current.toString().trim())
-                    current.clear()
-                }
-                current.append(p.trim()).append("\n\n")
-            }
-            if (current.isNotEmpty()) {
-                chapters.add(current.toString().trim())
-            }
-            return chapters
+            return NovelParser.splitTxtIntoChapters(text, maxCharsPerChapter = maxCharsPerChapter)
+                .map { it.content }
         }
     }
 }

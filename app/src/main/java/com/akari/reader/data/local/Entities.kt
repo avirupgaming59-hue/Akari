@@ -40,6 +40,18 @@ data class ChapterEntity(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+@Entity(tableName = "bookmarks")
+data class BookmarkEntity(
+    @PrimaryKey val id: String,
+    val mediaId: String,
+    val chapterId: String,
+    val chapterTitle: String,
+    val paragraphIndex: Int,
+    val excerpt: String,
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 @Entity(tableName = "history_entries")
 data class HistoryEntryEntity(
     @PrimaryKey val mediaId: String,
@@ -99,6 +111,20 @@ data class ExtensionRepoEntity(
     @PrimaryKey val url: String,
     val name: String,
     val addedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "ecosystem_sources")
+data class EcosystemSourceEntity(
+    @PrimaryKey val id: String,
+    val ecosystemId: String,
+    val name: String,
+    val mediaTypesCsv: String,
+    val endpointUrl: String,
+    val healthStatus: String,
+    val lastMessage: String = "",
+    val rawConfigJson: String = "",
+    val isEnabled: Boolean = true,
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "ai_providers")

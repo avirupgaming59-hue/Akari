@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.akari.reader.core.model.MediaType
+import com.akari.reader.data.local.EcosystemSourceEntity
 import com.akari.reader.data.local.ExtensionManifestEntity
 import com.akari.reader.localization.LocalAkariStrings
 import com.akari.reader.ui.components.MediaGridCard
@@ -49,7 +52,9 @@ import com.akari.reader.ui.viewmodel.BrowseState
 fun BrowseScreen(
     state: BrowseState,
     installedExtensions: List<ExtensionManifestEntity>,
+    ecosystemSources: List<EcosystemSourceEntity>,
     onSelectType: (MediaType) -> Unit,
+    onSelectEcosystemSource: (EcosystemSourceEntity?) -> Unit,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onMediaClick: (String) -> Unit,
@@ -58,6 +63,9 @@ fun BrowseScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAkariStrings.current
+    val liveSearchableSources = ecosystemSources.filter {
+        it.ecosystemId in setOf("suwayomi", "sumidoku", "moku", "legado")
+    }
 
     LaunchedEffect(Unit) {
         if (state.results.isEmpty() && !state.isLoading && state.errorMessage == null) {
@@ -101,25 +109,38 @@ fun BrowseScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = state.selectedType == MediaType.MANGA,
-                onClick = { onSelectType(MediaType.MANGA) },
-                label = { Text("${strings.manga} • MangaDex") },
-                modifier = Modifier.testTag("browse_tab_manga")
-            )
-            FilterChip(
-                selected = state.selectedType == MediaType.NOVEL,
-                onClick = { onSelectType(MediaType.NOVEL) },
-                label = { Text("${strings.novels} • Gutendex") },
-                modifier = Modifier.testTag("browse_tab_novels")
-            )
-            FilterChip(
-                selected = state.selectedType == MediaType.ANIME,
-                onClick = { onSelectType(MediaType.ANIME) },
-                label = { Text("${strings.anime} • AniList") },
-                modifier = Modifier.testTag("browse_tab_anime")
-            )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                FilterChip(
+                    selected = state.selectedEcosystemSourceId == null && state.selectedType == MediaType.MANGA,
+                    onClick = { onSelectType(MediaType.MANGA) },
+                    label = { Text("${strings.manga} • MangaDex") },
+                    modifier = Modifier.testTag("browse_tab_manga")
+                )
+            }
+            item {
+                FilterChip(
+                    selected = state.selectedEcosystemSourceId == null && state.selectedType == MediaType.NOVEL,
+                    onClick = { onSelectType(MediaType.NOVEL) },
+                    label = { Text("${strings.novels} • Gutendex") },
+                    modifier = Modifier.testTag("browse_tab_novels")
+                )
+            }
+            item {
+                FilterChip(
+                    selected = state.selectedEcosystemSourceId == null && state.selectedType == MediaType.ANIME,
+                    onClick = { onSelectType(MediaType.ANIME) },
+                    label = { Text("${strings.anime} • AniList") },
+                    modifier = Modifier.testTag("browse_tab_anime")
+                )
+            }
+            items(liveSearchableSources, key = { it.id }) { ecoSrc ->
+                FilterChip(
+                    selected = state.selectedEcosystemSourceId == ecoSrc.id,
+                    onClick = { onSelectEcosystemSource(ecoSrc) },
+                    label = { Text("${ecoSrc.ecosystemId.replaceFirstChar { it.uppercase() }} • ${ecoSrc.name}") }
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -149,7 +170,7 @@ fun BrowseScreen(
         }
 
         Text(
-            text = "${installedExtensions.size} trusted extension sources active",
+            text = "${installedExtensions.size} built-in/manifest + ${ecosystemSources.size} ecosystem source(s) active",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 6.dp)

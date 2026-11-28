@@ -1,5 +1,9 @@
 package com.akari.reader.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,23 +15,37 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -37,36 +55,83 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.akari.reader.core.ecosystem.EcosystemCompatibilityMode
+import com.akari.reader.core.ecosystem.EcosystemDescriptor
+import com.akari.reader.core.ecosystem.EcosystemRegistry
+import com.akari.reader.core.model.MediaType
+import com.akari.reader.data.local.EcosystemSourceEntity
 import com.akari.reader.data.local.ExtensionManifestEntity
 import com.akari.reader.data.local.ExtensionRepoEntity
 import com.akari.reader.localization.LocalAkariStrings
+
+private enum class EcosystemFilter(val label: String) {
+    ALL("All 33"),
+    LIVE("Live Servers"),
+    MANGA("Manga"),
+    NOVEL("Novels"),
+    ANIME("Anime"),
+    IMMERSION("Immersion")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExtensionsScreen(
     extensions: List<ExtensionManifestEntity>,
     repos: List<ExtensionRepoEntity>,
+    ecosystemSources: List<EcosystemSourceEntity>,
+    isBusy: Boolean,
+    exportedTsv: String?,
     onBack: () -> Unit,
     onImportJsonFile: () -> Unit,
     onSubmitManifestJson: (String) -> Unit,
     onRemoveExtension: (String) -> Unit,
     onAddRepo: (url: String, name: String) -> Unit,
-    onRemoveRepo: (String) -> Unit
+    onRemoveRepo: (String) -> Unit,
+    onImportEcosystemUrl: (ecosystemId: String, url: String) -> Unit,
+    onImportEcosystemPayload: (ecosystemId: String, rawPayload: String) -> Unit,
+    onDeleteEcosystemSource: (String) -> Unit,
+    onBrowseEcosystemSource: (EcosystemSourceEntity) -> Unit,
+    onExportImmersionTsv: () -> Unit,
+    onDismissExportedTsv: () -> Unit
 ) {
+    val context = LocalContext.current
     val strings = LocalAkariStrings.current
     var repoUrl by remember { mutableStateOf("") }
     var repoName by remember { mutableStateOf("") }
     var manifestJsonInput by remember { mutableStateOf("") }
+    var ecoSearch by remember { mutableStateOf("") }
+    var ecoFilter by remember { mutableStateOf(EcosystemFilter.ALL) }
+    var selectedEcosystem by remember { mutableStateOf<EcosystemDescriptor?>(null) }
+
+    val filteredEcosystems = remember(ecoSearch, ecoFilter) {
+        EcosystemRegistry.all.filter { eco ->
+            val matchesQuery = ecoSearch.isBlank() ||
+                eco.name.contains(ecoSearch, ignoreCase = true) ||
+                eco.protocolFamily.contains(ecoSearch, ignoreCase = true)
+            val matchesFilter = when (ecoFilter) {
+                EcosystemFilter.ALL -> true
+                EcosystemFilter.LIVE -> eco.compatibilityMode == EcosystemCompatibilityMode.LIVE_SERVER_CLIENT ||
+                    eco.compatibilityMode == EcosystemCompatibilityMode.DECLARATIVE_RULE_RUNNER
+                EcosystemFilter.MANGA -> MediaType.MANGA in eco.mediaTypes
+                EcosystemFilter.NOVEL -> MediaType.NOVEL in eco.mediaTypes
+                EcosystemFilter.ANIME -> MediaType.ANIME in eco.mediaTypes
+                EcosystemFilter.IMMERSION -> eco.compatibilityMode == EcosystemCompatibilityMode.IMMERSION_BRIDGE
+            }
+            matchesQuery && matchesFilter
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(strings.extensions) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("extensions_back")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 }
@@ -78,7 +143,7 @@ fun ExtensionsScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 8.dp,
-                bottom = 90.dp
+                bottom = 96.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
@@ -95,15 +160,152 @@ fun ExtensionsScreen(
                         modifier = Modifier.padding(14.dp)
                     ) {
                         Text(
-                            text = "Zero-Trust Declarative Extensions",
+                            text = "33 Universal Extension Ecosystems (${ecosystemSources.size} connected)",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            text = "Every third-party or AI-authored manifest is validated (HTTPS-only, zero executable code) and requires your explicit permission approval before activation.",
+                            text = "Connect live Suwayomi/Sumidoku/Moku servers, run Legado BookSources & TVBox live channels, parse Mihon/Aidoku/Paperback/Mangayomi/CloudStream/LNReader/Sora repos, and export Fushi/Manatan Anki decks—without executing untrusted APKs or DEX.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        if (isBusy) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text("Syncing ecosystem catalog…", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (ecosystemSources.isNotEmpty()) {
+                item {
+                    Text(
+                        text = "Connected Ecosystem Sources (${ecosystemSources.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                items(ecosystemSources, key = { it.id }) { src ->
+                    val canLiveBrowse = src.ecosystemId in setOf("suwayomi", "sumidoku", "moku", "legado")
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = src.healthStatus,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = src.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Text(
+                                    text = "${src.ecosystemId.uppercase()} • ${src.healthStatus} • ${src.mediaTypesCsv}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = src.lastMessage.ifBlank { src.endpointUrl },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (canLiveBrowse) {
+                                IconButton(onClick = { onBrowseEcosystemSource(src) }) {
+                                    Icon(Icons.Filled.Explore, contentDescription = "Browse source")
+                                }
+                            }
+                            IconButton(onClick = { onDeleteEcosystemSource(src.id) }) {
+                                Icon(Icons.Filled.DeleteOutline, contentDescription = "Remove source")
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                OutlinedTextField(
+                    value = ecoSearch,
+                    onValueChange = { ecoSearch = it },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    label = { Text("Filter 33 ecosystems (e.g. Mihon, Suwayomi, TVBox, Legado)…") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ecosystem_search_input")
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(EcosystemFilter.entries) { filter ->
+                        FilterChip(
+                            selected = ecoFilter == filter,
+                            onClick = { ecoFilter = filter },
+                            label = { Text(filter.label) }
+                        )
+                    }
+                }
+            }
+
+            items(filteredEcosystems, key = { it.id }) { eco ->
+                val connectedCount = ecosystemSources.count { it.ecosystemId == eco.id }
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedEcosystem = eco }
+                        .testTag("ecosystem_card_${eco.id}")
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(14.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "#${eco.rank} ${eco.name}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = if (connectedCount > 0) "$connectedCount active" else eco.compatibilityMode.badgeLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Text(
+                            text = "${eco.mediaTypes.joinToString("/") { it.name }} • ${eco.protocolFamily} • ${eco.license}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -111,7 +313,7 @@ fun ExtensionsScreen(
 
             item {
                 Text(
-                    text = "Installed Adapters (${extensions.size})",
+                    text = "Installed Declarative Manifests (${extensions.size})",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -178,28 +380,26 @@ fun ExtensionsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(14.dp)
                     ) {
-                        Text("Import or Validate Manifest JSON", style = MaterialTheme.typography.titleMedium)
+                        Text("Import Custom AKARI Manifest JSON", style = MaterialTheme.typography.titleMedium)
                         OutlinedButton(
                             onClick = onImportJsonFile,
                             modifier = Modifier.testTag("import_extension_json_button")
                         ) {
                             Icon(Icons.Filled.FileOpen, contentDescription = null)
                             Spacer(modifier = Modifier.size(6.dp))
-                            Text("Pick .json Manifest via File Picker")
+                            Text("Pick .json File via File Picker")
                         }
                         OutlinedTextField(
                             value = manifestJsonInput,
                             onValueChange = { manifestJsonInput = it },
-                            label = { Text("Paste extension manifest JSON") },
+                            label = { Text("Paste AKARI extension manifest JSON") },
                             minLines = 3,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("extension_json_input")
                         )
                         Button(
-                            onClick = {
-                                onSubmitManifestJson(manifestJsonInput)
-                            },
+                            onClick = { onSubmitManifestJson(manifestJsonInput) },
                             enabled = manifestJsonInput.isNotBlank(),
                             modifier = Modifier.testTag("validate_extension_button")
                         ) {
@@ -220,7 +420,7 @@ fun ExtensionsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(14.dp)
                     ) {
-                        Text("Extension Repositories (${repos.size})", style = MaterialTheme.typography.titleMedium)
+                        Text("Saved Repository Bookmarks (${repos.size})", style = MaterialTheme.typography.titleMedium)
                         OutlinedTextField(
                             value = repoName,
                             onValueChange = { repoName = it },
@@ -270,5 +470,133 @@ fun ExtensionsScreen(
                 }
             }
         }
+    }
+
+    selectedEcosystem?.let { eco ->
+        var endpointUrl by remember(eco.id) { mutableStateOf("") }
+        var rawPayload by remember(eco.id) { mutableStateOf("") }
+
+        ModalBottomSheet(onDismissRequest = { selectedEcosystem = null }) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+            ) {
+                Text("#${eco.rank} ${eco.name}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "${eco.compatibilityMode.badgeLabel} • ${eco.protocolFamily}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Upstream: ${eco.upstreamRepo} (${eco.license})",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = eco.runtimeBoundaryNote,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+
+                if (eco.compatibilityMode == EcosystemCompatibilityMode.IMMERSION_BRIDGE) {
+                    Button(
+                        onClick = {
+                            onExportImmersionTsv()
+                            selectedEcosystem = null
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Filled.Download, contentDescription = null)
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text("Export AKARI Glossary as ${eco.name}/Anki TSV")
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = endpointUrl,
+                        onValueChange = { endpointUrl = it },
+                        singleLine = true,
+                        label = { Text(eco.sampleUrlOrInputHint) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            onImportEcosystemUrl(eco.id, endpointUrl)
+                            selectedEcosystem = null
+                        },
+                        enabled = endpointUrl.isNotBlank() && !isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Filled.CloudDownload, contentDescription = null)
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text("Connect / Fetch ${eco.name} URL")
+                    }
+                }
+
+                OutlinedTextField(
+                    value = rawPayload,
+                    onValueChange = { rawPayload = it },
+                    label = { Text("Or paste ${eco.name} JSON / M3U / OPDS XML payload directly") },
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            onImportEcosystemPayload(eco.id, rawPayload)
+                            selectedEcosystem = null
+                        },
+                        enabled = rawPayload.isNotBlank()
+                    ) {
+                        Text("Parse & Import Payload")
+                    }
+                    SuggestionChip(
+                        onClick = onImportJsonFile,
+                        label = { Text("Pick File") }
+                    )
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+
+    if (exportedTsv != null) {
+        AlertDialog(
+            onDismissRequest = onDismissExportedTsv,
+            title = { Text("Anki / Fushi / Manatan TSV Export") },
+            text = {
+                Text(
+                    text = exportedTsv.take(1500),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("AKARI Immersion TSV", exportedTsv))
+                        onDismissExportedTsv()
+                    }
+                ) {
+                    Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text("Copy TSV")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = onDismissExportedTsv) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 }

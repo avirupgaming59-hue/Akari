@@ -4,24 +4,31 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.akari.reader.AkariApplication
+import com.akari.reader.data.local.BookmarkEntity
 import com.akari.reader.data.local.ChapterEntity
 import com.akari.reader.data.local.MediaItemEntity
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ReaderViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as AkariApplication
     private val repository = app.repository
 
+    private var observeMediaJob: Job? = null
+    private var observeChaptersJob: Job? = null
+    private var observeBookmarksJob: Job? = null
+
     private val _selectedMedia = MutableStateFlow<MediaItemEntity?>(null)
     val selectedMedia: StateFlow<MediaItemEntity?> = _selectedMedia.asStateFlow()
 
     private val _chapters = MutableStateFlow<List<ChapterEntity>>(emptyList())
     val chapters: StateFlow<List<ChapterEntity>> = _chapters.asStateFlow()
+
+    private val _bookmarks = MutableStateFlow<List<BookmarkEntity>>(emptyList())
+    val bookmarks: StateFlow<List<BookmarkEntity>> = _bookmarks.asStateFlow()
 
     private val _isLoadingChapters = MutableStateFlow(false)
     val isLoadingChapters: StateFlow<Boolean> = _isLoadingChapters.asStateFlow()
@@ -39,17 +46,28 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
     val pagesError: StateFlow<String?> = _pagesError.asStateFlow()
 
     fun observeMediaAndChapters(mediaId: String) {
-        viewModelScope.launch {
+        observeMediaJob?.cancel()
+        observeChaptersJob?.cancel()
+        observeBookmarksJob?.cancel()
+
+        var didAutoRefresh = false
+        observeMediaJob = viewModelScope.launch {
             repository.observeMedia(mediaId).collect { media ->
                 _selectedMedia.value = media
-                if (media != null && _chapters.value.isEmpty()) {
+                if (media != null && !didAutoRefresh && _chapters.value.isEmpty()) {
+                    didAutoRefresh = true
                     refreshChapters(media)
                 }
             }
         }
-        viewModelScope.launch {
+        observeChaptersJob = viewModelScope.launch {
             repository.observeChapters(mediaId).collect { list ->
                 _chapters.value = list
+            }
+        }
+        observeBookmarksJob = viewModelScope.launch {
+            repository.observeBookmarks(mediaId).collect { bms ->
+                _bookmarks.value = bms
             }
         }
     }
@@ -88,6 +106,42 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
     fun recordProgress(media: MediaItemEntity, chapter: ChapterEntity, position: Long, label: String) {
         viewModelScope.launch {
             repository.recordReadingProgress(media, chapter, position, label)
+        }
+    }
+
+    fun saveChapterPosition(chapterId: String, position: Long) {
+        viewModelScope.launch {
+            repository.saveChapterPosition(chapterId, position)
+        }
+    }
+
+    fun addBookmark(
+        mediaId: String,
+        chapterId: String,
+        chapterTitle: String,
+        paragraphIndex: Int,
+        excerpt: String,
+        note: String = ""
+    ) {
+        viewModelScope.launch {
+            val id = "${mediaId}_${chapterId}_$paragraphIndex"
+            repository.saveBookmark(
+                BookmarkEntity(
+                    id = id,
+                    mediaId = mediaId,
+                    chapterId = chapterId,
+                    chapterTitle = chapterTitle,
+                    paragraphIndex = paragraphIndex,
+                    excerpt = excerpt.take(160),
+                    note = note
+                )
+            )
+        }
+    }
+
+    fun deleteBookmark(id: String) {
+        viewModelScope.launch {
+            repository.deleteBookmark(id)
         }
     }
 

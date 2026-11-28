@@ -8,7 +8,9 @@ import com.akari.reader.core.model.MediaType
 import com.akari.reader.core.model.ThemeCustomization
 import com.akari.reader.core.model.ThemeMode
 import com.akari.reader.data.local.AkariDatabase
+import com.akari.reader.data.local.BookmarkEntity
 import com.akari.reader.data.local.CustomLanguagePackEntity
+import com.akari.reader.data.local.EcosystemSourceEntity
 import com.akari.reader.data.local.MediaItemEntity
 import com.akari.reader.ui.theme.buildAkariColorScheme
 import kotlinx.coroutines.flow.first
@@ -22,7 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [35])
 class AkariRobolectricCujTest {
 
     private lateinit var db: AkariDatabase
@@ -60,7 +62,7 @@ class AkariRobolectricCujTest {
     }
 
     @Test
-    fun `room persists library items and custom language packs`() = runBlocking {
+    fun `room persists library items bookmarks ecosystems and custom language packs`() = runBlocking {
         val dao = db.akariDao()
         val item = MediaItemEntity(
             id = "test_manga_1",
@@ -78,6 +80,34 @@ class AkariRobolectricCujTest {
         val library = dao.observeLibraryItems().first()
         assertEquals(1, library.size)
         assertEquals("Lantern Chronicles", library.first().title)
+
+        dao.upsertBookmark(
+            BookmarkEntity(
+                id = "bm_1",
+                mediaId = "test_manga_1",
+                chapterId = "ch_1",
+                chapterTitle = "Chapter 1",
+                paragraphIndex = 4,
+                excerpt = "Key passage"
+            )
+        )
+        val bookmarks = dao.observeBookmarksForMedia("test_manga_1").first()
+        assertEquals(1, bookmarks.size)
+        assertEquals(4, bookmarks.first().paragraphIndex)
+
+        dao.upsertEcosystemSource(
+            EcosystemSourceEntity(
+                id = "eco_suwayomi_1",
+                ecosystemId = "suwayomi",
+                name = "Home Suwayomi",
+                mediaTypesCsv = "MANGA",
+                endpointUrl = "https://suwayomi.example.org",
+                healthStatus = "HEALTHY"
+            )
+        )
+        val ecoSources = dao.observeEcosystemSources().first()
+        assertEquals(1, ecoSources.size)
+        assertEquals("suwayomi", ecoSources.first().ecosystemId)
 
         dao.upsertCustomLanguagePack(
             CustomLanguagePackEntity(

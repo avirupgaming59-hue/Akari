@@ -55,8 +55,21 @@ interface AkariDao {
     @Query("UPDATE chapters SET isRead = :isRead, lastPosition = :lastPosition WHERE id = :chapterId")
     suspend fun markChapterProgress(chapterId: String, isRead: Boolean, lastPosition: Long)
 
+    @Query("UPDATE chapters SET lastPosition = :lastPosition WHERE id = :chapterId")
+    suspend fun saveChapterPosition(chapterId: String, lastPosition: Long)
+
     @Query("UPDATE chapters SET isDownloaded = :downloaded WHERE id = :chapterId")
     suspend fun setChapterDownloaded(chapterId: String, downloaded: Boolean)
+
+    // Bookmarks
+    @Query("SELECT * FROM bookmarks WHERE mediaId = :mediaId ORDER BY createdAt DESC")
+    fun observeBookmarksForMedia(mediaId: String): Flow<List<BookmarkEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertBookmark(bookmark: BookmarkEntity)
+
+    @Query("DELETE FROM bookmarks WHERE id = :id")
+    suspend fun deleteBookmark(id: String)
 
     // History
     @Query("SELECT * FROM history_entries ORDER BY accessedAt DESC")
@@ -97,7 +110,7 @@ interface AkariDao {
     @Query("DELETE FROM glossary_entries WHERE id = :id")
     suspend fun deleteGlossary(id: Long)
 
-    // Extensions & Repos
+    // Extensions, Repos & 33 Ecosystem Sources
     @Query("SELECT * FROM extension_manifests ORDER BY isInstalled DESC, installedAt DESC")
     fun observeExtensions(): Flow<List<ExtensionManifestEntity>>
 
@@ -118,6 +131,24 @@ interface AkariDao {
 
     @Query("DELETE FROM extension_repos WHERE url = :url")
     suspend fun deleteRepo(url: String)
+
+    @Query("SELECT * FROM ecosystem_sources ORDER BY updatedAt DESC")
+    fun observeEcosystemSources(): Flow<List<EcosystemSourceEntity>>
+
+    @Query("SELECT * FROM ecosystem_sources WHERE ecosystemId = :ecosystemId AND isEnabled = 1 ORDER BY updatedAt DESC")
+    suspend fun getEnabledSourcesForEcosystem(ecosystemId: String): List<EcosystemSourceEntity>
+
+    @Query("SELECT * FROM ecosystem_sources WHERE isEnabled = 1 ORDER BY updatedAt DESC")
+    suspend fun getAllEnabledEcosystemSources(): List<EcosystemSourceEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEcosystemSources(sources: List<EcosystemSourceEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEcosystemSource(source: EcosystemSourceEntity)
+
+    @Query("DELETE FROM ecosystem_sources WHERE id = :id")
+    suspend fun deleteEcosystemSource(id: String)
 
     // AI Providers
     @Query("SELECT * FROM ai_providers ORDER BY isBuiltIn DESC, displayName ASC")
