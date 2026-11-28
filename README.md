@@ -1,31 +1,36 @@
-# AKARI
+# AKARI (আকারি)
 
-**AKARI** is an Android reading and media discovery app project. The project aims to preserve the familiar Mihon-style reading experience while adding a separate, modular workspace for AI-assisted translation, extension management, and customization.
+**AKARI** is a unified Android reading, media discovery, and AI-assisted translation app built with **Kotlin**, **Jetpack Compose**, and **Material Design 3** for Android 11+ (API 30+).
 
-> Status: early project bootstrap. This repository is not yet a working app or APK.
+## Features
 
-## Project principles
+- **Unified Library & Mihon-Style Reading Workflow**: Primary navigation focused on **Library**, **Updates**, **History**, **Browse**, and **More** (switching seamlessly between `NavigationBar` on phones and `NavigationRail` on tablets).
+- **Manga, Novel & Anime Support**:
+  - **Manga Reader**: Vertical Webtoon, Left-to-Right, and Right-to-Left modes with Coil image loading, chapter switching, and multimodal **AI Page OCR & Translation**.
+  - **Novel Reader**: Editorial serif typography (`Newsreader`), font/line-spacing sliders, Paper Light / Warm Sepia / Dark Ink / Pure AMOLED Black surfaces, and **AI Paragraph Translation** with Glossary saving.
+  - **Anime Player**: Powered by **Jetpack Media3 (ExoPlayer)** with playback speed control, local Storage Access Framework (SAF) video playback, and HTTPS stream URL binding.
+- **Real Catalog Discovery & Zero-Permission Local Import**:
+  - Live search across **MangaDex**, **Gutendex** (public-domain novels), and **AniList**.
+  - Import local `.cbz`, `.epub`, `.txt`, `.md`, `.mp4`/`.mkv`/`.webm`, and `.json` extension manifests using Android SAF (`OpenDocument`) without broad storage permissions.
+- **Safe Declarative Extension Ecosystem**:
+  - Supports validated HTTPS-only JSON extension manifests (`ExtensionValidator`), rejecting dynamic executable payloads (`.dex`/`.jar`/`.so`/scripts) and requiring explicit user permission review and approval before installation.
+- **Separate Multi-Provider AKARI AI Workspace**:
+  - Accessible via **More** or the toggleable **Draggable Floating AI Orb**.
+  - **Built-in Gemini** via **Firebase AI Logic** (`gemini-3.8-flash` and `gemini-3.5-flash-lite`) protected by Firebase App Check—ready out of the box with no client-side API key.
+  - **User Custom AI APIs** (Custom Gemini or OpenAI-compatible HTTPS endpoints) with API keys stored securely in Android Keystore `EncryptedSharedPreferences`.
+  - Four studio tabs: **Translate** (with Glossary & Style presets), **Assistant** (streaming AKARI Skills chat), **Author** (structured JSON extension manifest drafting), and **Providers** (switch/test/configure all AI providers).
+- **Multi-Language Localization & Theme Studio**:
+  - Instant switching between **English**, **Bengali (বাংলা)**, and **Japanese (日本語)**, plus a **Custom Language Pack** manager to add and activate new languages at runtime.
+  - **System Default**, **Light**, **Dark**, and **Pure AMOLED Black (`#000000`)** themes with curated presets, custom RGB accent/UI color sliders, and adjustable card corner radius.
 
-- Keep the core reading experience familiar and uncluttered.
-- Put advanced features in a dedicated **More** area rather than crowding primary navigation.
-- Keep AI features optional and separately configurable.
-- Treat third-party extensions as untrusted: validate metadata, request explicit permission, and require confirmation before installation.
-- Optimize for Android 11+ devices, including lower-memory hardware.
-- Preserve required upstream licenses and attribution whenever upstream code or assets are reused.
+## Manual Verification Steps
 
-## Planned capabilities
+1. Open **Library** -> tap **Import File** to import a local `.txt`, `.epub`, `.cbz`, or `.mp4` file via SAF, or open **Browse** to search MangaDex, Gutendex, or AniList and add titles to Library.
+2. Open a manga chapter -> tap the translate icon in the reader top bar to trigger **AI Manga OCR & Translation**; open a novel chapter -> tap any paragraph to translate and save terms to **Glossary**.
+3. Open **More -> AKARI AI Workspace** (or tap the draggable floating AI orb) -> test **Translate**, **Assistant**, **Author**, and **Providers** (including adding and testing a Custom AI API endpoint).
+4. Open **More -> Extension Ecosystem** -> paste or import a `.json` manifest and verify the **Extension Permission Review** dialog blocks activation until explicitly approved.
+5. Open **More -> Theme & Color Studio** to toggle **Pure AMOLED Black** and custom accent colors, and **More -> Language & Localization** to switch between `English`, `বাংলা`, `日本語`, or add a custom language pack.
 
-- Library, browse/search, reader, downloads, and settings.
-- A draggable floating AI entry point that opens a separate AI workspace.
-- Optional user-configured cloud AI endpoints and a narrowly scoped local AKARI Skills assistant.
-- Extension Store and guided extension authoring workflow.
-- Manga OCR/translation and novel text translation, with glossary and style controls.
-- Bengali localization, dark/AMOLED themes, and accessible responsive layouts.
+## License & Attribution
 
-## Repository status
-
-The repository is currently being bootstrapped. The initial work is project documentation and architecture. The Mihon source repository is the UI and feature reference; its full source tree has not yet been imported into this repository.
-
-## License
-
-AKARI-specific original code will be licensed as declared in this repository. Any reused Mihon code remains subject to the upstream Apache License 2.0 and its notices. See [NOTICE.md](NOTICE.md) and [LICENSE](LICENSE).
+AKARI-specific original code is licensed under the Apache License 2.0 ([LICENSE](LICENSE)). AKARI uses [Mihon](https://github.com/mihonapp/mihon) (Apache-2.0) as its reading-workflow UX reference; see [NOTICE.md](NOTICE.md).

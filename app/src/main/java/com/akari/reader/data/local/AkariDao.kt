@@ -1,0 +1,159 @@
+package com.akari.reader.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AkariDao {
+    // Library & Media
+    @Query("SELECT * FROM media_items WHERE inLibrary = 1 ORDER BY lastReadAt DESC, addedAt DESC")
+    fun observeLibraryItems(): Flow<List<MediaItemEntity>>
+
+    @Query("SELECT * FROM media_items WHERE id = :id LIMIT 1")
+    fun observeMediaById(id: String): Flow<MediaItemEntity?>
+
+    @Query("SELECT * FROM media_items WHERE id = :id LIMIT 1")
+    suspend fun getMediaById(id: String): MediaItemEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMedia(item: MediaItemEntity)
+
+    @Query("UPDATE media_items SET inLibrary = :inLibrary, addedAt = :timestamp WHERE id = :id")
+    suspend fun setInLibrary(id: String, inLibrary: Boolean, timestamp: Long = System.currentTimeMillis())
+
+    @Query("UPDATE media_items SET lastReadAt = :timestamp, unreadCount = :unreadCount WHERE id = :id")
+    suspend fun updateReadProgress(id: String, timestamp: Long, unreadCount: Int)
+
+    // Chapters & Episodes
+    @Query("SELECT * FROM chapters WHERE mediaId = :mediaId ORDER BY chapterNumber ASC")
+    fun observeChaptersForMedia(mediaId: String): Flow<List<ChapterEntity>>
+
+    @Query("SELECT * FROM chapters WHERE id = :chapterId LIMIT 1")
+    suspend fun getChapterById(chapterId: String): ChapterEntity?
+
+    @Query(
+        """
+        SELECT c.* FROM chapters c
+        INNER JOIN media_items m ON c.mediaId = m.id
+        WHERE m.inLibrary = 1
+        ORDER BY c.updatedAt DESC
+        LIMIT 60
+        """
+    )
+    fun observeLibraryUpdates(): Flow<List<ChapterEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertChapters(chapters: List<ChapterEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertChapter(chapter: ChapterEntity)
+
+    @Query("UPDATE chapters SET isRead = :isRead, lastPosition = :lastPosition WHERE id = :chapterId")
+    suspend fun markChapterProgress(chapterId: String, isRead: Boolean, lastPosition: Long)
+
+    @Query("UPDATE chapters SET isDownloaded = :downloaded WHERE id = :chapterId")
+    suspend fun setChapterDownloaded(chapterId: String, downloaded: Boolean)
+
+    // History
+    @Query("SELECT * FROM history_entries ORDER BY accessedAt DESC")
+    fun observeHistory(): Flow<List<HistoryEntryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertHistory(entry: HistoryEntryEntity)
+
+    @Query("DELETE FROM history_entries WHERE mediaId = :mediaId")
+    suspend fun deleteHistoryEntry(mediaId: String)
+
+    @Query("DELETE FROM history_entries")
+    suspend fun clearHistory()
+
+    // Downloads
+    @Query("SELECT * FROM download_tasks ORDER BY createdAt DESC")
+    fun observeDownloads(): Flow<List<DownloadTaskEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDownload(task: DownloadTaskEntity)
+
+    @Query("DELETE FROM download_tasks WHERE id = :id")
+    suspend fun deleteDownload(id: String)
+
+    @Query("DELETE FROM download_tasks WHERE status = 'COMPLETED'")
+    suspend fun clearCompletedDownloads()
+
+    // Glossary
+    @Query("SELECT * FROM glossary_entries ORDER BY updatedAt DESC")
+    fun observeGlossary(): Flow<List<GlossaryEntryEntity>>
+
+    @Query("SELECT * FROM glossary_entries")
+    suspend fun getGlossarySnapshot(): List<GlossaryEntryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGlossary(entry: GlossaryEntryEntity)
+
+    @Query("DELETE FROM glossary_entries WHERE id = :id")
+    suspend fun deleteGlossary(id: Long)
+
+    // Extensions & Repos
+    @Query("SELECT * FROM extension_manifests ORDER BY isInstalled DESC, installedAt DESC")
+    fun observeExtensions(): Flow<List<ExtensionManifestEntity>>
+
+    @Query("SELECT * FROM extension_manifests WHERE isInstalled = 1 AND isTrustedApproved = 1")
+    fun observeTrustedInstalledExtensions(): Flow<List<ExtensionManifestEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertExtension(manifest: ExtensionManifestEntity)
+
+    @Query("DELETE FROM extension_manifests WHERE id = :id")
+    suspend fun deleteExtension(id: String)
+
+    @Query("SELECT * FROM extension_repos ORDER BY addedAt DESC")
+    fun observeRepos(): Flow<List<ExtensionRepoEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRepo(repo: ExtensionRepoEntity)
+
+    @Query("DELETE FROM extension_repos WHERE url = :url")
+    suspend fun deleteRepo(url: String)
+
+    // AI Providers
+    @Query("SELECT * FROM ai_providers ORDER BY isBuiltIn DESC, displayName ASC")
+    fun observeAiProviders(): Flow<List<AiProviderEntity>>
+
+    @Query("SELECT * FROM ai_providers WHERE isActive = 1 LIMIT 1")
+    suspend fun getActiveAiProvider(): AiProviderEntity?
+
+    @Query("SELECT * FROM ai_providers")
+    suspend fun getAllAiProviders(): List<AiProviderEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAiProvider(provider: AiProviderEntity)
+
+    @Query("UPDATE ai_providers SET isActive = (id = :activeId)")
+    suspend fun setActiveAiProvider(activeId: String)
+
+    @Query("DELETE FROM ai_providers WHERE id = :id AND isBuiltIn = 0")
+    suspend fun deleteCustomAiProvider(id: String)
+
+    @Transaction
+    suspend fun activateAndInsertProvider(provider: AiProviderEntity) {
+        upsertAiProvider(provider)
+        setActiveAiProvider(provider.id)
+    }
+
+    // Custom Language Packs
+    @Query("SELECT * FROM custom_language_packs ORDER BY updatedAt DESC")
+    fun observeCustomLanguagePacks(): Flow<List<CustomLanguagePackEntity>>
+
+    @Query("SELECT * FROM custom_language_packs WHERE code = :code LIMIT 1")
+    suspend fun getCustomLanguagePack(code: String): CustomLanguagePackEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCustomLanguagePack(pack: CustomLanguagePackEntity)
+
+    @Query("DELETE FROM custom_language_packs WHERE code = :code")
+    suspend fun deleteCustomLanguagePack(code: String)
+}
