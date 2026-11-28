@@ -17,19 +17,19 @@ class AkariTypeConverters {
     fun fromMediaType(value: MediaType): String = value.name
 
     @TypeConverter
-    fun toMediaType(value: String): MediaType = MediaType.valueOf(value)
+    fun toMediaType(value: String): MediaType = runCatching { MediaType.valueOf(value) }.getOrDefault(MediaType.MANGA)
 
     @TypeConverter
     fun fromDownloadStatus(value: DownloadStatus): String = value.name
 
     @TypeConverter
-    fun toDownloadStatus(value: String): DownloadStatus = DownloadStatus.valueOf(value)
+    fun toDownloadStatus(value: String): DownloadStatus = runCatching { DownloadStatus.valueOf(value) }.getOrDefault(DownloadStatus.QUEUED)
 
     @TypeConverter
     fun fromAiProviderType(value: AiProviderType): String = value.name
 
     @TypeConverter
-    fun toAiProviderType(value: String): AiProviderType = AiProviderType.valueOf(value)
+    fun toAiProviderType(value: String): AiProviderType = runCatching { AiProviderType.valueOf(value) }.getOrDefault(AiProviderType.FIREBASE_AI_BUILTIN)
 }
 
 @Database(
@@ -45,9 +45,13 @@ class AkariTypeConverters {
         EcosystemSourceEntity::class,
         AiProviderEntity::class,
         CustomLanguagePackEntity::class,
-        TranslationMemoryEntity::class
+        TranslationMemoryEntity::class,
+        TitleReaderOverrideEntity::class,
+        AiChatTurnEntity::class,
+        LibraryCategoryEntity::class,
+        StorageEntryEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(AkariTypeConverters::class)
@@ -80,6 +84,89 @@ abstract class AkariDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `media_items` ADD COLUMN `readingStatus` TEXT NOT NULL DEFAULT 'UNSET'")
+                db.execSQL("ALTER TABLE `media_items` ADD COLUMN `isFavorite` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `media_items` ADD COLUMN `categoriesCsv` TEXT NOT NULL DEFAULT 'Default'")
+                db.execSQL("ALTER TABLE `media_items` ADD COLUMN `wordCount` INTEGER NOT NULL DEFAULT 0")
+
+                db.execSQL("ALTER TABLE `chapters` ADD COLUMN `localFilePath` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `chapters` ADD COLUMN `streamCandidatesJson` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `chapters` ADD COLUMN `estimatedReadMinutes` INTEGER NOT NULL DEFAULT 0")
+
+                db.execSQL("ALTER TABLE `download_tasks` ADD COLUMN `priority` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `download_tasks` ADD COLUMN `isPaused` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `download_tasks` ADD COLUMN `localDirUri` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `download_tasks` ADD COLUMN `bytesDownloaded` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `download_tasks` ADD COLUMN `totalBytes` INTEGER NOT NULL DEFAULT 0")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `title_reader_overrides` (
+                        `mediaId` TEXT NOT NULL PRIMARY KEY,
+                        `useCustom` INTEGER NOT NULL DEFAULT 0,
+                        `novelFontSizeSp` REAL NOT NULL DEFAULT 18.0,
+                        `novelLineHeight` REAL NOT NULL DEFAULT 1.6,
+                        `novelMarginDp` INTEGER NOT NULL DEFAULT 20,
+                        `novelParagraphSpacingDp` INTEGER NOT NULL DEFAULT 16,
+                        `novelFirstLineIndentDp` INTEGER NOT NULL DEFAULT 0,
+                        `novelFontFamily` TEXT NOT NULL DEFAULT 'SERIF',
+                        `novelJustify` INTEGER NOT NULL DEFAULT 0,
+                        `novelLayout` TEXT NOT NULL DEFAULT 'CONTINUOUS_SCROLL',
+                        `novelSurface` TEXT NOT NULL DEFAULT 'FOLLOW_APP',
+                        `novelCustomBgArgb` INTEGER NOT NULL DEFAULT 4294637294,
+                        `novelCustomTextArgb` INTEGER NOT NULL DEFAULT 4280097560,
+                        `mangaMode` TEXT NOT NULL DEFAULT 'VERTICAL_WEBTOON',
+                        `mangaScaleMode` TEXT NOT NULL DEFAULT 'FIT_WIDTH',
+                        `mangaCustomScale` REAL NOT NULL DEFAULT 1.0,
+                        `mangaBorderCrop` INTEGER NOT NULL DEFAULT 0,
+                        `mangaRotationDeg` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_chat_turns` (
+                        `id` TEXT NOT NULL PRIMARY KEY,
+                        `isUser` INTEGER NOT NULL,
+                        `text` TEXT NOT NULL,
+                        `attachmentName` TEXT,
+                        `attachmentMime` TEXT,
+                        `providerLabel` TEXT NOT NULL DEFAULT '',
+                        `createdAt` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `library_categories` (
+                        `name` TEXT NOT NULL PRIMARY KEY,
+                        `sortOrder` INTEGER NOT NULL DEFAULT 0,
+                        `createdAt` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `storage_entries` (
+                        `id` TEXT NOT NULL PRIMARY KEY,
+                        `relativePath` TEXT NOT NULL,
+                        `displayName` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `sizeBytes` INTEGER NOT NULL DEFAULT 0,
+                        `sha256` TEXT NOT NULL DEFAULT '',
+                        `mediaId` TEXT NOT NULL DEFAULT '',
+                        `updatedAt` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AkariDatabase? = null
 
@@ -89,11 +176,11 @@ abstract class AkariDatabase : RoomDatabase() {
                     context.applicationContext,
                     AkariDatabase::class.java,
                     "akari_database.db"
-                ).addMigrations(MIGRATION_2_3)
+                )
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }
         }
     }
 }
-

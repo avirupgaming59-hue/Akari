@@ -17,10 +17,30 @@ enum class TranslationStyle(val promptDirective: String) {
     CONCISE("Clear and concise dialogue-focused phrasing")
 }
 
+@Serializable
+data class AiChatAttachment(
+    val name: String,
+    val mimeType: String,
+    val textExcerpt: String? = null,
+    val imageBase64: String? = null,
+    val sizeBytes: Long = 0L
+)
+
+@Serializable
+data class AiConversationTurn(
+    val id: String,
+    val isUser: Boolean,
+    val text: String,
+    val attachmentName: String? = null,
+    val attachmentMime: String? = null,
+    val providerLabel: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 sealed interface AiUiState {
     data object Idle : AiUiState
     data object Loading : AiUiState
     data class Streaming(val text: String) : AiUiState
     data class Success(val text: String) : AiUiState
-    data class Error(val message: String) : AiUiState
+    data class Error(val message: String, val canRetry: Boolean = true) : AiUiState
 }

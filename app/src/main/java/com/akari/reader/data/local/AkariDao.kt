@@ -28,9 +28,37 @@ interface AkariDao {
     @Query("UPDATE media_items SET lastReadAt = :timestamp, unreadCount = :unreadCount WHERE id = :id")
     suspend fun updateReadProgress(id: String, timestamp: Long, unreadCount: Int)
 
+    @Query("UPDATE media_items SET readingStatus = :status WHERE id = :id")
+    suspend fun updateReadingStatus(id: String, status: String)
+
+    @Query("UPDATE media_items SET isFavorite = :favorite WHERE id = :id")
+    suspend fun updateFavorite(id: String, favorite: Boolean)
+
+    @Query("UPDATE media_items SET category = :category, categoriesCsv = :categoriesCsv WHERE id = :id")
+    suspend fun updateMediaCategories(id: String, category: String, categoriesCsv: String)
+
+    // Library Categories
+    @Query("SELECT * FROM library_categories ORDER BY sortOrder ASC, createdAt ASC")
+    fun observeCategories(): Flow<List<LibraryCategoryEntity>>
+
+    @Query("SELECT * FROM library_categories ORDER BY sortOrder ASC")
+    suspend fun getAllCategories(): List<LibraryCategoryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCategory(category: LibraryCategoryEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCategories(categories: List<LibraryCategoryEntity>)
+
+    @Query("DELETE FROM library_categories WHERE name = :name AND name != 'Default'")
+    suspend fun deleteCategory(name: String)
+
     // Chapters & Episodes
     @Query("SELECT * FROM chapters WHERE mediaId = :mediaId ORDER BY chapterNumber ASC")
     fun observeChaptersForMedia(mediaId: String): Flow<List<ChapterEntity>>
+
+    @Query("SELECT * FROM chapters WHERE mediaId = :mediaId ORDER BY chapterNumber ASC")
+    suspend fun getChaptersForMedia(mediaId: String): List<ChapterEntity>
 
     @Query("SELECT * FROM chapters WHERE id = :chapterId LIMIT 1")
     suspend fun getChapterById(chapterId: String): ChapterEntity?
@@ -55,11 +83,33 @@ interface AkariDao {
     @Query("UPDATE chapters SET isRead = :isRead, lastPosition = :lastPosition WHERE id = :chapterId")
     suspend fun markChapterProgress(chapterId: String, isRead: Boolean, lastPosition: Long)
 
+    @Query("UPDATE chapters SET isRead = :isRead WHERE id IN (:chapterIds)")
+    suspend fun markChaptersRead(chapterIds: List<String>, isRead: Boolean)
+
     @Query("UPDATE chapters SET lastPosition = :lastPosition WHERE id = :chapterId")
     suspend fun saveChapterPosition(chapterId: String, lastPosition: Long)
 
-    @Query("UPDATE chapters SET isDownloaded = :downloaded WHERE id = :chapterId")
-    suspend fun setChapterDownloaded(chapterId: String, downloaded: Boolean)
+    @Query("UPDATE chapters SET isDownloaded = :downloaded, localFilePath = :localFilePath WHERE id = :chapterId")
+    suspend fun setChapterDownloaded(chapterId: String, downloaded: Boolean, localFilePath: String = "")
+
+    // Per-title Reader Overrides
+    @Query("SELECT * FROM title_reader_overrides WHERE mediaId = :mediaId LIMIT 1")
+    fun observeTitleOverride(mediaId: String): Flow<TitleReaderOverrideEntity?>
+
+    @Query("SELECT * FROM title_reader_overrides WHERE mediaId = :mediaId LIMIT 1")
+    suspend fun getTitleOverride(mediaId: String): TitleReaderOverrideEntity?
+
+    @Query("SELECT * FROM title_reader_overrides")
+    suspend fun getAllTitleOverrides(): List<TitleReaderOverrideEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTitleOverride(override: TitleReaderOverrideEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTitleOverrides(overrides: List<TitleReaderOverrideEntity>)
+
+    @Query("DELETE FROM title_reader_overrides WHERE mediaId = :mediaId")
+    suspend fun deleteTitleOverride(mediaId: String)
 
     // Bookmarks
     @Query("SELECT * FROM bookmarks WHERE mediaId = :mediaId ORDER BY createdAt DESC")
@@ -85,8 +135,14 @@ interface AkariDao {
     suspend fun clearHistory()
 
     // Downloads
-    @Query("SELECT * FROM download_tasks ORDER BY createdAt DESC")
+    @Query("SELECT * FROM download_tasks ORDER BY priority DESC, createdAt DESC")
     fun observeDownloads(): Flow<List<DownloadTaskEntity>>
+
+    @Query("SELECT * FROM download_tasks WHERE chapterId = :chapterId AND status IN ('QUEUED', 'DOWNLOADING', 'PAUSED', 'COMPLETED') LIMIT 1")
+    suspend fun findActiveOrCompletedDownloadForChapter(chapterId: String): DownloadTaskEntity?
+
+    @Query("SELECT * FROM download_tasks WHERE id = :id LIMIT 1")
+    suspend fun getDownloadById(id: String): DownloadTaskEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertDownload(task: DownloadTaskEntity)
@@ -94,7 +150,7 @@ interface AkariDao {
     @Query("DELETE FROM download_tasks WHERE id = :id")
     suspend fun deleteDownload(id: String)
 
-    @Query("DELETE FROM download_tasks WHERE status = 'COMPLETED'")
+    @Query("DELETE FROM download_tasks WHERE status IN ('COMPLETED', 'CANCELLED')")
     suspend fun clearCompletedDownloads()
 
     // Glossary
@@ -109,6 +165,29 @@ interface AkariDao {
 
     @Query("DELETE FROM glossary_entries WHERE id = :id")
     suspend fun deleteGlossary(id: Long)
+
+    // AI Chat History
+    @Query("SELECT * FROM ai_chat_turns ORDER BY createdAt ASC")
+    fun observeAiChatTurns(): Flow<List<AiChatTurnEntity>>
+
+    @Query("SELECT * FROM ai_chat_turns ORDER BY createdAt ASC")
+    suspend fun getAiChatTurnsSnapshot(): List<AiChatTurnEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAiChatTurn(turn: AiChatTurnEntity)
+
+    @Query("DELETE FROM ai_chat_turns")
+    suspend fun clearAiChatTurns()
+
+    // Storage Index
+    @Query("SELECT * FROM storage_entries ORDER BY updatedAt DESC")
+    fun observeStorageEntries(): Flow<List<StorageEntryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStorageEntries(entries: List<StorageEntryEntity>)
+
+    @Query("DELETE FROM storage_entries")
+    suspend fun clearStorageEntries()
 
     // Extensions, Repos & 33 Ecosystem Sources
     @Query("SELECT * FROM extension_manifests ORDER BY isInstalled DESC, installedAt DESC")
@@ -262,4 +341,3 @@ interface AkariDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTranslationMemoryList(items: List<TranslationMemoryEntity>)
 }
-

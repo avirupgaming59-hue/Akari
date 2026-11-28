@@ -69,6 +69,7 @@ class LocalMediaImporter(private val context: Context) {
                         chapterNumber = 1f,
                         title = displayName.substringBeforeLast('.'),
                         videoStreamUrl = uri.toString(),
+                        localFilePath = uri.toString(),
                         isDownloaded = true
                     )
                     LocalImportResult.MediaImported(item, listOf(ep))
@@ -83,6 +84,18 @@ class LocalMediaImporter(private val context: Context) {
                         ?: return@runCatching LocalImportResult.Failed("Unable to read FB2 document.")
                     val parsed = NovelParser.parseFb2(xml, displayName.substringBeforeLast('.'))
                     val mediaId = "local_fb2_${UUID.randomUUID()}"
+                    val chapters = parsed.chapters.mapIndexed { idx, ch ->
+                        val words = NovelParser.countWords(ch.content)
+                        ChapterEntity(
+                            id = "${mediaId}_ch_${idx + 1}",
+                            mediaId = mediaId,
+                            chapterNumber = (idx + 1).toFloat(),
+                            title = ch.title,
+                            textContent = ch.content,
+                            isDownloaded = true,
+                            estimatedReadMinutes = NovelParser.estimateReadingMinutes(words)
+                        )
+                    }
                     val item = MediaItemEntity(
                         id = mediaId,
                         title = parsed.title,
@@ -93,18 +106,9 @@ class LocalMediaImporter(private val context: Context) {
                         sourceName = "Local Device (FB2)",
                         coverUrl = "",
                         inLibrary = true,
-                        unreadCount = parsed.chapters.size
+                        unreadCount = chapters.size,
+                        wordCount = parsed.wordCount
                     )
-                    val chapters = parsed.chapters.mapIndexed { idx, ch ->
-                        ChapterEntity(
-                            id = "${mediaId}_ch_${idx + 1}",
-                            mediaId = mediaId,
-                            chapterNumber = (idx + 1).toFloat(),
-                            title = ch.title,
-                            textContent = ch.content,
-                            isDownloaded = true
-                        )
-                    }
                     LocalImportResult.MediaImported(item, chapters)
                 }
 
@@ -117,28 +121,32 @@ class LocalMediaImporter(private val context: Context) {
                     }
                     val parsed = NovelParser.splitTxtIntoChapters(plain, fallbackPrefix = "Section")
                     val mediaId = "local_html_${UUID.randomUUID()}"
-                    val item = MediaItemEntity(
-                        id = mediaId,
-                        title = title ?: displayName.substringBeforeLast('.'),
-                        author = "Local Document",
-                        synopsis = "Imported local HTML novel (${parsed.size} chapters).",
-                        mediaType = MediaType.NOVEL,
-                        sourceId = "source_local",
-                        sourceName = "Local Device (HTML)",
-                        coverUrl = "",
-                        inLibrary = true,
-                        unreadCount = parsed.size
-                    )
+                    val totalWords = NovelParser.countWords(plain)
                     val chapters = parsed.mapIndexed { idx, ch ->
+                        val words = NovelParser.countWords(ch.content)
                         ChapterEntity(
                             id = "${mediaId}_ch_${idx + 1}",
                             mediaId = mediaId,
                             chapterNumber = (idx + 1).toFloat(),
                             title = ch.title,
                             textContent = ch.content,
-                            isDownloaded = true
+                            isDownloaded = true,
+                            estimatedReadMinutes = NovelParser.estimateReadingMinutes(words)
                         )
                     }
+                    val item = MediaItemEntity(
+                        id = mediaId,
+                        title = title ?: displayName.substringBeforeLast('.'),
+                        author = "Local Document",
+                        synopsis = "Imported local HTML novel (${chapters.size} chapters).",
+                        mediaType = MediaType.NOVEL,
+                        sourceId = "source_local",
+                        sourceName = "Local Device (HTML)",
+                        coverUrl = "",
+                        inLibrary = true,
+                        unreadCount = chapters.size,
+                        wordCount = totalWords
+                    )
                     LocalImportResult.MediaImported(item, chapters)
                 }
 
@@ -151,61 +159,69 @@ class LocalMediaImporter(private val context: Context) {
                     }
                     val mediaId = "local_md_${UUID.randomUUID()}"
                     val parsedChapters = NovelParser.splitTxtIntoChapters(cleaned, fallbackPrefix = "Section")
+                    val totalWords = NovelParser.countWords(cleaned)
+                    val chapters = parsedChapters.mapIndexed { idx, ch ->
+                        val words = NovelParser.countWords(ch.content)
+                        ChapterEntity(
+                            id = "${mediaId}_ch_${idx + 1}",
+                            mediaId = mediaId,
+                            chapterNumber = (idx + 1).toFloat(),
+                            title = ch.title,
+                            textContent = ch.content,
+                            isDownloaded = true,
+                            estimatedReadMinutes = NovelParser.estimateReadingMinutes(words)
+                        )
+                    }
                     val item = MediaItemEntity(
                         id = mediaId,
                         title = displayName.substringBeforeLast('.'),
                         author = "Local Markdown",
-                        synopsis = "Imported Markdown novel (${parsedChapters.size} chapters detected).",
+                        synopsis = "Imported Markdown novel (${chapters.size} chapters detected).",
                         mediaType = MediaType.NOVEL,
                         sourceId = "source_local",
                         sourceName = "Local Device (Markdown)",
                         coverUrl = "",
                         inLibrary = true,
-                        unreadCount = parsedChapters.size
+                        unreadCount = chapters.size,
+                        wordCount = totalWords
                     )
-                    val chapters = parsedChapters.mapIndexed { idx, ch ->
-                        ChapterEntity(
-                            id = "${mediaId}_ch_${idx + 1}",
-                            mediaId = mediaId,
-                            chapterNumber = (idx + 1).toFloat(),
-                            title = ch.title,
-                            textContent = ch.content,
-                            isDownloaded = true
-                        )
-                    }
                     LocalImportResult.MediaImported(item, chapters)
                 }
 
                 else -> {
                     val text = readTextSafely(uri)
-                        ?: return@runCatching LocalImportResult.Failed("Unable to open text file. Ensure UTF-8 encoding and read permission.")
+                        ?: return@runCatching LocalImportResult.Failed("Unable to open text file. Ensure UTF-8/UTF-16 encoding and read permission.")
                     if (text.isBlank()) {
                         return@runCatching LocalImportResult.Failed("The selected file is empty.")
                     }
                     val mediaId = "local_novel_${UUID.randomUUID()}"
                     val parsedChapters = NovelParser.splitTxtIntoChapters(text, fallbackPrefix = "Section")
-                    val item = MediaItemEntity(
-                        id = mediaId,
-                        title = displayName.substringBeforeLast('.'),
-                        author = "Local Document",
-                        synopsis = "Imported local novel (${parsedChapters.size} chapters detected).",
-                        mediaType = MediaType.NOVEL,
-                        sourceId = "source_local",
-                        sourceName = "Local Device",
-                        coverUrl = "",
-                        inLibrary = true,
-                        unreadCount = parsedChapters.size
-                    )
+                    val totalWords = NovelParser.countWords(text)
                     val chapters = parsedChapters.mapIndexed { idx, ch ->
+                        val words = NovelParser.countWords(ch.content)
                         ChapterEntity(
                             id = "${mediaId}_ch_${idx + 1}",
                             mediaId = mediaId,
                             chapterNumber = (idx + 1).toFloat(),
                             title = ch.title,
                             textContent = ch.content,
-                            isDownloaded = true
+                            isDownloaded = true,
+                            estimatedReadMinutes = NovelParser.estimateReadingMinutes(words)
                         )
                     }
+                    val item = MediaItemEntity(
+                        id = mediaId,
+                        title = displayName.substringBeforeLast('.'),
+                        author = "Local Document",
+                        synopsis = "Imported local novel (${chapters.size} chapters detected).",
+                        mediaType = MediaType.NOVEL,
+                        sourceId = "source_local",
+                        sourceName = "Local Device",
+                        coverUrl = "",
+                        inLibrary = true,
+                        unreadCount = chapters.size,
+                        wordCount = totalWords
+                    )
                     LocalImportResult.MediaImported(item, chapters)
                 }
             }
@@ -216,13 +232,13 @@ class LocalMediaImporter(private val context: Context) {
 
     private fun readTextSafely(uri: Uri): String? {
         return context.contentResolver.openInputStream(uri)?.use { input ->
-            input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            NovelParser.decodeBytesWithBom(input.readBytes())
         }
     }
 
     private fun importCbz(uri: Uri, displayName: String): LocalImportResult {
         val mediaId = "local_cbz_${UUID.randomUUID()}"
-        val outDir = File(context.filesDir, "cbz/$mediaId").apply { mkdirs() }
+        val outDir = File(context.filesDir, "AKARI/Manga/$mediaId").apply { mkdirs() }
         val pagePaths = mutableListOf<String>()
 
         try {
@@ -288,6 +304,7 @@ class LocalMediaImporter(private val context: Context) {
             chapterNumber = 1f,
             title = "Chapter 1 (${pagePaths.size} pages)",
             pageUrlsJson = json.encodeToString(pagePaths),
+            localFilePath = outDir.absolutePath,
             isDownloaded = true
         )
         return LocalImportResult.MediaImported(item, listOf(ch))
@@ -296,8 +313,9 @@ class LocalMediaImporter(private val context: Context) {
     private fun importEpub(uri: Uri, displayName: String): LocalImportResult {
         val mediaId = "local_epub_${UUID.randomUUID()}"
         val textEntries = linkedMapOf<String, ByteArray>()
-        var coverUri = ""
-        val coversDir = File(context.filesDir, "epub_covers").apply { mkdirs() }
+        val imageEntries = linkedMapOf<String, ByteArray>()
+        var fallbackCoverUri = ""
+        val coversDir = File(context.filesDir, "AKARI/Covers").apply { mkdirs() }
 
         try {
             context.contentResolver.openInputStream(uri)?.use { input ->
@@ -320,14 +338,12 @@ class LocalMediaImporter(private val context: Context) {
                                     error("EPUB text payload exceeds safe 32MB limit.")
                                 }
                                 textEntries[safeName] = bytes
-                            } else if (coverUri.isBlank() &&
-                                safeName.contains("cover", ignoreCase = true) &&
-                                ext in setOf("jpg", "jpeg", "png", "webp")
-                            ) {
-                                val coverBytes = readZipEntryBounded(zip, MAX_SINGLE_ENTRY_BYTES)
-                                val coverFile = safeChildFile(coversDir, "$mediaId.$ext")
-                                coverFile.writeBytes(coverBytes)
-                                coverUri = Uri.fromFile(coverFile).toString()
+                            } else if (ext in setOf("jpg", "jpeg", "png", "webp")) {
+                                val imgBytes = readZipEntryBounded(zip, MAX_SINGLE_ENTRY_BYTES)
+                                totalBytes += imgBytes.size
+                                if (totalBytes <= MAX_EPUB_TEXT_BYTES) {
+                                    imageEntries[safeName] = imgBytes
+                                }
                             }
                         }
                         zip.closeEntry()
@@ -336,14 +352,35 @@ class LocalMediaImporter(private val context: Context) {
                 }
             }
         } catch (e: Exception) {
-            if (coverUri.isNotBlank()) {
-                runCatching { File(Uri.parse(coverUri).path.orEmpty()).delete() }
-            }
             return LocalImportResult.Failed(e.localizedMessage ?: "Failed to read EPUB archive safely.")
         }
 
         val parsed = NovelParser.parseEpubMetadataAndOrder(textEntries)
             ?: return LocalImportResult.Failed("No readable OPF spine or XHTML sections found inside EPUB.")
+
+        val coverBytesEntry = parsed.coverPath?.let { path ->
+            imageEntries[path] ?: imageEntries.entries.firstOrNull { it.key.equals(path, ignoreCase = true) }?.value
+        } ?: imageEntries.entries.firstOrNull { it.key.contains("cover", ignoreCase = true) }?.value
+
+        if (coverBytesEntry != null) {
+            val coverExt = parsed.coverPath?.substringAfterLast('.', "jpg")?.take(5) ?: "jpg"
+            val coverFile = safeChildFile(coversDir, "$mediaId.$coverExt")
+            coverFile.writeBytes(coverBytesEntry)
+            fallbackCoverUri = Uri.fromFile(coverFile).toString()
+        }
+
+        val chapters = parsed.chapters.mapIndexed { idx, ch ->
+            val words = NovelParser.countWords(ch.content)
+            ChapterEntity(
+                id = "${mediaId}_ch_${idx + 1}",
+                mediaId = mediaId,
+                chapterNumber = (idx + 1).toFloat(),
+                title = ch.title,
+                textContent = ch.content,
+                isDownloaded = true,
+                estimatedReadMinutes = NovelParser.estimateReadingMinutes(words)
+            )
+        }
 
         val item = MediaItemEntity(
             id = mediaId,
@@ -353,20 +390,11 @@ class LocalMediaImporter(private val context: Context) {
             mediaType = MediaType.NOVEL,
             sourceId = "source_local",
             sourceName = "Local Device (EPUB)",
-            coverUrl = coverUri,
+            coverUrl = fallbackCoverUri,
             inLibrary = true,
-            unreadCount = parsed.chapters.size
+            unreadCount = chapters.size,
+            wordCount = parsed.wordCount
         )
-        val chapters = parsed.chapters.mapIndexed { idx, ch ->
-            ChapterEntity(
-                id = "${mediaId}_ch_${idx + 1}",
-                mediaId = mediaId,
-                chapterNumber = (idx + 1).toFloat(),
-                title = ch.title,
-                textContent = ch.content,
-                isDownloaded = true
-            )
-        }
         return LocalImportResult.MediaImported(item, chapters)
     }
 
@@ -426,4 +454,3 @@ class LocalMediaImporter(private val context: Context) {
         }
     }
 }
-

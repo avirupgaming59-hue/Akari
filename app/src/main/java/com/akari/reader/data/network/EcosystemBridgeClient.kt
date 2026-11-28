@@ -351,6 +351,15 @@ class EcosystemBridgeClient {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
+        fun encodeStreamCandidates(candidates: List<com.akari.reader.core.model.StreamCandidate>): String =
+            runCatching { json.encodeToString(kotlinx.serialization.serializer(), candidates) }.getOrDefault("[]")
+
+        fun decodeStreamCandidates(raw: String): List<com.akari.reader.core.model.StreamCandidate> =
+            runCatching {
+                if (raw.isBlank()) emptyList()
+                else json.decodeFromString<List<com.akari.reader.core.model.StreamCandidate>>(raw)
+            }.getOrDefault(emptyList())
+
         private val prohibitedMarkers = listOf(
             "dexclassloader",
             "runtime.getruntime",
@@ -820,15 +829,27 @@ class EcosystemBridgeClient {
                 channels.forEachIndexed { chIdx, chEl ->
                     val chObj = chEl as? JsonObject ?: return@forEachIndexed
                     val chName = chObj["name"]?.jsonPrimitive?.contentOrNull ?: "Channel ${chIdx + 1}"
-                    val streamUrl = (chObj["urls"] as? JsonArray)?.firstOrNull()?.jsonPrimitive?.contentOrNull.orEmpty()
-                    if (streamUrl.startsWith("https://")) {
+                    val urlsArr = (chObj["urls"] as? JsonArray)
+                        ?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim() }
+                        ?.filter { it.startsWith("https://") }
+                        .orEmpty()
+                    val streamUrl = urlsArr.firstOrNull().orEmpty()
+                    if (streamUrl.isNotBlank()) {
+                        val candidates = urlsArr.mapIndexed { uIdx, u ->
+                            com.akari.reader.core.model.StreamCandidate(
+                                label = "Source ${uIdx + 1}",
+                                url = u,
+                                quality = if (u.contains("1080")) "1080p" else if (u.contains("720")) "720p" else "Auto",
+                                isHls = u.contains(".m3u8", ignoreCase = true)
+                            )
+                        }
                         val mId = "tvbox_ch_${groupIdx}_${chIdx}_${chName.hashCode()}"
                         mediaItems.add(
                             MediaItemEntity(
                                 id = mId,
                                 title = "$groupName • $chName",
                                 author = "TVBox Channel",
-                                synopsis = "Playable stream extracted from TVBox lives[].channels[].",
+                                synopsis = "Playable stream extracted from TVBox lives[].channels[] (${candidates.size} mirror(s)).",
                                 mediaType = MediaType.ANIME,
                                 sourceId = "source_tvbox",
                                 sourceName = "TVBox",
@@ -842,7 +863,8 @@ class EcosystemBridgeClient {
                                 mediaId = mId,
                                 chapterNumber = 1f,
                                 title = chName,
-                                videoStreamUrl = streamUrl
+                                videoStreamUrl = streamUrl,
+                                streamCandidatesJson = encodeStreamCandidates(candidates)
                             )
                         )
                     }

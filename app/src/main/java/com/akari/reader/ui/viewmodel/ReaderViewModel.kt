@@ -1,28 +1,53 @@
 package com.akari.reader.ui.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.akari.reader.AkariApplication
+import com.akari.reader.core.media.SubtitleCue
+import com.akari.reader.core.media.SubtitleParser
+import com.akari.reader.core.model.AnimePreferences
+import com.akari.reader.core.model.MangaPreferences
+import com.akari.reader.core.model.NovelPreferences
+import com.akari.reader.core.model.ReadingStatus
+import com.akari.reader.data.cloud.AuthenticatedDriveStream
 import com.akari.reader.data.local.BookmarkEntity
 import com.akari.reader.data.local.ChapterEntity
 import com.akari.reader.data.local.MediaItemEntity
+import com.akari.reader.data.local.TitleReaderOverrideEntity
 import com.akari.reader.domain.ResolvedStream
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ReaderViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as AkariApplication
     private val repository = app.repository
+    private val prefs = app.preferencesRepository
     private val mangaPageLoader = app.mangaPageLoader
     private val animeStreamResolver = app.animeStreamResolver
+    val googleDriveManager = app.googleDriveManager
 
     private var observeMediaJob: Job? = null
     private var observeChaptersJob: Job? = null
     private var observeBookmarksJob: Job? = null
+    private var observeOverrideJob: Job? = null
+
+    val mangaPreferences: StateFlow<MangaPreferences> = prefs.mangaPreferences
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MangaPreferences())
+
+    val novelPreferences: StateFlow<NovelPreferences> = prefs.novelPreferences
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NovelPreferences())
+
+    val animePreferences: StateFlow<AnimePreferences> = prefs.animePreferences
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AnimePreferences())
 
     private val _selectedMedia = MutableStateFlow<MediaItemEntity?>(null)
     val selectedMedia: StateFlow<MediaItemEntity?> = _selectedMedia.asStateFlow()
@@ -32,6 +57,9 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _bookmarks = MutableStateFlow<List<BookmarkEntity>>(emptyList())
     val bookmarks: StateFlow<List<BookmarkEntity>> = _bookmarks.asStateFlow()
+
+    private val _titleOverride = MutableStateFlow<TitleReaderOverrideEntity?>(null)
+    val titleOverride: StateFlow<TitleReaderOverrideEntity?> = _titleOverride.asStateFlow()
 
     private val _isLoadingChapters = MutableStateFlow(false)
     val isLoadingChapters: StateFlow<Boolean> = _isLoadingChapters.asStateFlow()
@@ -52,6 +80,7 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
         observeMediaJob?.cancel()
         observeChaptersJob?.cancel()
         observeBookmarksJob?.cancel()
+        observeOverrideJob?.cancel()
 
         var didAutoRefresh = false
         observeMediaJob = viewModelScope.launch {
@@ -71,6 +100,11 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
         observeBookmarksJob = viewModelScope.launch {
             repository.observeBookmarks(mediaId).collect { bms ->
                 _bookmarks.value = bms
+            }
+        }
+        observeOverrideJob = viewModelScope.launch {
+            repository.observeTitleOverride(mediaId).collect { ov ->
+                _titleOverride.value = ov
             }
         }
     }
@@ -118,6 +152,58 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun markChaptersRead(chapterIds: List<String>, isRead: Boolean) {
+        viewModelScope.launch {
+            repository.markChaptersRead(chapterIds, isRead)
+        }
+    }
+
+    fun updateReadingStatus(mediaId: String, status: ReadingStatus) {
+        viewModelScope.launch {
+            repository.updateReadingStatus(mediaId, status)
+        }
+    }
+
+    fun toggleFavorite(mediaId: String, favorite: Boolean) {
+        viewModelScope.launch {
+            repository.updateFavorite(mediaId, favorite)
+        }
+    }
+
+    fun updateMediaCategories(mediaId: String, categories: List<String>) {
+        viewModelScope.launch {
+            repository.updateMediaCategories(mediaId, categories)
+        }
+    }
+
+    fun saveTitleOverride(override: TitleReaderOverrideEntity) {
+        viewModelScope.launch {
+            repository.saveTitleOverride(override)
+        }
+    }
+
+    fun deleteTitleOverride(mediaId: String) {
+        viewModelScope.launch {
+            repository.deleteTitleOverride(mediaId)
+        }
+    }
+
+    fun updateMangaPreferences(transform: (MangaPreferences) -> MangaPreferences) {
+        viewModelScope.launch { prefs.updateMangaPreferences(transform) }
+    }
+
+    fun updateNovelPreferences(transform: (NovelPreferences) -> NovelPreferences) {
+        viewModelScope.launch { prefs.updateNovelPreferences(transform) }
+    }
+
+    fun resetNovelPreferences() {
+        viewModelScope.launch { prefs.resetNovelPreferences() }
+    }
+
+    fun updateAnimePreferences(transform: (AnimePreferences) -> AnimePreferences) {
+        viewModelScope.launch { prefs.updateAnimePreferences(transform) }
+    }
+
     fun addBookmark(
         mediaId: String,
         chapterId: String,
@@ -154,9 +240,17 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun saveVideoStreamUrl(chapterId: String, streamUrl: String) {
+    fun queueBulkDownloads(media: MediaItemEntity, chapters: List<ChapterEntity>) {
         viewModelScope.launch {
-            repository.updateChapterVideoStream(chapterId, streamUrl.trim())
+            chapters.forEach { ch ->
+                repository.queueChapterDownload(media, ch)
+            }
+        }
+    }
+
+    fun saveVideoStreamUrl(chapterId: String, streamUrl: String, label: String = "Attached") {
+        viewModelScope.launch {
+            repository.updateChapterVideoStream(chapterId, streamUrl.trim(), label)
         }
     }
 
@@ -169,5 +263,17 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
     fun resolveAnimeStream(rawUrlOrUri: String): ResolvedStream {
         return animeStreamResolver.resolveStream(rawUrlOrUri)
     }
-}
 
+    fun buildDriveStreamForFileId(fileId: String): Result<AuthenticatedDriveStream> {
+        return googleDriveManager.buildAuthenticatedVideoStream(fileId)
+    }
+
+    suspend fun parseSubtitleUri(uri: Uri, charsetName: String): Result<List<SubtitleCue>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Unable to open subtitle file.")
+                SubtitleParser.parseBytes(bytes, charsetName)
+            }
+        }
+}

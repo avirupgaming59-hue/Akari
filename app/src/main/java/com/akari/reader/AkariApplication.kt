@@ -7,6 +7,8 @@ import com.akari.reader.core.media.ImageCacheManager
 import com.akari.reader.core.security.SecureCredentialStore
 import com.akari.reader.data.ai.AiProviderRouter
 import com.akari.reader.data.backup.BackupManager
+import com.akari.reader.data.cloud.GoogleDriveManager
+import com.akari.reader.data.download.AkariDownloadManager
 import com.akari.reader.data.local.AkariDatabase
 import com.akari.reader.data.local.AkariRepository
 import com.akari.reader.data.local.PreferencesRepository
@@ -14,6 +16,9 @@ import com.akari.reader.data.media.DefaultAnimeStreamResolver
 import com.akari.reader.data.media.MangaPageLoader
 import com.akari.reader.data.network.EcosystemBridgeClient
 import com.akari.reader.data.network.MediaDiscoveryClient
+import com.akari.reader.data.storage.AkariStorageManager
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 
 class AkariApplication : Application(), ImageLoaderFactory {
 
@@ -23,6 +28,19 @@ class AkariApplication : Application(), ImageLoaderFactory {
     val discoveryClient: MediaDiscoveryClient by lazy { MediaDiscoveryClient() }
     val ecosystemBridgeClient: EcosystemBridgeClient by lazy { EcosystemBridgeClient() }
     val animeStreamResolver: DefaultAnimeStreamResolver by lazy { DefaultAnimeStreamResolver() }
+    val storageManager: AkariStorageManager by lazy {
+        AkariStorageManager(
+            context = this,
+            dao = database.akariDao()
+        )
+    }
+    val googleDriveManager: GoogleDriveManager by lazy {
+        GoogleDriveManager(
+            context = this,
+            credentialStore = secureCredentialStore,
+            storageManager = storageManager
+        )
+    }
     val mangaPageLoader: MangaPageLoader by lazy {
         MangaPageLoader(
             dao = database.akariDao(),
@@ -30,11 +48,23 @@ class AkariApplication : Application(), ImageLoaderFactory {
             ecosystemBridge = ecosystemBridgeClient
         )
     }
+    val downloadManager: AkariDownloadManager by lazy {
+        AkariDownloadManager(
+            context = this,
+            dao = database.akariDao(),
+            storageManager = storageManager,
+            discoveryClient = discoveryClient,
+            chapterPagesFetcher = { chapter -> mangaPageLoader.getChapterPages(chapter) },
+            downloadPrefsProvider = { preferencesRepository.downloadPreferences.first() },
+            storagePrefsProvider = { preferencesRepository.storagePreferences.first() }
+        )
+    }
     val repository: AkariRepository by lazy {
         AkariRepository(
             dao = database.akariDao(),
             discoveryClient = discoveryClient,
-            ecosystemBridge = ecosystemBridgeClient
+            ecosystemBridge = ecosystemBridgeClient,
+            downloadManager = downloadManager
         )
     }
     val backupManager: BackupManager by lazy {
@@ -52,12 +82,14 @@ class AkariApplication : Application(), ImageLoaderFactory {
     }
 
     override fun newImageLoader(): ImageLoader {
-        return ImageCacheManager.createMemorySafeImageLoader(this)
+        val capMb = runCatching {
+            runBlocking { preferencesRepository.storagePreferences.first().cacheCapMb }
+        }.getOrDefault(ImageCacheManager.DEFAULT_DISK_CACHE_MB)
+        return ImageCacheManager.createMemorySafeImageLoader(this, diskCacheLimitMb = capMb)
     }
 
     override fun onCreate() {
         super.onCreate()
-        // NOTE: App Check is intentionally configured in MainActivity.onCreate()
-        // with the launch Intent so debug tokens are preserved.
+        storageManager.ensureInternalStructure()
     }
 }

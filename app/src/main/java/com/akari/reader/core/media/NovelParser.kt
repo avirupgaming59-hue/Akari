@@ -1,8 +1,11 @@
 package com.akari.reader.core.media
 
+import java.nio.charset.Charset
+
 data class ParsedNovelChapter(
     val title: String,
-    val content: String
+    val content: String,
+    val sourcePath: String = ""
 )
 
 data class ParsedNovelBook(
@@ -10,7 +13,8 @@ data class ParsedNovelBook(
     val author: String,
     val synopsis: String,
     val coverPath: String? = null,
-    val chapters: List<ParsedNovelChapter>
+    val chapters: List<ParsedNovelChapter>,
+    val wordCount: Int = 0
 )
 
 object NovelParser {
@@ -19,6 +23,49 @@ object NovelParser {
         pattern = """^(?:#{1,3}\s+.+|(?:chapter|chap\.|part|book|prologue|epilogue|interlude)\s*[\dIVXLC.:-]*.*|(?:অধ্যায়|পর্ব|পরিচ্ছেদ|ভূমিকা|উপসংহার)\s*[\d০-৯.:-]*.*|第[\d一二三四五六七八九十百千]+[章話節回].*|プロローグ.*|エピローグ.*)$""",
         options = setOf(RegexOption.IGNORE_CASE)
     )
+
+    fun decodeBytesWithBom(bytes: ByteArray): String {
+        if (bytes.size >= 3 &&
+            bytes[0] == 0xEF.toByte() &&
+            bytes[1] == 0xBB.toByte() &&
+            bytes[2] == 0xBF.toByte()
+        ) {
+            return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+        }
+        if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) {
+            return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+        }
+        if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) {
+            return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+        }
+        val utf8 = String(bytes, Charsets.UTF_8)
+        val replacementCount = utf8.count { it == '\uFFFD' }
+        return if (replacementCount > (utf8.length / 20).coerceAtLeast(8)) {
+            String(bytes, Charset.forName("windows-1252"))
+        } else {
+            utf8
+        }
+    }
+
+    fun countWords(text: String): Int {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return 0
+        val spaceWords = trimmed.split(Regex("\\s+")).count { it.isNotBlank() }
+        // Handle CJK / unspaced scripts reasonably if word spacing is sparse.
+        val cjkChars = trimmed.count { ch ->
+            ch in '\u3040'..'\u30FF' || ch in '\u4E00'..'\u9FFF'
+        }
+        return if (cjkChars > trimmed.length / 2) {
+            (cjkChars / 2).coerceAtLeast(1)
+        } else {
+            spaceWords
+        }
+    }
+
+    fun estimateReadingMinutes(wordCount: Int, wordsPerMinute: Int = 220): Int {
+        if (wordCount <= 0) return 0
+        return ((wordCount + wordsPerMinute - 1) / wordsPerMinute).coerceAtLeast(1)
+    }
 
     fun splitTxtIntoChapters(
         rawText: String,
@@ -192,35 +239,48 @@ object NovelParser {
             splitTxtIntoChapters(plain, fallbackPrefix = "Chapter")
         }
 
+        val finalChapters = chapters.ifEmpty { listOf(ParsedNovelChapter("Chapter 1", "No readable text found.")) }
+        val words = finalChapters.sumOf { countWords(it.content) }
         return ParsedNovelBook(
             title = bookTitle,
             author = author,
-            synopsis = annotation.ifBlank { "Imported FB2 novel (${chapters.size} chapters)." },
-            chapters = chapters.ifEmpty { listOf(ParsedNovelChapter("Chapter 1", "No readable text found.")) }
+            synopsis = annotation.ifBlank { "Imported FB2 novel (${finalChapters.size} chapters)." },
+            chapters = finalChapters,
+            wordCount = words
         )
     }
 
     fun parseEpubMetadataAndOrder(entries: Map<String, ByteArray>): ParsedNovelBook? {
         val containerXml = entries.entries.firstOrNull {
             it.key.equals("META-INF/container.xml", ignoreCase = true)
-        }?.value?.toString(Charsets.UTF_8)
+        }?.value?.let(::decodeBytesWithBom)
 
         val opfPath = containerXml?.let {
             Regex("""full-path\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
                 .find(it)?.groupValues?.getOrNull(1)
         } ?: entries.keys.firstOrNull { it.endsWith(".opf", ignoreCase = true) }
 
-        val opfContent = opfPath?.let { path -> entries[path]?.toString(Charsets.UTF_8) }
+        val opfContent = opfPath?.let { path -> entries[path]?.let(::decodeBytesWithBom) }
         val opfDir = opfPath?.substringBeforeLast('/', "")?.takeIf { it != opfPath } ?: ""
 
         fun resolveZipPath(href: String): String {
             val cleanHref = href.substringBefore("#").trim().removePrefix("./")
-            return if (opfDir.isBlank()) cleanHref else "$opfDir/$cleanHref"
+            val combined = if (opfDir.isBlank()) cleanHref else "$opfDir/$cleanHref"
+            val parts = mutableListOf<String>()
+            combined.split('/').forEach { seg ->
+                when (seg) {
+                    "", "." -> Unit
+                    ".." -> if (parts.isNotEmpty()) parts.removeAt(parts.lastIndex)
+                    else -> parts.add(seg)
+                }
+            }
+            return parts.joinToString("/")
         }
 
         var title = "EPUB Novel"
         var author = "EPUB Author"
         var synopsis = ""
+        var coverZipPath: String? = null
         val tocTitlesByPath = mutableMapOf<String, String>()
         val orderedHtmlPaths = mutableListOf<String>()
 
@@ -237,7 +297,12 @@ object NovelParser {
                 synopsis = decodeHtmlEntities(it.replace(Regex("<[^>]+>"), " ")).replace(Regex("\\s+"), " ").trim().take(400)
             }
 
-            // Parse manifest items id -> href & ncx/nav
+            // Cover id from <meta name="cover" content="cover-id"/>
+            val coverMetaId = Regex("""(?is)<meta\s+[^>]*name\s*=\s*["']cover["'][^>]*content\s*=\s*["']([^"']+)["']""")
+                .find(opfContent)?.groupValues?.getOrNull(1)
+                ?: Regex("""(?is)<meta\s+[^>]*content\s*=\s*["']([^"']+)["'][^>]*name\s*=\s*["']cover["']""")
+                    .find(opfContent)?.groupValues?.getOrNull(1)
+
             val idToHref = mutableMapOf<String, String>()
             var ncxHref: String? = null
             var navHref: String? = null
@@ -255,12 +320,19 @@ object NovelParser {
                     if (props.contains("nav", ignoreCase = true)) {
                         navHref = href
                     }
+                    if (coverZipPath == null && (props.contains("cover-image", ignoreCase = true) || id == coverMetaId)) {
+                        coverZipPath = resolveZipPath(href)
+                    }
                 }
+            }
+
+            if (coverZipPath == null && coverMetaId != null) {
+                idToHref[coverMetaId]?.let { coverZipPath = resolveZipPath(it) }
             }
 
             // Parse NCX chapter titles
             ncxHref?.let { href ->
-                val ncxXml = entries[resolveZipPath(href)]?.toString(Charsets.UTF_8)
+                val ncxXml = entries[resolveZipPath(href)]?.let(::decodeBytesWithBom)
                 if (ncxXml != null) {
                     Regex("""(?is)<navPoint[^>]*>.*?<navLabel[^>]*>\s*<text[^>]*>(.*?)</text>.*?</navLabel>.*?<content\s+[^>]*src\s*=\s*["']([^"']+)["']""").findAll(ncxXml)
                         .forEach { m ->
@@ -273,7 +345,7 @@ object NovelParser {
 
             // Parse EPUB3 nav.xhtml titles
             navHref?.let { href ->
-                val navHtml = entries[resolveZipPath(href)]?.toString(Charsets.UTF_8)
+                val navHtml = entries[resolveZipPath(href)]?.let(::decodeBytesWithBom)
                 if (navHtml != null) {
                     Regex("""(?is)<a\s+[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""").findAll(navHtml)
                         .forEach { m ->
@@ -307,19 +379,22 @@ object NovelParser {
         }
 
         val chapters = htmlPaths.mapIndexedNotNull { idx, path ->
-            val raw = entries[path]?.toString(Charsets.UTF_8) ?: return@mapIndexedNotNull null
+            val raw = entries[path]?.let(::decodeBytesWithBom) ?: return@mapIndexedNotNull null
             val (detectedHeading, plain) = stripHtmlToText(raw)
             if (plain.length < 40) return@mapIndexedNotNull null
             val chTitle = tocTitlesByPath[path] ?: detectedHeading ?: "Chapter ${idx + 1}"
-            ParsedNovelChapter(chTitle, plain)
+            ParsedNovelChapter(chTitle, plain, sourcePath = path)
         }
 
         if (chapters.isEmpty()) return null
+        val words = chapters.sumOf { countWords(it.content) }
         return ParsedNovelBook(
             title = title,
             author = author,
             synopsis = synopsis.ifBlank { "Imported EPUB (${chapters.size} chapters)." },
-            chapters = chapters
+            coverPath = coverZipPath,
+            chapters = chapters,
+            wordCount = words
         )
     }
 }

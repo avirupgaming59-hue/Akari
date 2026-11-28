@@ -47,7 +47,8 @@ interface TranslationServiceContract {
         sourceText: String,
         targetLanguageCode: String,
         targetLanguageLabel: String,
-        style: TranslationStyle
+        style: TranslationStyle,
+        forceRefresh: Boolean = false
     ): Flow<String>
 
     suspend fun lookupCachedTranslation(

@@ -1,5 +1,7 @@
 package com.akari.reader.core.media
 
+import java.nio.charset.Charset
+
 data class SubtitleCue(
     val startMs: Long,
     val endMs: Long,
@@ -7,6 +9,17 @@ data class SubtitleCue(
 )
 
 object SubtitleParser {
+
+    val SUPPORTED_CHARSETS = listOf("UTF-8", "ISO-8859-1", "Windows-1252", "Shift_JIS")
+
+    fun decodeBytes(bytes: ByteArray, charsetName: String = "UTF-8"): String {
+        val charset = runCatching { Charset.forName(charsetName) }.getOrDefault(Charsets.UTF_8)
+        return String(bytes, charset)
+    }
+
+    fun parseBytes(bytes: ByteArray, charsetName: String = "UTF-8"): List<SubtitleCue> {
+        return parse(decodeBytes(bytes, charsetName))
+    }
 
     fun parse(rawContent: String): List<SubtitleCue> {
         val normalized = rawContent

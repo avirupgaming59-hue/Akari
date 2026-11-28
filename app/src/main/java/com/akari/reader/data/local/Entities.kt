@@ -21,7 +21,11 @@ data class MediaItemEntity(
     val category: String = "Default",
     val unreadCount: Int = 0,
     val lastReadAt: Long = 0L,
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long = System.currentTimeMillis(),
+    val readingStatus: String = "UNSET",
+    val isFavorite: Boolean = false,
+    val categoriesCsv: String = "Default",
+    val wordCount: Int = 0
 )
 
 @Entity(tableName = "chapters")
@@ -37,7 +41,10 @@ data class ChapterEntity(
     val isRead: Boolean = false,
     val lastPosition: Long = 0L,
     val isDownloaded: Boolean = false,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val localFilePath: String = "",
+    val streamCandidatesJson: String = "[]",
+    val estimatedReadMinutes: Int = 0
 )
 
 @Entity(tableName = "bookmarks")
@@ -75,7 +82,12 @@ data class DownloadTaskEntity(
     val status: DownloadStatus = DownloadStatus.QUEUED,
     val progressPercent: Int = 0,
     val errorMessage: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val priority: Int = 0,
+    val isPaused: Boolean = false,
+    val localDirUri: String = "",
+    val bytesDownloaded: Long = 0L,
+    val totalBytes: Long = 0L
 )
 
 @Entity(tableName = "glossary_entries")
@@ -160,3 +172,54 @@ data class TranslationMemoryEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+@Entity(tableName = "title_reader_overrides")
+data class TitleReaderOverrideEntity(
+    @PrimaryKey val mediaId: String,
+    val useCustom: Boolean = false,
+    val novelFontSizeSp: Float = 18f,
+    val novelLineHeight: Float = 1.6f,
+    val novelMarginDp: Int = 20,
+    val novelParagraphSpacingDp: Int = 16,
+    val novelFirstLineIndentDp: Int = 0,
+    val novelFontFamily: String = "SERIF",
+    val novelJustify: Boolean = false,
+    val novelLayout: String = "CONTINUOUS_SCROLL",
+    val novelSurface: String = "FOLLOW_APP",
+    val novelCustomBgArgb: Long = 0xFFFAF6EEL,
+    val novelCustomTextArgb: Long = 0xFF1D1B18L,
+    val mangaMode: String = "VERTICAL_WEBTOON",
+    val mangaScaleMode: String = "FIT_WIDTH",
+    val mangaCustomScale: Float = 1.0f,
+    val mangaBorderCrop: Boolean = false,
+    val mangaRotationDeg: Int = 0
+)
+
+@Entity(tableName = "ai_chat_turns")
+data class AiChatTurnEntity(
+    @PrimaryKey val id: String,
+    val isUser: Boolean,
+    val text: String,
+    val attachmentName: String? = null,
+    val attachmentMime: String? = null,
+    val providerLabel: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "library_categories")
+data class LibraryCategoryEntity(
+    @PrimaryKey val name: String,
+    val sortOrder: Int = 0,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "storage_entries")
+data class StorageEntryEntity(
+    @PrimaryKey val id: String,
+    val relativePath: String,
+    val displayName: String,
+    val category: String,
+    val sizeBytes: Long,
+    val sha256: String = "",
+    val mediaId: String = "",
+    val updatedAt: Long = System.currentTimeMillis()
+)

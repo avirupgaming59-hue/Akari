@@ -1,0 +1,1432 @@
+AKARI — MASTER ENGINEERING DIRECTIVE
+
+AI BUG FIXES + UNIVERSAL MANGA READER + ADVANCED NOVEL READER + ADVANCED ANIME VIEWER + GOOGLE DRIVE + SECURE STORAGE + UI CLEANUP
+
+Repository: "https://github.com/avirupgaming59-hue/Akari"
+
+Priority: Actual implementation, not a proposal or mockup.
+
+---
+
+0. MOST IMPORTANT INSTRUCTIONS
+
+The current AKARI UI/UX has already been approved.
+
+Do not redesign the application from scratch. Do not replace its existing visual identity, navigation structure, or working Manga Reader.
+
+The task is to improve the existing application while preserving its approved UI.
+
+There are six major objectives:
+
+1. Fix all AI bugs and functional problems.
+2. Build a genuinely separate and complete Novel Reader.
+3. Build a genuinely functional Anime Viewer.
+4. Upgrade the Manga Reader by integrating missing features from other mature manga-reader applications.
+5. Implement Google Drive integration and AKARI's own secure storage system.
+6. Remove unnecessary text and visual clutter while retaining useful functionality.
+
+Critical rule: Do not merely copy logos, names, menus, settings labels, or screenshots from other applications. Study their actual implementations and reproduce the useful functionality through AKARI's own architecture.
+
+A setting is not complete because a switch appears on the screen. It must control a real implementation, persist its value, and behave correctly.
+
+---
+
+PHASE 1 — COMPLETE REPOSITORY INVESTIGATION
+
+Before modifying code, inspect the entire existing project.
+
+Inspect:
+
+- Application modules.
+- Gradle configuration and dependencies.
+- Navigation and screen routing.
+- UI components and design system.
+- ViewModels and state management.
+- Domain and data layers.
+- Database entities, DAOs, and migrations.
+- Dependency injection.
+- Extension and ecosystem architecture.
+- Manga Reader.
+- Novel Reader.
+- Anime/Video Viewer.
+- AI providers and AI Workspace.
+- Storage and backup implementation.
+- Authentication and networking.
+- Existing unit, integration, and UI tests.
+
+Find the actual source files responsible for every affected feature.
+
+Do not create duplicate implementations when an existing implementation can be corrected or extended.
+
+Inspect ".branch-imports/" if available. It contains imported branch snapshots that may provide useful existing implementations. Compare them carefully with the active application. Never overwrite the working main implementation blindly.
+
+Produce an implementation map containing:
+
+Feature| Existing implementation| Problem| Files to modify| Required result
+AI| Actual source| Verified bugs| Exact paths| Working AI
+Manga| Existing reader| Missing features| Exact paths| Enhanced reader
+Novel| Existing reader| Incorrect reuse| Exact paths| Dedicated reader
+Anime| Existing player| Incomplete workflow| Exact paths| Complete viewer
+Drive| Existing integration| Missing or broken| Exact paths| Secure Drive
+Storage| Existing storage| Missing controls| Exact paths| Unified manager
+
+Then begin implementation.
+
+Do not stop after writing this table.
+
+---
+
+PHASE 2 — AI SYSTEM BUG FIXES
+
+The AI system has multiple bugs and unexpected behaviors.
+
+Inspect the entire AI implementation, not only its screen.
+
+Investigate:
+
+- Gemini integration.
+- Firebase AI Logic, if present.
+- Custom Gemini-compatible providers.
+- OpenAI-compatible providers.
+- API endpoint handling.
+- Model selection.
+- Request and response serialization.
+- Streaming.
+- Conversation history.
+- Context handling.
+- Message rendering.
+- File attachments.
+- Provider switching.
+- Loading states.
+- Stop and retry actions.
+- Error handling.
+- Network timeouts.
+- Settings persistence.
+
+Fix all reproducible issues.
+
+Verify:
+
+1. A normal text request.
+2. A long response.
+3. Streaming responses.
+4. Stop generation.
+5. Retry after failure.
+6. Conversation history.
+7. Provider switching.
+8. Model switching.
+9. Invalid API key handling.
+10. Network failure handling.
+11. Application lifecycle interruption.
+12. Memory usage during long conversations.
+
+Never display fake AI responses or fake successful connection states.
+
+Do not hardcode private API keys into the APK. Protect user-provided credentials using appropriate Android secure storage. Redact credentials from logs.
+
+Do not send the user's private files or Google Drive contents to an AI provider without an explicit user action.
+
+---
+
+PHASE 3 — UNIVERSAL READER FEATURE RESEARCH AND BASE SELECTION
+
+This is one of the most important architectural requirements.
+
+AKARI must not become a collection of unrelated copied settings screens.
+
+For Manga, Novel, and Anime, establish one strong functional foundation per content type. Then integrate the useful capabilities of other ecosystems into that foundation.
+
+The three bases must be evaluated independently.
+
+3.1 Research procedure
+
+For every candidate application:
+
+1. Find its official GitHub repository.
+2. Read its README and documentation.
+3. Inspect its source-code tree.
+4. Inspect actual reader/player implementation.
+5. Inspect its settings models and persistence.
+6. Inspect its ViewModels and state management.
+7. Inspect its download and storage implementation.
+8. Inspect its database and backup systems.
+9. Inspect its issue tracker and recent changes where useful.
+10. Identify which features are genuinely implemented.
+11. Identify platform-specific dependencies.
+12. Check its license before reusing code.
+
+Do not use a third-party feature list as proof that the feature works.
+
+Compare actual code and behavior.
+
+3.2 Select a separate base for each system
+
+Create three separate evaluation matrices.
+
+Use these criteria:
+
+- Feature completeness.
+- Reader/player quality.
+- Configuration depth.
+- Stability.
+- Performance.
+- Storage efficiency.
+- Accessibility.
+- Offline support.
+- Library management.
+- Source compatibility.
+- API 30 compatibility.
+- Maintainability.
+- Licensing compatibility.
+
+Select the strongest practical base for each system.
+
+Do not automatically choose the application with the most features if it is unstable, incompatible, abandoned, or difficult to integrate.
+
+Manga base
+
+The existing AKARI Manga Reader is the approved foundation.
+
+Do not replace it with another application's reader.
+
+Study other mature manga ecosystems and add the useful features that AKARI does not yet have.
+
+Candidates include:
+
+- Mihon.
+- Tachiyomi-compatible implementations.
+- Kotatsu.
+- Kototoro.
+- Aniyomi.
+- Mangayomi.
+- Aidoku.
+- Paperback.
+- Venera and VeneraNext.
+- Suwayomi.
+- Komikku.
+- Legado.
+- Other relevant manga-reading systems already registered in AKARI.
+
+Novel base
+
+Evaluate the following candidates independently:
+
+- Mangayomi.
+- LNReader.
+- Legado.
+- Shosetsu.
+- Sora.
+- Tsundoku.
+- IReader.
+- Kototoro.
+- Other registered novel ecosystems.
+
+Choose the strongest actual novel-reading implementation after examining its features and source code.
+
+Do not choose a base just because its settings screen looks attractive.
+
+Anime base
+
+Evaluate:
+
+- Aniyomi.
+- Mangayomi.
+- CloudStream.
+- Dantotsu.
+- Dartotsu.
+- Anymex.
+- Other relevant registered anime/video systems.
+
+Choose the strongest practical video-player and anime-management foundation.
+
+Compare player controls, stream handling, subtitle support, episode management, playback history, downloads, and local video support separately.
+
+Important: Some upstream repositories may be archived or have platform-specific implementations. Check their current status before adopting them.
+
+---
+
+PHASE 4 — MANGA READER: KEEP THE EXISTING BASE AND ADD MISSING FUNCTIONALITY
+
+The current AKARI Manga Reader is already liked by the user.
+
+Keep its visual design and overall reading experience.
+
+However, it needs more features.
+
+Study the manga ecosystems and identify every useful capability missing from AKARI.
+
+4.1 Reading modes
+
+Evaluate and implement compatible options such as:
+
+- Vertical continuous scrolling.
+- Horizontal paging.
+- Right-to-left reading.
+- Left-to-right reading.
+- Webtoon mode.
+- Single-page mode.
+- Double-page mode.
+- Automatic spread handling.
+- Landscape reading.
+- Fit width.
+- Fit height.
+- Fit screen.
+- Original image scale.
+- Custom scale.
+- Page transition settings.
+- Page preloading.
+- Page transition animation.
+- Tap-zone customization.
+- Gesture customization.
+- Reading progress display.
+- Screen orientation control.
+- Keep screen awake.
+
+Use Kotatsu and other reader implementations as references for useful reading modes, including vertical reading options.
+
+Use Mihon-family implementations as references for reader configuration, download management, library management, and backup behavior.
+
+Do not copy only their settings labels. Implement the underlying behavior.
+
+4.2 Manga downloads
+
+Create a complete Download Settings section.
+
+Inspect mature implementations and include applicable features:
+
+- Download directory selection.
+- Internal storage and SD-card support.
+- Chapter download.
+- Multi-chapter download.
+- Bulk download.
+- Download queue.
+- Pause and resume.
+- Cancel.
+- Retry.
+- Download priority.
+- Concurrent download limit.
+- Wi-Fi-only option.
+- Download notifications.
+- Automatic download rules.
+- Downloaded chapter management.
+- Duplicate prevention.
+- Storage usage display.
+- Automatic cache cleanup.
+
+A download setting must control the actual downloader.
+
+4.3 Image processing
+
+Implement supported image-viewer capabilities:
+
+- Image scaling.
+- Zoom.
+- Pan.
+- Image quality handling.
+- Page preloading.
+- Image cache.
+- Cache limits.
+- Border cropping where supported.
+- Long-image handling.
+- Rotation.
+- Memory-aware image decoding.
+- Error recovery.
+- Retry failed pages.
+
+Avoid loading entire chapters into memory at once.
+
+4.4 Library and organization
+
+Study other applications and integrate useful capabilities:
+
+- Categories.
+- Custom categories.
+- Sorting.
+- Filtering.
+- Search.
+- Favorites.
+- Reading history.
+- Updates.
+- Unread indicators.
+- Read/unread management.
+- Chapter selection.
+- Bulk actions.
+- Source migration where compatible.
+- Tracker integration where supported.
+- Backup and restore.
+
+4.5 Settings architecture
+
+Organize the settings into clear groups:
+
+- Reader.
+- Reading Modes.
+- Gestures.
+- Appearance.
+- Image Processing.
+- Downloads.
+- Storage.
+- Library.
+- Updates.
+- Tracking.
+- Backup and Restore.
+
+Do not put every setting into one enormous screen.
+
+Keep global defaults separate from per-title or per-source overrides.
+
+Use the existing AKARI design system.
+
+---
+
+PHASE 5 — BUILD A REAL NOVEL READER
+
+Critical problem
+
+The current Novel Reader is displaying elements from the previous reading system.
+
+Correct this architectural and UI problem.
+
+The Novel Reader must be a dedicated text-first reading system.
+
+Do not simply rename the manga reader or reuse its image-page interface.
+
+5.1 Dedicated Novel architecture
+
+Implement separate components for:
+
+- Novel library.
+- Novel details.
+- Novel metadata.
+- Chapter list.
+- Chapter reader.
+- Table of contents.
+- Reading history.
+- Bookmarks.
+- Reading progress.
+- Reading statistics where supported.
+- Novel downloads.
+- Novel settings.
+- Novel import.
+- Novel backup and restore.
+
+Reuse shared components only where appropriate.
+
+The Novel Reader must not inherit manga-only controls.
+
+5.2 Novel-specific features to research and integrate
+
+Compare the selected novel base with LNReader, Legado, Shosetsu, Mangayomi, and other registered novel systems.
+
+Bring over useful, genuinely functional capabilities.
+
+Text and page layout
+
+- Continuous scrolling.
+- Paged reading.
+- Single-page layout.
+- Double-page layout where appropriate.
+- Vertical and horizontal reading options where supported.
+- Adjustable margins.
+- Font family.
+- Font size.
+- Line height.
+- Paragraph spacing.
+- Text alignment.
+- Indentation.
+- Custom themes.
+- Background color.
+- Text color.
+- Light mode.
+- Dark mode.
+- AMOLED mode.
+- Immersive mode.
+- Keep screen awake.
+- Reading progress.
+- Chapter progress.
+- Auto-scroll with adjustable speed.
+- Page-turn gestures.
+- Tap controls.
+- Reading direction where relevant.
+
+Novel library
+
+- Categories.
+- Favorites.
+- Reading status.
+- Search.
+- Sorting.
+- Filtering.
+- Reading history.
+- Recently opened novels.
+- Unread chapter count.
+- Chapter update checking where supported.
+- Bookmarks.
+- Custom tags.
+- Progress synchronization where supported.
+
+Novel downloads
+
+- Download individual chapters.
+- Download multiple chapters.
+- Queue.
+- Pause/resume.
+- Retry.
+- Offline reading.
+- Storage selection.
+- Download progress.
+- Duplicate handling.
+- Storage limits.
+
+Reading customization
+
+- Per-novel settings.
+- Global settings.
+- Custom fonts where supported.
+- Custom CSS only within a properly isolated and safe renderer.
+- Theme presets.
+- Reading presets.
+- Reset settings.
+- Restore previous reading position.
+
+Import and file formats
+
+Inspect and properly implement:
+
+- TXT.
+- Markdown.
+- EPUB.
+- FB2.
+- HTML/XHTML.
+
+For EPUB, verify:
+
+- ZIP container.
+- OPF metadata.
+- Manifest.
+- Spine.
+- Navigation.
+- NCX where applicable.
+- Chapter extraction.
+- Images.
+- Cover.
+- Encoding.
+- Internal links.
+
+Do not claim support for a format unless real sample files pass tests.
+
+5.3 Novel settings integration
+
+Create a single coherent Novel Reader settings system.
+
+Example organization:
+
+- Reading Layout.
+- Typography.
+- Appearance.
+- Scrolling and Pagination.
+- Gestures.
+- Auto-Scroll.
+- Downloads.
+- Library.
+- Source Preferences.
+- Storage.
+- Backup and Sync.
+
+Map each imported setting to an actual shared capability.
+
+Where two upstream applications have different implementations of a similar setting, map them to one compatible AKARI setting if their behavior is equivalent.
+
+Where the behavior is genuinely different, keep separate options.
+
+Do not create duplicate switches with identical behavior.
+
+---
+
+PHASE 6 — BUILD A REAL ANIME AND VIDEO VIEWER
+
+Critical problem
+
+The current Anime section appears to rely heavily on “Select a file”.
+
+That is not a complete anime experience.
+
+AKARI must support both online source-based viewing and local media playback.
+
+6.1 Online anime workflow
+
+Implement this workflow:
+
+1. Open Anime.
+2. Browse available anime ecosystems.
+3. Search for a title.
+4. Open its details.
+5. View episodes.
+6. Select an episode.
+7. Obtain available streams from the selected compatible source.
+8. Select a compatible stream when multiple options exist.
+9. Play inside AKARI.
+10. Save viewing progress.
+11. Continue to the next episode when supported.
+
+Never invent a stream URL.
+
+A registered ecosystem or visible source does not prove that its anime content can actually play.
+
+6.2 Local video workflow
+
+Keep “Select a file”, but make it one of several entry points.
+
+Support:
+
+- Internal storage.
+- SD card.
+- Android document picker.
+- Google Drive.
+- Supported network locations where implemented.
+
+The user should be able to browse and play their own video files inside AKARI.
+
+6.3 Anime library
+
+Implement:
+
+- Watching.
+- Completed.
+- Planned.
+- On hold.
+- Dropped.
+- Recently watched.
+- Watch history.
+- Episode progress.
+- Favorites.
+- Categories.
+- Search.
+- Sorting.
+- Filtering.
+- Resume watching.
+- Next episode.
+- Episode list.
+- Local video library.
+- Online anime library.
+
+6.4 Anime player settings
+
+Compare the selected player base against the other anime/video applications.
+
+Inspect the actual player implementation and integrate useful settings:
+
+Playback
+
+- Play/pause.
+- Seek.
+- Playback speed.
+- Resume position.
+- Previous/next episode.
+- Skip configurable intro/outro segments where supported.
+- Auto-play next episode.
+- Keep screen awake.
+- Screen lock.
+- Fullscreen.
+- Orientation.
+- Picture-in-picture where supported by the platform and application configuration.
+
+Gestures
+
+- Seek gestures.
+- Brightness gesture where supported.
+- Volume gesture where supported.
+- Double-tap seek.
+- Gesture sensitivity.
+- Gesture enable/disable.
+- Configurable player controls.
+
+Audio
+
+- Audio track selection.
+- Audio channel selection where supported.
+- Track labels.
+- Track switching.
+- Audio synchronization where supported.
+
+Subtitles
+
+- Subtitle track selection.
+- External subtitle import.
+- SRT.
+- VTT.
+- ASS/SSA where supported by the selected playback engine.
+- Subtitle size.
+- Subtitle color.
+- Subtitle background.
+- Subtitle position.
+- Subtitle delay/synchronization.
+- Subtitle encoding where supported.
+
+Player engine
+
+Evaluate the available engines, including the existing Media3/ExoPlayer integration and suitable alternatives.
+
+Do not introduce a second engine without a clear technical reason.
+
+Compare:
+
+- Codec support.
+- Hardware decoding.
+- Software decoding.
+- Subtitle compatibility.
+- Track selection.
+- Seeking.
+- Memory consumption.
+- Android 11 compatibility.
+- Lifecycle stability.
+
+Use the best practical engine for the Android target.
+
+6.5 Anime settings integration
+
+Create one coherent Anime/Video settings system.
+
+Organize:
+
+- Player.
+- Playback.
+- Gestures.
+- Audio.
+- Subtitles.
+- Display.
+- Downloads.
+- Episode Management.
+- Library.
+- Tracking.
+- Storage.
+- Network.
+
+Do not merely show settings copied from Aniyomi or Mangayomi. Connect every setting to the actual player or library implementation.
+
+---
+
+PHASE 7 — UNIVERSAL ECOSYSTEM INTEGRATION
+
+AKARI already has a universal ecosystem scope.
+
+Preserve the existing registered ecosystem list and audit every entry.
+
+The intended ecosystem list includes:
+
+Mihon, Tachiyomi, Aniyomi, Aidoku, Paperback, Mangayomi, Venera, VeneraNext, Kototoro, Kotatsu, Suwayomi, Nyora, Legado, IReader, LNReader, Shosetsu, Sora, Tsundoku, CloudStream, TVBox, HakuNeko, Komikku, Cimoc, Houdoku, UMA Plugin, Fushi, Anymex, Dantotsu, Dartotsu, Usagi, Moku, Manatan, and Sumidoku.
+
+7.1 What to investigate
+
+For each ecosystem, identify:
+
+- Official repository.
+- Supported content types.
+- Source format.
+- Runtime.
+- Manifest format.
+- Repository format.
+- Search protocol.
+- Detail protocol.
+- Chapter/episode protocol.
+- Page/image/stream protocol.
+- Authentication requirements.
+- Settings model.
+- Download support.
+- Update support.
+- License.
+- Android compatibility.
+- Required bridge or adapter.
+
+7.2 Real implementation
+
+Implement actual capabilities where technically and legally compatible.
+
+Examples:
+
+- Repository browsing.
+- Source discovery.
+- Source installation where supported.
+- Source updates.
+- Search.
+- Details.
+- Chapters.
+- Pages.
+- Streams.
+- Downloads.
+- Source configuration.
+- Health status.
+- Error handling.
+
+Do not mark a source as fully supported merely because its name appears in a registry.
+
+Use accurate support states:
+
+- Fully implemented.
+- Partially implemented.
+- Catalog only.
+- Requires external bridge.
+- Unsupported.
+- Blocked by upstream compatibility.
+
+7.3 Runtime safety
+
+Do not execute arbitrary downloaded APKs, DEX files, native binaries, or untrusted scripts inside the application.
+
+Use safe, documented adapters, declarative formats, isolated execution, or companion services where technically appropriate.
+
+Do not bypass a source's authentication, paywall, access control, or restrictions.
+
+---
+
+PHASE 8 — GOOGLE DRIVE INTEGRATION
+
+Implement Google Drive as a proper storage provider.
+
+8.1 Google authentication
+
+Use Google's supported Android authentication and OAuth authorization flow.
+
+Requirements:
+
+- Google account selection.
+- Explicit consent.
+- Minimal required scopes.
+- Token expiration handling.
+- Reauthentication.
+- Disconnect account.
+- Revocation guidance.
+- Secure credential handling.
+
+Never collect Gmail passwords.
+
+Never embed Google's login page inside an ordinary application WebView.
+
+Do not claim automatic Gmail login without the user's authorization.
+
+8.2 Drive browser
+
+Create a dedicated Drive interface supporting:
+
+- Browse folders.
+- Search files.
+- File details.
+- Open supported files.
+- Import selected files.
+- Upload selected files where authorized.
+- Download selected files.
+- Transfer progress.
+- Pause/cancel where supported.
+- Retry.
+- Error recovery.
+
+Do not automatically download an entire Drive account.
+
+8.3 Drive media
+
+For supported video files:
+
+- Attempt authenticated streaming when technically supported.
+- Avoid downloading entire files unnecessarily.
+- Use bounded cache.
+- Protect access tokens.
+- Handle token refresh.
+- Offer download as a fallback where streaming is unsupported.
+
+8.4 Google configuration
+
+Inspect the exact application ID and signing configuration.
+
+Document the required:
+
+- Google Cloud project.
+- Enabled Drive API.
+- OAuth client.
+- Android package configuration.
+- Signing fingerprints.
+- Consent configuration.
+- Test accounts.
+- Release configuration.
+
+Do not use fake OAuth credentials or report successful Google login without a real test.
+
+---
+
+PHASE 9 — AKARI STORAGE MANAGER
+
+Create one shared storage architecture for the whole application.
+
+9.1 Storage providers
+
+Support:
+
+Internal storage
+
+- App-owned files.
+- Imported files.
+- Database.
+- Metadata.
+- Cache.
+- Backups.
+
+SD card
+
+- User-selected folder.
+- Persisted access permissions where supported.
+- Read/write verification.
+- Removed-card handling.
+- Low-space handling.
+
+Google Drive
+
+- Authorized remote files.
+- Remote metadata.
+- Selected downloads.
+- Selected uploads.
+- Offline cache.
+
+9.2 Directory organization
+
+Use a configurable directory structure similar to:
+
+AKARI/
+
+- Manga/
+- Novels/
+- Anime/
+- Downloads/
+- Imports/
+- Backups/
+- Covers/
+- Metadata/
+- Cache/
+
+Keep user-owned files separate from disposable cache.
+
+Never silently move or delete existing files.
+
+9.3 Storage manager features
+
+Implement:
+
+- Storage selection.
+- Folder selection.
+- File indexing.
+- Metadata.
+- Usage display.
+- Available-space display where supported.
+- Download queue.
+- Import/export.
+- Duplicate detection.
+- Cache management.
+- Backup and restore.
+- Storage migration.
+- Permission recovery.
+- Failed-transfer recovery.
+
+9.4 Controlled storage growth
+
+The user wants AKARI's stored content to accumulate in a dedicated location over time.
+
+Implement this safely:
+
+- Show total usage.
+- Show usage by Manga, Novel, Anime, Downloads, and Cache.
+- Allow configurable cache limits.
+- Avoid duplicate files.
+- Do not delete original user files automatically.
+- Provide cache-only cleanup.
+- Warn before large downloads.
+- Provide backup verification.
+
+Do not allow uncontrolled cache growth.
+
+---
+
+PHASE 10 — AKARI CLOUD LIBRARY WEBVIEW
+
+The user wants an AKARI-owned WebView experience for its cloud library.
+
+First determine whether the existing backend supports this.
+
+If no backend exists, design a minimal, secure, separately deployable cloud service.
+
+Requirements:
+
+- HTTPS with a valid TLS certificate.
+- Proper domain and certificate validation.
+- Secure authentication.
+- Short-lived access tokens where appropriate.
+- Safe session management.
+- Explicit account linking.
+- Secure file access.
+- Authorization checks.
+- Upload/download limits.
+- Rate limiting.
+- Input validation.
+- Audit-friendly error handling.
+- No exposed private credentials.
+
+The WebView should display AKARI's own cloud library interface.
+
+Do not use the WebView as a substitute for Google's official OAuth login.
+
+Restrict WebView navigation to trusted AKARI-owned origins. Disable unsafe file access and unnecessary JavaScript interfaces. Do not expose privileged Android functions to arbitrary web content.
+
+If a secure backend cannot be deployed in this environment, implement the Android-side architecture and clearly document the remaining server deployment requirement.
+
+Never pretend a cloud server exists when it has not been deployed.
+
+---
+
+PHASE 11 — UI CLEANUP AND SPACE OPTIMIZATION
+
+The existing UI is approved. Preserve it.
+
+However, the application currently contains too much unnecessary explanatory text.
+
+Remove or shorten:
+
+- Repeated descriptions.
+- Redundant headings.
+- Long paragraphs that explain obvious controls.
+- Duplicate helper text.
+- Empty placeholder descriptions.
+- Unnecessary feature summaries.
+- Repeated labels.
+- Decorative text that does not help the user.
+- Oversized explanatory cards.
+
+Keep:
+
+- Essential labels.
+- Important warnings.
+- Permission explanations.
+- Storage and privacy notices.
+- Error messages.
+- Accessibility labels.
+- Important onboarding instructions.
+- Useful tooltips where necessary.
+
+Use compact settings rows, concise labels, appropriate spacing, and consistent icon sizes.
+
+Do not make text so small that it becomes unreadable.
+
+Do not remove functionality to reduce screen space.
+
+Do not hide essential controls.
+
+Specific layout rules
+
+- Keep the approved navigation.
+- Keep the approved Manga Reader appearance.
+- Make Novel Reader text-first.
+- Make Anime Viewer workflow clear.
+- Keep Google Drive under Storage/Cloud.
+- Keep storage controls under one central Storage Manager.
+- Keep advanced reader/player settings inside their respective settings groups.
+- Avoid putting all ecosystem settings on the main screen.
+- Avoid adding new navigation tabs unless absolutely necessary.
+- Put secondary options under appropriate More/Settings sections.
+- Keep the AI entry point and existing AI design unless a verified bug requires a targeted correction.
+
+---
+
+PHASE 12 — SETTINGS CONSOLIDATION
+
+Do not copy every application's settings screen separately.
+
+Create a unified AKARI settings architecture.
+
+Each feature should have:
+
+1. A stable setting identifier.
+2. A clear default value.
+3. A typed data model.
+4. Persistent storage.
+5. A ViewModel/state binding.
+6. Actual behavior in the relevant component.
+7. Validation.
+8. Migration handling where required.
+9. Unit tests.
+
+Use a feature-to-setting mapping table.
+
+Example:
+
+Source feature| AKARI setting| Destination| Required behavior
+Kotatsu vertical mode| Vertical reading| Manga > Reading Mode| Actual vertical reader
+Mihon download configuration| Download settings| Manga > Downloads| Actual download queue
+Novel paged reading| Paged mode| Novel > Layout| Actual page navigation
+Anime player screen lock| Screen lock| Anime > Player| Blocks accidental controls
+Subtitle customization| Subtitle style| Anime > Subtitles| Changes rendered subtitles
+
+The above is a mapping example, not permission to assume all features are already available.
+
+Discover and verify each setting in the actual upstream source before adding it.
+
+Where equivalent settings exist in several apps, consolidate them.
+
+Where behavior differs, preserve the distinction.
+
+Avoid duplicate or meaningless controls.
+
+---
+
+PHASE 13 — SOURCE CODE AND LICENSING RULES
+
+Use official upstream repositories wherever possible.
+
+Initial research references:
+
+Manga
+
+- Mihon: https://github.com/mihonapp/mihon
+- Aidoku: https://github.com/Aidoku/Aidoku
+- Kotatsu: https://github.com/KotatsuApp/Kotatsu
+- Kotatsu parsers: https://github.com/KotatsuApp/kotatsu-parsers
+- Manga ecosystem reference: https://github.com/keiyoushi/extensions
+
+Novel
+
+- LNReader: https://github.com/LNReader/lnreader
+- LNReader plugins: https://github.com/LNReader/lnreader-plugins
+- Legado: https://github.com/gedoor/legado
+- Mangayomi: https://github.com/kodjodevf/mangayomi
+
+Anime and Video
+
+- Aniyomi: https://github.com/aniyomiorg/aniyomi
+- Mangayomi: https://github.com/kodjodevf/mangayomi
+- CloudStream: https://github.com/recloudstream/cloudstream
+
+Verify every repository's current status and actual ownership before using it.
+
+Some upstream projects may be archived, have different licenses, or use platform-specific implementations.
+
+Licensing rules:
+
+- Read each project's LICENSE.
+- Preserve required copyright notices.
+- Preserve attribution.
+- Respect source-code redistribution requirements.
+- Do not copy code from incompatible licenses.
+- Do not copy proprietary code.
+- Do not assume that a repository's source data and application code share the same license.
+- Prefer implementing equivalent functionality in AKARI's architecture when direct code reuse is unsuitable.
+
+The goal is feature integration, not blindly merging entire external applications.
+
+---
+
+PHASE 14 — DATABASE AND BACKWARD COMPATIBILITY
+
+Before changing models or settings:
+
+- Inspect the current database schema.
+- Identify existing users' data.
+- Create safe migrations.
+- Preserve library entries.
+- Preserve reading progress.
+- Preserve bookmarks.
+- Preserve download metadata.
+- Preserve settings.
+- Preserve AI conversation history where applicable.
+- Preserve storage references.
+
+Never delete or reset the existing database simply to make a new implementation work.
+
+Test migration from the previous schema.
+
+---
+
+PHASE 15 — SECURITY, PRIVACY AND ANDROID COMPATIBILITY
+
+Target the actual Android requirements of AKARI, especially Android 11 / API 30 compatibility.
+
+Inspect:
+
+- Android permissions.
+- Scoped storage.
+- Storage Access Framework.
+- Network security configuration.
+- TLS validation.
+- WebView security.
+- OAuth configuration.
+- Token storage.
+- Backup privacy.
+- Logging.
+- Database security.
+- File imports.
+- File type validation.
+- Download handling.
+- Dependency vulnerabilities.
+
+Do not request broad storage access when a scoped picker is sufficient.
+
+Do not request unnecessary permissions.
+
+Do not disable TLS certificate validation.
+
+Do not trust arbitrary downloaded HTML, scripts, extensions, or files.
+
+Do not embed private backend secrets inside the APK.
+
+Ensure that user data is not exposed to other applications unnecessarily.
+
+Google Play compliance and security cannot be guaranteed merely by compiling an APK. Document any remaining policy, permission, account-verification, or deployment requirements accurately.
+
+---
+
+PHASE 16 — PERFORMANCE
+
+The target device may have limited RAM and CPU resources.
+
+Optimize:
+
+- Image decoding.
+- Page preloading.
+- Video playback lifecycle.
+- Cache size.
+- Database queries.
+- Background downloads.
+- AI response rendering.
+- Large novel files.
+- Long chapter lists.
+- Library indexing.
+- WebView memory.
+- Cloud file transfers.
+
+Use pagination and lazy loading where appropriate.
+
+Avoid loading entire manga libraries, novels, or video metadata into memory unnecessarily.
+
+Avoid duplicate network requests.
+
+Avoid unnecessary background work.
+
+Test on the lowest supported Android configuration available.
+
+Do not claim low-memory compatibility without testing.
+
+---
+
+PHASE 17 — TESTING AND VERIFICATION
+
+Every implementation must have evidence.
+
+AI
+
+- Provider connection.
+- Model selection.
+- Normal response.
+- Streaming.
+- Retry.
+- Stop.
+- Persistence.
+- Error handling.
+
+Manga
+
+- Local image/CBZ import where supported.
+- Source browsing.
+- Chapter opening.
+- Reading modes.
+- Vertical mode.
+- Download queue.
+- Resume.
+- Cache behavior.
+- Settings persistence.
+
+Novel
+
+- TXT.
+- EPUB.
+- FB2.
+- HTML/XHTML.
+- Chapter navigation.
+- Paged reading.
+- Scrolling.
+- Font settings.
+- Bookmarks.
+- Reading progress.
+- Import from SD card.
+- Drive file access.
+
+Anime
+
+- Local video.
+- Online source discovery.
+- Episode selection.
+- Stream selection.
+- Playback.
+- Seeking.
+- Audio selection.
+- Subtitle selection.
+- External subtitles.
+- Resume.
+- Next episode.
+- Fullscreen.
+- Player lifecycle.
+
+Google Drive
+
+- Account connection.
+- Consent.
+- Folder browsing.
+- File selection.
+- Import.
+- Download.
+- Upload where authorized.
+- Token expiry.
+- Disconnect.
+- Error recovery.
+
+Storage
+
+- Internal storage.
+- SD card.
+- Permission persistence.
+- Storage usage.
+- Cache cleanup.
+- Duplicate handling.
+- Backup and restore.
+
+UI
+
+- Navigation.
+- Screen overflow.
+- Text density.
+- Settings interaction.
+- Dark/AMOLED themes.
+- Reader/player controls.
+- Accessibility.
+
+Required test categories
+
+Separate:
+
+1. Unit tests.
+2. Integration tests.
+3. Robolectric tests.
+4. UI tests.
+5. Live network tests.
+6. Real-device tests.
+
+Do not treat JVM tests as proof that Google Drive, online sources, or video streaming work.
+
+Do not report an untested feature as verified.
+
+---
+
+PHASE 18 — EXECUTION ORDER
+
+Follow this order.
+
+Step 1: Inspect the current repository and create the implementation map.
+
+Step 2: Fix AI bugs.
+
+Step 3: Correct the Novel Reader architecture and remove the incorrect reuse of manga-reader components.
+
+Step 4: Evaluate novel applications, choose the strongest practical base, and integrate the useful features.
+
+Step 5: Evaluate anime applications, choose the strongest practical base, and integrate the useful features.
+
+Step 6: Improve the existing AKARI Manga Reader using verified features from other manga ecosystems.
+
+Step 7: Complete online and local Anime workflows.
+
+Step 8: Implement Google Drive authentication and file browsing.
+
+Step 9: Implement the unified Storage Manager and SD-card support.
+
+Step 10: Implement the AKARI Cloud Library/WebView only with a properly secured backend architecture.
+
+Step 11: Remove unnecessary text and compact the UI without changing the approved design.
+
+Step 12: Run tests, fix regressions, verify Android 11 compatibility, and prepare a personal-testing APK.
+
+Do not skip earlier steps just to produce an APK quickly.
+
+---
+
+PHASE 19 — GIT AND DELIVERY RULES
+
+- Work on the intended development branch.
+- Preserve main.
+- Preserve existing branch snapshots.
+- Do not rewrite history.
+- Do not force-push.
+- Do not delete branches.
+- Do not publish a public release.
+- Do not upload an APK to public distribution.
+- Commit changes in understandable groups.
+- Preserve a recoverable state.
+
+Only create a debug APK for the user's personal testing when the build and verification steps succeed.
+
+Do not claim a file exists unless it actually exists.
+
+---
+
+PHASE 20 — FINAL REPORT
+
+When the implementation is complete, provide:
+
+1. AI bugs found and fixed.
+2. Novel base selected and why.
+3. Anime base selected and why.
+4. Manga features integrated.
+5. Novel features integrated.
+6. Anime features integrated.
+7. Upstream repositories inspected.
+8. Files modified.
+9. Files added.
+10. Files removed, with reasons.
+11. Database migrations.
+12. Google Drive implementation status.
+13. Storage implementation status.
+14. Security changes.
+15. UI cleanup.
+16. Tests executed and exact results.
+17. Features that passed live testing.
+18. Features that remain incomplete.
+19. Known limitations.
+20. Debug APK path, size, version, and checksum if successfully built.
+
+Use honest status labels:
+
+- Complete and tested.
+- Implemented but not live-tested.
+- Partially implemented.
+- Blocked by external configuration.
+- Not implemented.
+
+Do not use the word “complete” for catalog-only integrations, placeholder settings, untested playback, or unconfigured Google OAuth.
+
+---
+
+FINAL NON-NEGOTIABLE REQUIREMENT
+
+AKARI must become one coherent application with three strong, genuinely functional content systems:
+
+- Manga Reader: existing AKARI reader as the foundation, upgraded with the best compatible features from other manga ecosystems.
+- Novel Reader: independently selected feature-rich novel foundation, enhanced with useful features from other novel systems.
+- Anime Viewer: independently selected feature-rich anime/video foundation, enhanced with useful features from other anime systems.
+
+All three must share the same AKARI design language, storage architecture, settings infrastructure, backup system, and security principles.
+
+Do not simply display another application's logo, name, setting, or menu. Implement the actual behavior.
+
+Do not create a large collection of nonfunctional settings.
+
+Do not redesign the approved UI.
+
+Do not remove existing working features.
+
+Do not stop at research or documentation.
+
+Inspect the code, select the correct foundations, integrate the real features, fix the bugs, test the results, and report exactly what has been verified.
+
+Start with the repository audit and continue through implementation. Do not ask the user to repeat requirements that are already stated in this directive.

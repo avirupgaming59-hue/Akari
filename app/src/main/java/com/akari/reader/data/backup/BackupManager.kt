@@ -17,9 +17,11 @@ import com.akari.reader.data.local.ExtensionManifestEntity
 import com.akari.reader.data.local.ExtensionRepoEntity
 import com.akari.reader.data.local.GlossaryEntryEntity
 import com.akari.reader.data.local.HistoryEntryEntity
+import com.akari.reader.data.local.LibraryCategoryEntity
 import com.akari.reader.data.local.MediaItemEntity
 import com.akari.reader.data.local.PreferencesBackupSnapshot
 import com.akari.reader.data.local.PreferencesRepository
+import com.akari.reader.data.local.TitleReaderOverrideEntity
 import com.akari.reader.data.local.TranslationMemoryEntity
 import com.akari.reader.domain.BackupRepository
 import com.akari.reader.domain.BackupSummary
@@ -52,7 +54,11 @@ data class BackupMediaItemDto(
     val category: String = "Default",
     val unreadCount: Int = 0,
     val lastReadAt: Long = 0L,
-    val addedAt: Long = 0L
+    val addedAt: Long = 0L,
+    val readingStatus: String = "UNSET",
+    val isFavorite: Boolean = false,
+    val categoriesCsv: String = "Default",
+    val wordCount: Int = 0
 )
 
 @Serializable
@@ -68,7 +74,10 @@ data class BackupChapterDto(
     val isRead: Boolean = false,
     val lastPosition: Long = 0L,
     val isDownloaded: Boolean = false,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val localFilePath: String = "",
+    val streamCandidatesJson: String = "[]",
+    val estimatedReadMinutes: Int = 0
 )
 
 @Serializable
@@ -192,8 +201,37 @@ data class BackupLanguagePackDto(
 )
 
 @Serializable
+data class BackupTitleOverrideDto(
+    val mediaId: String,
+    val useCustom: Boolean = false,
+    val novelFontSizeSp: Float = 18f,
+    val novelLineHeight: Float = 1.6f,
+    val novelMarginDp: Int = 20,
+    val novelParagraphSpacingDp: Int = 16,
+    val novelFirstLineIndentDp: Int = 0,
+    val novelFontFamily: String = "SERIF",
+    val novelJustify: Boolean = false,
+    val novelLayout: String = "CONTINUOUS_SCROLL",
+    val novelSurface: String = "FOLLOW_APP",
+    val novelCustomBgArgb: Long = 0xFFFAF6EEL,
+    val novelCustomTextArgb: Long = 0xFF1D1B18L,
+    val mangaMode: String = "VERTICAL_WEBTOON",
+    val mangaScaleMode: String = "FIT_WIDTH",
+    val mangaCustomScale: Float = 1.0f,
+    val mangaBorderCrop: Boolean = false,
+    val mangaRotationDeg: Int = 0
+)
+
+@Serializable
+data class BackupCategoryDto(
+    val name: String,
+    val sortOrder: Int = 0,
+    val createdAt: Long = 0L
+)
+
+@Serializable
 data class AkariBackupPayload(
-    val schemaVersion: Int = 3,
+    val schemaVersion: Int = 4,
     val exportedAt: Long = System.currentTimeMillis(),
     val includesSecretApiKeys: Boolean = false,
     val mediaItems: List<BackupMediaItemDto> = emptyList(),
@@ -208,6 +246,8 @@ data class AkariBackupPayload(
     val ecosystemSources: List<BackupEcosystemSourceDto> = emptyList(),
     val aiProvidersMetadata: List<BackupAiProviderMetadataDto> = emptyList(),
     val customLanguagePacks: List<BackupLanguagePackDto> = emptyList(),
+    val titleOverrides: List<BackupTitleOverrideDto> = emptyList(),
+    val categories: List<BackupCategoryDto> = emptyList(),
     val preferences: PreferencesBackupSnapshot = PreferencesBackupSnapshot()
 )
 
@@ -335,7 +375,7 @@ class BackupManager(
 
     private suspend fun capturePayload(): AkariBackupPayload {
         return AkariBackupPayload(
-            schemaVersion = 3,
+            schemaVersion = 4,
             exportedAt = System.currentTimeMillis(),
             includesSecretApiKeys = false,
             mediaItems = dao.getAllMediaItems().map {
@@ -353,7 +393,11 @@ class BackupManager(
                     category = it.category,
                     unreadCount = it.unreadCount,
                     lastReadAt = it.lastReadAt,
-                    addedAt = it.addedAt
+                    addedAt = it.addedAt,
+                    readingStatus = it.readingStatus,
+                    isFavorite = it.isFavorite,
+                    categoriesCsv = it.categoriesCsv,
+                    wordCount = it.wordCount
                 )
             },
             chapters = dao.getAllChapters().map {
@@ -369,7 +413,10 @@ class BackupManager(
                     isRead = it.isRead,
                     lastPosition = it.lastPosition,
                     isDownloaded = it.isDownloaded,
-                    updatedAt = it.updatedAt
+                    updatedAt = it.updatedAt,
+                    localFilePath = it.localFilePath,
+                    streamCandidatesJson = it.streamCandidatesJson,
+                    estimatedReadMinutes = it.estimatedReadMinutes
                 )
             },
             bookmarks = dao.getAllBookmarks().map {
@@ -465,7 +512,6 @@ class BackupManager(
                     updatedAt = it.updatedAt
                 )
             },
-            // Only metadata (never secret API keys) is exported.
             aiProvidersMetadata = dao.getAllAiProviders().map {
                 BackupAiProviderMetadataDto(
                     id = it.id,
@@ -481,6 +527,29 @@ class BackupManager(
             customLanguagePacks = dao.getAllCustomLanguagePacks().map {
                 BackupLanguagePackDto(it.code, it.displayName, it.nativeName, it.translationsJson, it.updatedAt)
             },
+            titleOverrides = dao.getAllTitleOverrides().map {
+                BackupTitleOverrideDto(
+                    mediaId = it.mediaId,
+                    useCustom = it.useCustom,
+                    novelFontSizeSp = it.novelFontSizeSp,
+                    novelLineHeight = it.novelLineHeight,
+                    novelMarginDp = it.novelMarginDp,
+                    novelParagraphSpacingDp = it.novelParagraphSpacingDp,
+                    novelFirstLineIndentDp = it.novelFirstLineIndentDp,
+                    novelFontFamily = it.novelFontFamily,
+                    novelJustify = it.novelJustify,
+                    novelLayout = it.novelLayout,
+                    novelSurface = it.novelSurface,
+                    novelCustomBgArgb = it.novelCustomBgArgb,
+                    novelCustomTextArgb = it.novelCustomTextArgb,
+                    mangaMode = it.mangaMode,
+                    mangaScaleMode = it.mangaScaleMode,
+                    mangaCustomScale = it.mangaCustomScale,
+                    mangaBorderCrop = it.mangaBorderCrop,
+                    mangaRotationDeg = it.mangaRotationDeg
+                )
+            },
+            categories = dao.getAllCategories().map { BackupCategoryDto(it.name, it.sortOrder, it.createdAt) },
             preferences = preferencesRepository.exportSnapshot()
         )
     }
@@ -503,7 +572,11 @@ class BackupManager(
                         category = it.category,
                         unreadCount = it.unreadCount,
                         lastReadAt = it.lastReadAt,
-                        addedAt = it.addedAt
+                        addedAt = it.addedAt,
+                        readingStatus = it.readingStatus,
+                        isFavorite = it.isFavorite,
+                        categoriesCsv = it.categoriesCsv,
+                        wordCount = it.wordCount
                     )
                 }
             )
@@ -521,7 +594,10 @@ class BackupManager(
                         isRead = it.isRead,
                         lastPosition = it.lastPosition,
                         isDownloaded = it.isDownloaded,
-                        updatedAt = it.updatedAt
+                        updatedAt = it.updatedAt,
+                        localFilePath = it.localFilePath,
+                        streamCandidatesJson = it.streamCandidatesJson,
+                        estimatedReadMinutes = it.estimatedReadMinutes
                     )
                 }
             )
@@ -652,6 +728,35 @@ class BackupManager(
                     CustomLanguagePackEntity(it.code, it.displayName, it.nativeName, it.translationsJson, it.updatedAt)
                 }
             )
+            if (payload.titleOverrides.isNotEmpty()) {
+                dao.upsertTitleOverrides(
+                    payload.titleOverrides.map {
+                        TitleReaderOverrideEntity(
+                            mediaId = it.mediaId,
+                            useCustom = it.useCustom,
+                            novelFontSizeSp = it.novelFontSizeSp,
+                            novelLineHeight = it.novelLineHeight,
+                            novelMarginDp = it.novelMarginDp,
+                            novelParagraphSpacingDp = it.novelParagraphSpacingDp,
+                            novelFirstLineIndentDp = it.novelFirstLineIndentDp,
+                            novelFontFamily = it.novelFontFamily,
+                            novelJustify = it.novelJustify,
+                            novelLayout = it.novelLayout,
+                            novelSurface = it.novelSurface,
+                            novelCustomBgArgb = it.novelCustomBgArgb,
+                            novelCustomTextArgb = it.novelCustomTextArgb,
+                            mangaMode = it.mangaMode,
+                            mangaScaleMode = it.mangaScaleMode,
+                            mangaCustomScale = it.mangaCustomScale,
+                            mangaBorderCrop = it.mangaBorderCrop,
+                            mangaRotationDeg = it.mangaRotationDeg
+                        )
+                    }
+                )
+            }
+            if (payload.categories.isNotEmpty()) {
+                dao.upsertCategories(payload.categories.map { LibraryCategoryEntity(it.name, it.sortOrder, it.createdAt) })
+            }
         }
         preferencesRepository.restoreSnapshot(payload.preferences)
     }

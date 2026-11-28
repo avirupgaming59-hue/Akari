@@ -10,6 +10,9 @@ import java.util.concurrent.ConcurrentHashMap
 private const val TAG = "SecureCredentialStore"
 private const val PREFS_FILE = "akari_secure_ai_keys"
 private const val KEY_PREFIX = "provider_key_"
+private const val DRIVE_TOKEN_KEY = "google_drive_access_token"
+private const val DRIVE_EXPIRY_KEY = "google_drive_token_expiry_ms"
+private const val DRIVE_SCOPES_KEY = "google_drive_granted_scopes"
 
 class SecureCredentialStore(context: Context) {
 
@@ -31,7 +34,7 @@ class SecureCredentialStore(context: Context) {
                 persistentEncryptionAvailable = true
             }
         } catch (e: Exception) {
-            // Never fall back to plaintext SharedPreferences on disk for API keys.
+            // Never fall back to plaintext SharedPreferences on disk for credentials.
             Log.e(TAG, "EncryptedSharedPreferences unavailable; using session-only memory store", e)
             persistentEncryptionAvailable = false
             null
@@ -49,31 +52,67 @@ class SecureCredentialStore(context: Context) {
             clearApiKey(providerId)
             return
         }
+        putSecret("$KEY_PREFIX$providerId", trimmed)
+    }
+
+    fun getApiKey(providerId: String): String? = getSecret("$KEY_PREFIX$providerId")
+
+    fun hasApiKey(providerId: String): Boolean = !getApiKey(providerId).isNullOrBlank()
+
+    fun clearApiKey(providerId: String) = removeSecret("$KEY_PREFIX$providerId")
+
+    fun saveDriveSession(accessToken: String, expiresAtEpochMs: Long, scopesCsv: String) {
+        val cleanToken = accessToken.trim()
+        if (cleanToken.isEmpty()) {
+            clearDriveSession()
+            return
+        }
+        putSecret(DRIVE_TOKEN_KEY, cleanToken)
+        putSecret(DRIVE_EXPIRY_KEY, expiresAtEpochMs.toString())
+        putSecret(DRIVE_SCOPES_KEY, scopesCsv)
+    }
+
+    fun getDriveAccessToken(nowMs: Long = System.currentTimeMillis()): String? {
+        val token = getSecret(DRIVE_TOKEN_KEY) ?: return null
+        val expiry = getSecret(DRIVE_EXPIRY_KEY)?.toLongOrNull() ?: 0L
+        if (expiry > 0L && nowMs >= expiry) {
+            return null
+        }
+        return token
+    }
+
+    fun getDriveTokenExpiryMs(): Long = getSecret(DRIVE_EXPIRY_KEY)?.toLongOrNull() ?: 0L
+
+    fun getDriveGrantedScopes(): String = getSecret(DRIVE_SCOPES_KEY).orEmpty()
+
+    fun clearDriveSession() {
+        removeSecret(DRIVE_TOKEN_KEY)
+        removeSecret(DRIVE_EXPIRY_KEY)
+        removeSecret(DRIVE_SCOPES_KEY)
+    }
+
+    private fun putSecret(key: String, value: String) {
         val prefs = encryptedPrefs
         if (prefs != null) {
-            prefs.edit().putString("$KEY_PREFIX$providerId", trimmed).apply()
-            volatileSessionFallback.remove(providerId)
+            prefs.edit().putString(key, value).apply()
+            volatileSessionFallback.remove(key)
         } else {
-            volatileSessionFallback[providerId] = trimmed
+            volatileSessionFallback[key] = value
         }
     }
 
-    fun getApiKey(providerId: String): String? {
+    private fun getSecret(key: String): String? {
         val prefs = encryptedPrefs
         val stored = if (prefs != null) {
-            prefs.getString("$KEY_PREFIX$providerId", null)
+            prefs.getString(key, null)
         } else {
-            volatileSessionFallback[providerId]
+            volatileSessionFallback[key]
         }
         return stored?.takeIf { it.isNotBlank() }
     }
 
-    fun hasApiKey(providerId: String): Boolean {
-        return !getApiKey(providerId).isNullOrBlank()
-    }
-
-    fun clearApiKey(providerId: String) {
-        encryptedPrefs?.edit()?.remove("$KEY_PREFIX$providerId")?.apply()
-        volatileSessionFallback.remove(providerId)
+    private fun removeSecret(key: String) {
+        encryptedPrefs?.edit()?.remove(key)?.apply()
+        volatileSessionFallback.remove(key)
     }
 }

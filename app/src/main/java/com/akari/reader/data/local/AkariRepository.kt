@@ -1,15 +1,18 @@
 package com.akari.reader.data.local
 
+import com.akari.reader.core.model.AiConversationTurn
 import com.akari.reader.core.model.AiProviderType
-import com.akari.reader.core.model.DownloadStatus
 import com.akari.reader.core.model.ExtensionManifest
 import com.akari.reader.core.model.ExtensionPermission
 import com.akari.reader.core.model.MediaType
+import com.akari.reader.core.model.ReadingStatus
+import com.akari.reader.core.model.StreamCandidate
+import com.akari.reader.data.download.AkariDownloadManager
 import com.akari.reader.data.network.EcosystemBridgeClient
 import com.akari.reader.data.network.EcosystemImportOutcome
 import com.akari.reader.data.network.MediaDiscoveryClient
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -17,7 +20,8 @@ import java.util.UUID
 class AkariRepository(
     private val dao: AkariDao,
     private val discoveryClient: MediaDiscoveryClient,
-    private val ecosystemBridge: EcosystemBridgeClient
+    private val ecosystemBridge: EcosystemBridgeClient,
+    private val downloadManager: AkariDownloadManager? = null
 ) {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
@@ -33,12 +37,34 @@ class AkariRepository(
     val aiProviders: Flow<List<AiProviderEntity>> = dao.observeAiProviders()
     val customLanguagePacks: Flow<List<CustomLanguagePackEntity>> = dao.observeCustomLanguagePacks()
     val translationMemory: Flow<List<TranslationMemoryEntity>> = dao.observeTranslationMemory()
+    val categories: Flow<List<LibraryCategoryEntity>> = dao.observeCategories()
+    val storageEntries: Flow<List<StorageEntryEntity>> = dao.observeStorageEntries()
+
+    val aiChatTurns: Flow<List<AiConversationTurn>> = dao.observeAiChatTurns().map { rows ->
+        rows.map { row ->
+            AiConversationTurn(
+                id = row.id,
+                isUser = row.isUser,
+                text = row.text,
+                attachmentName = row.attachmentName,
+                attachmentMime = row.attachmentMime,
+                providerLabel = row.providerLabel,
+                createdAt = row.createdAt
+            )
+        }
+    }
 
     fun observeMedia(id: String): Flow<MediaItemEntity?> = dao.observeMediaById(id)
     fun observeChapters(mediaId: String): Flow<List<ChapterEntity>> = dao.observeChaptersForMedia(mediaId)
     fun observeBookmarks(mediaId: String): Flow<List<BookmarkEntity>> = dao.observeBookmarksForMedia(mediaId)
+    fun observeTitleOverride(mediaId: String): Flow<TitleReaderOverrideEntity?> = dao.observeTitleOverride(mediaId)
 
     suspend fun ensureDefaultsSeeded() {
+        val existingCats = dao.getAllCategories()
+        if (existingCats.none { it.name == "Default" }) {
+            dao.upsertCategory(LibraryCategoryEntity(name = "Default", sortOrder = 0))
+        }
+
         val existingProviders = dao.getAllAiProviders()
         if (existingProviders.isEmpty()) {
             dao.upsertAiProvider(
@@ -134,8 +160,12 @@ class AkariRepository(
                     item.copy(
                         inLibrary = existing.inLibrary,
                         category = existing.category,
+                        categoriesCsv = existing.categoriesCsv,
+                        readingStatus = existing.readingStatus,
+                        isFavorite = existing.isFavorite,
                         lastReadAt = existing.lastReadAt,
-                        addedAt = existing.addedAt
+                        addedAt = existing.addedAt,
+                        wordCount = if (item.wordCount > 0) item.wordCount else existing.wordCount
                     )
                 )
             }
@@ -151,19 +181,80 @@ class AkariRepository(
         dao.setInLibrary(mediaId, inLibrary)
     }
 
+    suspend fun updateReadingStatus(mediaId: String, status: ReadingStatus) {
+        dao.updateReadingStatus(mediaId, status.name)
+    }
+
+    suspend fun updateFavorite(mediaId: String, isFavorite: Boolean) {
+        dao.updateFavorite(mediaId, isFavorite)
+    }
+
+    suspend fun updateMediaCategories(mediaId: String, categoryList: List<String>) {
+        val cleaned = categoryList.map { it.trim() }.filter { it.isNotBlank() }.distinct().ifEmpty { listOf("Default") }
+        dao.updateMediaCategories(mediaId, cleaned.first(), cleaned.joinToString(","))
+    }
+
+    suspend fun createCategory(name: String) {
+        val clean = name.trim()
+        if (clean.isBlank()) return
+        val existing = dao.getAllCategories()
+        if (existing.none { it.name.equals(clean, ignoreCase = true) }) {
+            dao.upsertCategory(LibraryCategoryEntity(name = clean, sortOrder = existing.size))
+        }
+    }
+
+    suspend fun deleteCategory(name: String) {
+        if (name.equals("Default", ignoreCase = true)) return
+        dao.deleteCategory(name)
+    }
+
+    suspend fun markChaptersRead(chapterIds: List<String>, isRead: Boolean) {
+        if (chapterIds.isEmpty()) return
+        dao.markChaptersRead(chapterIds, isRead)
+    }
+
+    suspend fun saveTitleOverride(override: TitleReaderOverrideEntity) {
+        dao.upsertTitleOverride(override)
+    }
+
+    suspend fun deleteTitleOverride(mediaId: String) {
+        dao.deleteTitleOverride(mediaId)
+    }
+
     suspend fun loadChaptersForMedia(media: MediaItemEntity): Result<List<ChapterEntity>> {
+        val existing = dao.getChaptersForMedia(media.id)
         return when {
             media.sourceId == "source_mangadex" -> {
-                discoveryClient.fetchMangaDexChapters(media.id).onSuccess { chapters ->
-                    dao.upsertChapters(chapters)
+                discoveryClient.fetchMangaDexChapters(media.id).onSuccess { fetched ->
+                    val merged = fetched.map { ch ->
+                        val prev = existing.firstOrNull { it.id == ch.id }
+                        if (prev != null) {
+                            ch.copy(
+                                isRead = prev.isRead,
+                                lastPosition = prev.lastPosition,
+                                isDownloaded = prev.isDownloaded,
+                                localFilePath = prev.localFilePath,
+                                pageUrlsJson = if (prev.isDownloaded) prev.pageUrlsJson else ch.pageUrlsJson
+                            )
+                        } else ch
+                    }
+                    dao.upsertChapters(merged)
                 }
             }
             media.sourceId == "source_gutendex" -> {
+                if (existing.isNotEmpty() && existing.any { it.textContent.isNotBlank() }) {
+                    return Result.success(existing)
+                }
                 discoveryClient.fetchGutendexNovelChapters(media).onSuccess { chapters ->
-                    dao.upsertChapters(chapters)
+                    val withMinutes = chapters.map { ch ->
+                        val words = com.akari.reader.core.media.NovelParser.countWords(ch.textContent)
+                        ch.copy(estimatedReadMinutes = com.akari.reader.core.media.NovelParser.estimateReadingMinutes(words))
+                    }
+                    dao.upsertChapters(withMinutes)
                 }
             }
             media.sourceId == "source_anilist" -> {
+                if (existing.isNotEmpty()) return Result.success(existing)
                 val count = media.unreadCount.coerceIn(1, 24)
                 val episodes = (1..count).map { num ->
                     ChapterEntity(
@@ -187,7 +278,7 @@ class AkariRepository(
                     dao.upsertChapters(chapters)
                 }
             }
-            else -> Result.success(emptyList())
+            else -> Result.success(existing)
         }
     }
 
@@ -215,7 +306,8 @@ class AkariRepository(
     ) {
         val now = System.currentTimeMillis()
         dao.markChapterProgress(chapter.id, isRead = true, lastPosition = position)
-        dao.updateReadProgress(media.id, now, unreadCount = (media.unreadCount - 1).coerceAtLeast(0))
+        val remainingUnread = dao.getChaptersForMedia(media.id).count { !it.isRead }
+        dao.updateReadProgress(media.id, now, unreadCount = remainingUnread)
         dao.upsertHistory(
             HistoryEntryEntity(
                 mediaId = media.id,
@@ -237,7 +329,11 @@ class AkariRepository(
     suspend fun saveBookmark(bookmark: BookmarkEntity) = dao.upsertBookmark(bookmark)
     suspend fun deleteBookmark(id: String) = dao.deleteBookmark(id)
 
-    suspend fun queueChapterDownload(media: MediaItemEntity, chapter: ChapterEntity) {
+    suspend fun queueChapterDownload(media: MediaItemEntity, chapter: ChapterEntity, priority: Int = 0) {
+        if (downloadManager != null) {
+            downloadManager.enqueue(media, chapter, priority)
+            return
+        }
         val taskId = "dl_${chapter.id}_${UUID.randomUUID().toString().take(6)}"
         val task = DownloadTaskEntity(
             id = taskId,
@@ -246,47 +342,38 @@ class AkariRepository(
             chapterId = chapter.id,
             chapterTitle = chapter.title,
             mediaType = media.mediaType,
-            status = DownloadStatus.DOWNLOADING,
-            progressPercent = 15
+            status = DownloadStatus.QUEUED,
+            progressPercent = 0,
+            priority = priority
         )
         dao.upsertDownload(task)
-
-        try {
-            when (media.mediaType) {
-                MediaType.MANGA -> {
-                    val pages = getMangaChapterPages(chapter).getOrThrow()
-                    dao.upsertDownload(task.copy(progressPercent = 70))
-                    dao.upsertChapter(
-                        chapter.copy(
-                            pageUrlsJson = discoveryClient.encodePageUrls(pages),
-                            isDownloaded = true
-                        )
-                    )
-                }
-                MediaType.NOVEL -> {
-                    if (chapter.textContent.isBlank() && media.sourceId == "source_gutendex") {
-                        discoveryClient.fetchGutendexNovelChapters(media).getOrThrow()
-                    }
-                    dao.setChapterDownloaded(chapter.id, true)
-                }
-                MediaType.ANIME -> {
-                    delay(250)
-                    dao.setChapterDownloaded(chapter.id, true)
-                }
-            }
-            dao.upsertDownload(task.copy(status = DownloadStatus.COMPLETED, progressPercent = 100))
-        } catch (e: Exception) {
-            dao.upsertDownload(
-                task.copy(
-                    status = DownloadStatus.FAILED,
-                    progressPercent = 0,
-                    errorMessage = e.localizedMessage ?: "Download failed"
-                )
-            )
-        }
     }
 
-    suspend fun deleteDownload(id: String) = dao.deleteDownload(id)
+    suspend fun pauseDownload(taskId: String) {
+        downloadManager?.pause(taskId)
+    }
+
+    suspend fun resumeDownload(taskId: String) {
+        downloadManager?.resume(taskId)
+    }
+
+    suspend fun cancelDownload(taskId: String) {
+        downloadManager?.cancel(taskId)
+    }
+
+    suspend fun retryDownload(taskId: String) {
+        downloadManager?.retry(taskId)
+    }
+
+    suspend fun setDownloadPriority(taskId: String, priority: Int) {
+        downloadManager?.setPriority(taskId, priority)
+    }
+
+    suspend fun deleteDownload(id: String) {
+        downloadManager?.cancel(id)
+        dao.deleteDownload(id)
+    }
+
     suspend fun clearCompletedDownloads() = dao.clearCompletedDownloads()
     suspend fun deleteHistoryEntry(mediaId: String) = dao.deleteHistoryEntry(mediaId)
     suspend fun clearHistory() = dao.clearHistory()
@@ -294,6 +381,22 @@ class AkariRepository(
     suspend fun saveGlossaryEntry(entry: GlossaryEntryEntity) = dao.upsertGlossary(entry)
     suspend fun deleteGlossaryEntry(id: Long) = dao.deleteGlossary(id)
     suspend fun getGlossarySnapshot(): List<GlossaryEntryEntity> = dao.getGlossarySnapshot()
+
+    suspend fun saveAiChatTurn(turn: AiConversationTurn) {
+        dao.upsertAiChatTurn(
+            AiChatTurnEntity(
+                id = turn.id,
+                isUser = turn.isUser,
+                text = turn.text,
+                attachmentName = turn.attachmentName,
+                attachmentMime = turn.attachmentMime,
+                providerLabel = turn.providerLabel,
+                createdAt = turn.createdAt
+            )
+        )
+    }
+
+    suspend fun clearAiChatTurns() = dao.clearAiChatTurns()
 
     suspend fun saveApprovedExtension(manifest: ExtensionManifest, rawJson: String) {
         dao.upsertExtension(
@@ -362,9 +465,27 @@ class AkariRepository(
     suspend fun saveCustomLanguagePack(pack: CustomLanguagePackEntity) = dao.upsertCustomLanguagePack(pack)
     suspend fun deleteCustomLanguagePack(code: String) = dao.deleteCustomLanguagePack(code)
     suspend fun clearTranslationMemory() = dao.clearTranslationMemory()
-    suspend fun updateChapterVideoStream(chapterId: String, streamUrl: String) {
+
+    suspend fun updateChapterVideoStream(chapterId: String, streamUrl: String, label: String = "Primary") {
         val ch = dao.getChapterById(chapterId) ?: return
-        dao.upsertChapter(ch.copy(videoStreamUrl = streamUrl))
+        val existingCandidates = EcosystemBridgeClient.decodeStreamCandidates(ch.streamCandidatesJson).toMutableList()
+        val clean = streamUrl.trim()
+        if (clean.isNotBlank() && existingCandidates.none { it.url == clean }) {
+            existingCandidates.add(
+                0,
+                StreamCandidate(
+                    label = label,
+                    url = clean,
+                    quality = "Auto",
+                    isHls = clean.contains(".m3u8", ignoreCase = true)
+                )
+            )
+        }
+        dao.upsertChapter(
+            ch.copy(
+                videoStreamUrl = clean,
+                streamCandidatesJson = EcosystemBridgeClient.encodeStreamCandidates(existingCandidates)
+            )
+        )
     }
 }
-
