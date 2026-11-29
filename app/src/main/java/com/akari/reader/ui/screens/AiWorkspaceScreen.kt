@@ -78,6 +78,12 @@ import com.akari.reader.core.model.TranslationStyle
 import com.akari.reader.data.local.AiProviderEntity
 import com.akari.reader.data.local.GlossaryEntryEntity
 import com.akari.reader.localization.LocalAkariStrings
+import com.akari.reader.ui.components.AkariSquareCard
+import com.akari.reader.ui.components.AkariTopBar
+import com.akari.reader.ui.components.akariCardBorder
+import com.akari.reader.ui.components.akariFlatElevation
+import com.akari.reader.ui.theme.AkariDesignContract
+import com.akari.reader.ui.theme.LocalAkariDesignTokens
 import com.akari.reader.ui.viewmodel.AiWorkspaceViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,9 +111,12 @@ fun AiWorkspaceScreen(
     val authoredState by aiViewModel.authoredManifestState.collectAsStateWithLifecycle()
     val testMsg by aiViewModel.connectionTestMessage.collectAsStateWithLifecycle()
 
+    val tokens = LocalAkariDesignTokens.current
     Scaffold(
+        containerColor = tokens.colors.appBackground,
+        contentColor = tokens.colors.textColor,
         topBar = {
-            TopAppBar(
+            AkariTopBar(
                 title = {
                     Column {
                         Text(strings.aiWorkspace)
@@ -304,10 +313,7 @@ private fun TranslateWorkspaceTab(
         }
 
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -333,10 +339,7 @@ private fun TranslateWorkspaceTab(
         }
 
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(14.dp)
@@ -375,10 +378,7 @@ private fun TranslateWorkspaceTab(
         }
 
         items(glossary, key = { it.id }) { entry ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -462,10 +462,7 @@ private fun AssistantWorkspaceTab(
         ) {
             if (messages.isEmpty()) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(16.dp)
@@ -481,14 +478,10 @@ private fun AssistantWorkspaceTab(
                 }
             }
             items(messages, key = { it.id }) { turn ->
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (turn.isUser) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        }
-                    ),
+                val tokens = LocalAkariDesignTokens.current
+                AkariSquareCard(
+                    containerColor = if (turn.isUser) tokens.colors.highlightColor else tokens.colors.cardBackground,
+                    borderColor = if (turn.isUser) tokens.colors.primaryAccent else tokens.colors.borderColor,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -612,8 +605,8 @@ private fun ExtensionAuthorTab(
         modifier = Modifier.fillMaxSize()
     ) {
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            AkariSquareCard(
+                containerColor = LocalAkariDesignTokens.current.colors.secondarySurface,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -664,10 +657,7 @@ private fun ExtensionAuthorTab(
             when (authoredState) {
                 is AiUiState.Loading -> CircularProgressIndicator()
                 is AiUiState.Success -> {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.padding(14.dp)
@@ -744,8 +734,8 @@ private fun ProvidersWorkspaceTab(
 
         if (testMessage != null) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                AkariSquareCard(
+                    containerColor = LocalAkariDesignTokens.current.colors.secondarySurface,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -758,14 +748,10 @@ private fun ProvidersWorkspaceTab(
         }
 
         items(providers, key = { it.id }) { provider ->
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = if (provider.isActive) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerLow
-                    }
-                ),
+            val tokens = LocalAkariDesignTokens.current
+            AkariSquareCard(
+                containerColor = if (provider.isActive) tokens.colors.highlightColor else tokens.colors.cardBackground,
+                borderColor = if (provider.isActive) tokens.colors.primaryAccent else tokens.colors.borderColor,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -970,10 +956,7 @@ private fun AddOrEditProviderDialog(
 
 @Composable
 private fun ResultCard(title: String, body: String) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.padding(14.dp)
@@ -991,7 +974,10 @@ private fun ErrorCard(
     onRetry: (() -> Unit)? = null
 ) {
     Card(
+        shape = AkariDesignContract.SquareContainerShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        border = akariCardBorder(MaterialTheme.colorScheme.error),
+        elevation = akariFlatElevation(),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(

@@ -16,6 +16,7 @@ sealed interface AkariRoute {
 
     @Serializable data object Downloads : AkariRoute
     @Serializable data object Extensions : AkariRoute
+    @Serializable data class ExtensionDetail(val extensionId: String) : AkariRoute
     @Serializable data object AiWorkspace : AkariRoute
     @Serializable data object ThemeStudio : AkariRoute
     @Serializable data object LanguageManager : AkariRoute

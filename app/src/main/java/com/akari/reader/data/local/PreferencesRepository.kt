@@ -37,9 +37,10 @@ class PreferencesRepository(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val PRESET_ID = stringPreferencesKey("theme_preset_id")
         val ACCENT_ARGB = longPreferencesKey("accent_argb")
         val SECONDARY_ARGB = longPreferencesKey("secondary_argb")
-        val CARD_CORNER_DP = intPreferencesKey("card_corner_dp")
+        val CUSTOM_PALETTE_JSON = stringPreferencesKey("theme_custom_palette_json")
         val LANGUAGE_CODE = stringPreferencesKey("language_code")
         val FLOATING_AI_ORB = booleanPreferencesKey("floating_ai_orb")
 
@@ -105,12 +106,18 @@ class PreferencesRepository(private val context: Context) {
         val AI_STYLE = stringPreferencesKey("ai_style")
     }
 
+    private val themeJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
     val themeCustomization: Flow<ThemeCustomization> = context.akariDataStore.data.map { prefs ->
+        val customPalette = prefs[Keys.CUSTOM_PALETTE_JSON]
+            ?.takeIf { it.isNotBlank() }
+            ?.let { raw -> runCatching { themeJson.decodeFromString<com.akari.reader.core.model.AkariColorPalette>(raw) }.getOrNull() }
         ThemeCustomization(
-            themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
+            themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.AMOLED,
+            presetId = prefs[Keys.PRESET_ID] ?: "black_ebook",
             accentColorArgb = prefs[Keys.ACCENT_ARGB] ?: 0xFFD94436L,
-            secondaryColorArgb = prefs[Keys.SECONDARY_ARGB] ?: 0xFF3E63DDL,
-            cardCornerDp = prefs[Keys.CARD_CORNER_DP] ?: 16
+            secondaryColorArgb = prefs[Keys.SECONDARY_ARGB] ?: 0xFF4C73F0L,
+            customPalette = customPalette
         )
     }
 
@@ -225,18 +232,73 @@ class PreferencesRepository(private val context: Context) {
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
-        context.akariDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+        context.akariDataStore.edit {
+            it[Keys.THEME_MODE] = mode.name
+            it.remove(Keys.CUSTOM_PALETTE_JSON)
+        }
     }
 
     suspend fun setThemeColors(accentArgb: Long, secondaryArgb: Long) {
         context.akariDataStore.edit {
             it[Keys.ACCENT_ARGB] = accentArgb
             it[Keys.SECONDARY_ARGB] = secondaryArgb
+            val currentJson = it[Keys.CUSTOM_PALETTE_JSON]
+            if (!currentJson.isNullOrBlank()) {
+                val parsed = runCatching {
+                    themeJson.decodeFromString<com.akari.reader.core.model.AkariColorPalette>(currentJson)
+                }.getOrNull()
+                if (parsed != null) {
+                    val updated = parsed.copy(
+                        primaryAccentArgb = accentArgb,
+                        secondaryAccentArgb = secondaryArgb,
+                        buttonBackgroundArgb = accentArgb
+                    )
+                    it[Keys.CUSTOM_PALETTE_JSON] = themeJson.encodeToString(
+                        com.akari.reader.core.model.AkariColorPalette.serializer(),
+                        updated
+                    )
+                }
+            }
         }
     }
 
-    suspend fun setCardCornerDp(dp: Int) {
-        context.akariDataStore.edit { it[Keys.CARD_CORNER_DP] = dp.coerceIn(4, 28) }
+    suspend fun setThemePreset(
+        presetId: String,
+        mode: ThemeMode,
+        palette: com.akari.reader.core.model.AkariColorPalette
+    ) {
+        context.akariDataStore.edit {
+            it[Keys.PRESET_ID] = presetId
+            it[Keys.THEME_MODE] = mode.name
+            it[Keys.ACCENT_ARGB] = palette.primaryAccentArgb
+            it[Keys.SECONDARY_ARGB] = palette.secondaryAccentArgb
+            it[Keys.CUSTOM_PALETTE_JSON] = themeJson.encodeToString(
+                com.akari.reader.core.model.AkariColorPalette.serializer(),
+                palette
+            )
+        }
+    }
+
+    suspend fun setCustomColorPalette(palette: com.akari.reader.core.model.AkariColorPalette) {
+        context.akariDataStore.edit {
+            it[Keys.PRESET_ID] = "custom"
+            it[Keys.ACCENT_ARGB] = palette.primaryAccentArgb
+            it[Keys.SECONDARY_ARGB] = palette.secondaryAccentArgb
+            it[Keys.CUSTOM_PALETTE_JSON] = themeJson.encodeToString(
+                com.akari.reader.core.model.AkariColorPalette.serializer(),
+                palette
+            )
+        }
+    }
+
+    suspend fun resetThemeToBlackEbook() {
+        context.akariDataStore.edit {
+            it[Keys.THEME_MODE] = ThemeMode.AMOLED.name
+            it[Keys.PRESET_ID] = "black_ebook"
+            it[Keys.ACCENT_ARGB] = 0xFFD94436L
+            it[Keys.SECONDARY_ARGB] = 0xFF4C73F0L
+            it.remove(Keys.CUSTOM_PALETTE_JSON)
+        }
     }
 
     suspend fun setLanguageCode(code: String) {
@@ -373,10 +435,11 @@ class PreferencesRepository(private val context: Context) {
         val prefs = context.akariDataStore.data.first()
         val rp = readerPreferences.first()
         return PreferencesBackupSnapshot(
-            themeMode = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name,
+            themeMode = prefs[Keys.THEME_MODE] ?: ThemeMode.AMOLED.name,
+            themePresetId = prefs[Keys.PRESET_ID] ?: "black_ebook",
             accentColorArgb = prefs[Keys.ACCENT_ARGB] ?: 0xFFD94436L,
-            secondaryColorArgb = prefs[Keys.SECONDARY_ARGB] ?: 0xFF3E63DDL,
-            cardCornerDp = prefs[Keys.CARD_CORNER_DP] ?: 16,
+            secondaryColorArgb = prefs[Keys.SECONDARY_ARGB] ?: 0xFF4C73F0L,
+            customPaletteJson = prefs[Keys.CUSTOM_PALETTE_JSON] ?: "",
             languageCode = prefs[Keys.LANGUAGE_CODE] ?: "en",
             floatingAiOrb = prefs[Keys.FLOATING_AI_ORB] ?: true,
             mangaReaderMode = rp.mangaReaderMode.name,
@@ -414,9 +477,14 @@ class PreferencesRepository(private val context: Context) {
     suspend fun restoreSnapshot(snapshot: PreferencesBackupSnapshot) {
         context.akariDataStore.edit {
             it[Keys.THEME_MODE] = snapshot.themeMode
+            it[Keys.PRESET_ID] = snapshot.themePresetId
             it[Keys.ACCENT_ARGB] = snapshot.accentColorArgb
             it[Keys.SECONDARY_ARGB] = snapshot.secondaryColorArgb
-            it[Keys.CARD_CORNER_DP] = snapshot.cardCornerDp.coerceIn(4, 28)
+            if (snapshot.customPaletteJson.isNotBlank()) {
+                it[Keys.CUSTOM_PALETTE_JSON] = snapshot.customPaletteJson
+            } else {
+                it.remove(Keys.CUSTOM_PALETTE_JSON)
+            }
             it[Keys.LANGUAGE_CODE] = snapshot.languageCode
             it[Keys.FLOATING_AI_ORB] = snapshot.floatingAiOrb
             it[Keys.MANGA_READER_MODE] = snapshot.mangaReaderMode
@@ -454,10 +522,12 @@ class PreferencesRepository(private val context: Context) {
 
 @kotlinx.serialization.Serializable
 data class PreferencesBackupSnapshot(
-    val themeMode: String = ThemeMode.SYSTEM.name,
+    val themeMode: String = ThemeMode.AMOLED.name,
+    val themePresetId: String = "black_ebook",
     val accentColorArgb: Long = 0xFFD94436L,
-    val secondaryColorArgb: Long = 0xFF3E63DDL,
-    val cardCornerDp: Int = 16,
+    val secondaryColorArgb: Long = 0xFF4C73F0L,
+    val cardCornerDp: Int = 2,
+    val customPaletteJson: String = "",
     val languageCode: String = "en",
     val floatingAiOrb: Boolean = true,
     val mangaReaderMode: String = ReaderMode.VERTICAL_WEBTOON.name,

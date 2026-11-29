@@ -53,6 +53,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -60,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.akari.reader.core.ecosystem.CompatibilityManager
 import com.akari.reader.core.ecosystem.EcosystemCompatibilityMode
 import com.akari.reader.core.ecosystem.EcosystemDescriptor
@@ -68,7 +72,14 @@ import com.akari.reader.core.model.MediaType
 import com.akari.reader.data.local.EcosystemSourceEntity
 import com.akari.reader.data.local.ExtensionManifestEntity
 import com.akari.reader.data.local.ExtensionRepoEntity
+import com.akari.reader.data.local.UniversalExtensionEntity
 import com.akari.reader.localization.LocalAkariStrings
+import com.akari.reader.ui.components.AkariSquareCard
+import com.akari.reader.ui.components.AkariTopBar
+import com.akari.reader.ui.components.akariButtonColors
+import com.akari.reader.ui.theme.AkariDesignContract
+import com.akari.reader.ui.theme.JakartaSansBodyFamily
+import com.akari.reader.ui.theme.LocalAkariDesignTokens
 
 private enum class EcosystemFilter(val label: String) {
     ALL("All 33"),
@@ -85,9 +96,14 @@ fun ExtensionsScreen(
     extensions: List<ExtensionManifestEntity>,
     repos: List<ExtensionRepoEntity>,
     ecosystemSources: List<EcosystemSourceEntity>,
+    universalExtensions: List<UniversalExtensionEntity> = emptyList(),
+    repoFetchBusy: Boolean = false,
+    repoInlineStatus: String? = null,
     isBusy: Boolean,
     exportedTsv: String?,
     onBack: () -> Unit,
+    onFetchUniversalRepository: (String) -> Unit = {},
+    onOpenUniversalExtension: (String) -> Unit = {},
     onImportJsonFile: () -> Unit,
     onSubmitManifestJson: (String) -> Unit,
     onRemoveExtension: (String) -> Unit,
@@ -102,6 +118,8 @@ fun ExtensionsScreen(
 ) {
     val context = LocalContext.current
     val strings = LocalAkariStrings.current
+    val tokens = LocalAkariDesignTokens.current
+    var universalRepoLink by remember { mutableStateOf("") }
     var repoUrl by remember { mutableStateOf("") }
     var repoName by remember { mutableStateOf("") }
     var manifestJsonInput by remember { mutableStateOf("") }
@@ -131,8 +149,10 @@ fun ExtensionsScreen(
     }
 
     Scaffold(
+        containerColor = tokens.colors.appBackground,
+        contentColor = tokens.colors.textColor,
         topBar = {
-            TopAppBar(
+            AkariTopBar(
                 title = { Text(strings.extensions) },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("extensions_back")) {
@@ -153,10 +173,100 @@ fun ExtensionsScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    ),
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = universalRepoLink,
+                            onValueChange = { universalRepoLink = it },
+                            singleLine = true,
+                            label = { Text(strings.repoLinkHint) },
+                            shape = AkariDesignContract.SquareContainerShape,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("universal_repo_url_input")
+                        )
+                        Button(
+                            onClick = { onFetchUniversalRepository(universalRepoLink) },
+                            enabled = universalRepoLink.isNotBlank() && !repoFetchBusy,
+                            colors = akariButtonColors(),
+                            shape = AkariDesignContract.SquareContainerShape,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("universal_repo_fetch_button")
+                        ) {
+                            Text(strings.fetchRepository)
+                        }
+                    }
+
+                    if (repoFetchBusy) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+
+                    if (!repoInlineStatus.isNullOrBlank()) {
+                        Text(
+                            text = repoInlineStatus,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .padding(horizontal = 4.dp)
+                                .testTag("universal_repo_status_banner")
+                        )
+                    }
+                }
+            }
+
+            if (universalExtensions.isNotEmpty()) {
+                items(universalExtensions, key = { it.id }) { ext ->
+                    val statusHint = when (ext.lifecycleState) {
+                        "UNSUPPORTED" -> "Unsupported"
+                        "ERROR" -> "Error"
+                        else -> null
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clickable { onOpenUniversalExtension(ext.id) }
+                            .padding(horizontal = 4.dp, vertical = 10.dp)
+                            .testTag("universal_extension_row_${ext.id}")
+                    ) {
+                        Text(
+                            text = ext.name,
+                            fontFamily = JakartaSansBodyFamily,
+                            fontWeight = FontWeight.Light,
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (statusHint != null) {
+                            Text(
+                                text = statusHint,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Normal,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    )
+                }
+            }
+
+            item {
+                AkariSquareCard(
+                    containerColor = tokens.colors.secondarySurface,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -198,10 +308,7 @@ fun ExtensionsScreen(
 
                 items(ecosystemSources, key = { it.id }) { src ->
                     val canLiveBrowse = src.ecosystemId in setOf("suwayomi", "sumidoku", "moku", "legado", "opds")
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
@@ -279,11 +386,10 @@ fun ExtensionsScreen(
             items(filteredEcosystems, key = { it.id }) { eco ->
                 val connectedCount = ecosystemSources.count { it.ecosystemId == eco.id }
                 val matrixRow = matrixById[eco.id]
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                AkariSquareCard(
+                    onClick = { selectedEcosystem = eco },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { selectedEcosystem = eco }
                         .testTag("ecosystem_card_${eco.id}")
                 ) {
                     Column(
@@ -332,12 +438,7 @@ fun ExtensionsScreen(
             }
 
             items(extensions, key = { it.id }) { ext ->
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -382,12 +483,7 @@ fun ExtensionsScreen(
             }
 
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(14.dp)
@@ -422,12 +518,7 @@ fun ExtensionsScreen(
             }
 
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(14.dp)
@@ -515,10 +606,7 @@ fun ExtensionsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.padding(12.dp)

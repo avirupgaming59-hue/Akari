@@ -51,7 +51,15 @@ data class AkariStrings(
     val systemDefault: String = "System Default",
     val floatingAiOrb: String = "Floating AKARI AI Orb",
     val readerPreferences: String = "Reader Defaults",
-    val noticesAndLicenses: String = "Licenses & Attribution"
+    val noticesAndLicenses: String = "Licenses & Attribution",
+    val repoLinkHint: String = "Paste repository URL (.json, .pb, or endpoint)",
+    val fetchRepository: String = "Fetch",
+    val extensionDetails: String = "Extension Details",
+    val installExtension: String = "Install",
+    val updateExtension: String = "Update",
+    val verifyExecution: String = "Verify Execution",
+    val openInBrowse: String = "Open in Browse",
+    val uninstallExtension: String = "Uninstall"
 ) {
     fun toJsonMapString(): String {
         val map = mapOf(
@@ -154,7 +162,15 @@ data class AkariStrings(
             systemDefault = "সিস্টেম ডিফল্ট",
             floatingAiOrb = "ভাসমান আকারি এআই বাটন",
             readerPreferences = "রিডার সেটিংস",
-            noticesAndLicenses = "লাইসেন্স ও কৃতজ্ঞতা"
+            noticesAndLicenses = "লাইসেন্স ও কৃতজ্ঞতা",
+            repoLinkHint = "রিপোজিটরি লিংক পেস্ট করুন (.json, .pb বা URL)",
+            fetchRepository = "যুক্ত করুন",
+            extensionDetails = "এক্সটেনশন বিস্তারিত",
+            installExtension = "ইনস্টল করুন",
+            updateExtension = "আপডেট করুন",
+            verifyExecution = "এক্সিকিউশন পরীক্ষা",
+            openInBrowse = "ব্রাউজে খুলুন",
+            uninstallExtension = "আনইনস্টল"
         )
 
         val Japanese = AkariStrings(

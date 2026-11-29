@@ -20,15 +20,9 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.NewReleases
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -37,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -50,8 +43,12 @@ import androidx.navigation.toRoute
 import com.akari.reader.core.model.MediaType
 import com.akari.reader.localization.AkariStrings
 import com.akari.reader.localization.LocalAkariStrings
+import com.akari.reader.ui.components.AkariNavTab
+import com.akari.reader.ui.components.AkariNavigationBar
+import com.akari.reader.ui.components.AkariNavigationRail
 import com.akari.reader.ui.components.ExtensionReviewDialog
 import com.akari.reader.ui.components.FloatingAiOrbOverlay
+import com.akari.reader.ui.theme.LocalAkariDesignTokens
 import com.akari.reader.ui.navigation.AkariRoute
 import com.akari.reader.ui.screens.AiWorkspaceScreen
 import com.akari.reader.ui.screens.AnimePlayerScreen
@@ -60,6 +57,7 @@ import com.akari.reader.ui.screens.BrowseScreen
 import com.akari.reader.ui.screens.CloudLibraryWebViewScreen
 import com.akari.reader.ui.screens.CoreSettingsScreen
 import com.akari.reader.ui.screens.DownloadsScreen
+import com.akari.reader.ui.screens.ExtensionDetailScreen
 import com.akari.reader.ui.screens.ExtensionsScreen
 import com.akari.reader.ui.screens.GoogleDriveScreen
 import com.akari.reader.ui.screens.HistoryScreen
@@ -116,6 +114,10 @@ fun AkariApp(
     val backupBusy by mainViewModel.backupBusy.collectAsStateWithLifecycle()
     val backupStatus by mainViewModel.backupStatus.collectAsStateWithLifecycle()
     val driveConnected by mainViewModel.driveConnected.collectAsStateWithLifecycle()
+    val universalExtensions by mainViewModel.universalExtensions.collectAsStateWithLifecycle()
+    val repoFetchBusy by mainViewModel.repoFetchBusy.collectAsStateWithLifecycle()
+    val repoInlineStatus by mainViewModel.repoInlineStatus.collectAsStateWithLifecycle()
+    val extensionInstallProgress by mainViewModel.extensionInstallProgress.collectAsStateWithLifecycle()
     val browseState by mainViewModel.browseState.collectAsStateWithLifecycle()
     val pendingReview by mainViewModel.pendingExtensionReview.collectAsStateWithLifecycle()
     val statusBanner by mainViewModel.statusBanner.collectAsStateWithLifecycle()
@@ -225,37 +227,35 @@ fun AkariApp(
 
     CompositionLocalProvider(LocalAkariStrings provides localizedStrings) {
         AkariTheme(customization = themeCustomization) {
+            val tokens = LocalAkariDesignTokens.current
+            val navTabs = topLevelTabs.map { tab ->
+                AkariNavTab(
+                    label = tab.label,
+                    selectedIcon = tab.selectedIcon,
+                    unselectedIcon = tab.unselectedIcon,
+                    tag = tab.tag,
+                    selected = currentDest?.hasRoute(tab.route::class) == true,
+                    onClick = {
+                        navController.navigate(tab.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
+            }
+
             Box(modifier = Modifier.fillMaxSize()) {
                 Scaffold(
+                    containerColor = tokens.colors.appBackground,
+                    contentColor = tokens.colors.textColor,
                     contentWindowInsets = WindowInsets.safeDrawing,
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     bottomBar = {
                         if (showPrimaryNav && !useNavRail) {
-                            NavigationBar {
-                                topLevelTabs.forEach { tab ->
-                                    val selected = currentDest?.hasRoute(tab.route::class) == true
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = {
-                                            navController.navigate(tab.route) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
-                                                }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
-                                        },
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = tab.label
-                                            )
-                                        },
-                                        label = { Text(tab.label) },
-                                        modifier = Modifier.testTag(tab.tag)
-                                    )
-                                }
-                            }
+                            AkariNavigationBar(tabs = navTabs)
                         }
                     }
                 ) { innerPadding ->
@@ -265,31 +265,7 @@ fun AkariApp(
                             .padding(innerPadding)
                     ) {
                         if (showPrimaryNav && useNavRail) {
-                            NavigationRail {
-                                topLevelTabs.forEach { tab ->
-                                    val selected = currentDest?.hasRoute(tab.route::class) == true
-                                    NavigationRailItem(
-                                        selected = selected,
-                                        onClick = {
-                                            navController.navigate(tab.route) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
-                                                }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
-                                        },
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = tab.label
-                                            )
-                                        },
-                                        label = { Text(tab.label) },
-                                        modifier = Modifier.testTag(tab.tag)
-                                    )
-                                }
-                            }
+                            AkariNavigationRail(tabs = navTabs)
                         }
 
                         NavHost(
@@ -444,9 +420,16 @@ fun AkariApp(
                                     extensions = extensions,
                                     repos = repos,
                                     ecosystemSources = ecosystemSources,
+                                    universalExtensions = universalExtensions,
+                                    repoFetchBusy = repoFetchBusy,
+                                    repoInlineStatus = repoInlineStatus,
                                     isBusy = ecosystemBusy,
                                     exportedTsv = exportedTsv,
                                     onBack = { navController.popBackStack() },
+                                    onFetchUniversalRepository = mainViewModel::fetchUniversalRepository,
+                                    onOpenUniversalExtension = { extId ->
+                                        navController.navigate(AkariRoute.ExtensionDetail(extId))
+                                    },
                                     onImportJsonFile = ::launchSafImport,
                                     onSubmitManifestJson = mainViewModel::submitExtensionManifestForReview,
                                     onRemoveExtension = mainViewModel::removeExtension,
@@ -463,6 +446,35 @@ fun AkariApp(
                                     onDismissExportedTsv = mainViewModel::clearExportedTsv
                                 )
                             }
+                            composable<AkariRoute.ExtensionDetail> { backStackEntry ->
+                                val route = backStackEntry.toRoute<AkariRoute.ExtensionDetail>()
+                                val extFlow = remember(route.extensionId) {
+                                    mainViewModel.observeUniversalExtension(route.extensionId)
+                                }
+                                val depsFlow = remember(route.extensionId) {
+                                    mainViewModel.observeExtensionDependencies(route.extensionId)
+                                }
+                                ExtensionDetailScreen(
+                                    extensionId = route.extensionId,
+                                    extensionFlow = extFlow,
+                                    dependenciesFlow = depsFlow,
+                                    installProgress = extensionInstallProgress[route.extensionId],
+                                    onBack = { navController.popBackStack() },
+                                    onCheckCompatibility = mainViewModel::checkExtensionCompatibility,
+                                    onInstallAndVerify = mainViewModel::installAndVerifyExtension,
+                                    onTestExecute = mainViewModel::testExecuteUniversalExtension,
+                                    onOpenInBrowse = { ext ->
+                                        val matchingSource = ecosystemSources.firstOrNull {
+                                            it.id == "eco_${ext.id}" || it.ecosystemId == ext.ecosystemId
+                                        }
+                                        if (matchingSource != null) {
+                                            mainViewModel.selectEcosystemSourceForBrowse(matchingSource)
+                                        }
+                                        navController.navigate(AkariRoute.Browse)
+                                    },
+                                    onUninstall = mainViewModel::uninstallUniversalExtension
+                                )
+                            }
                             composable<AkariRoute.AiWorkspace> {
                                 AiWorkspaceScreen(
                                     aiViewModel = aiViewModel,
@@ -474,8 +486,10 @@ fun AkariApp(
                                 ThemeStudioScreen(
                                     customization = themeCustomization,
                                     onSetThemeMode = mainViewModel::setThemeMode,
+                                    onSelectPreset = mainViewModel::setThemePreset,
                                     onSetColors = mainViewModel::setThemeColors,
-                                    onSetCornerDp = mainViewModel::setCardCornerDp,
+                                    onUpdateCustomPalette = mainViewModel::updateCustomColorPalette,
+                                    onResetToDefault = mainViewModel::resetThemeToDefault,
                                     onBack = { navController.popBackStack() }
                                 )
                             }

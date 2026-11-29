@@ -53,6 +53,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akari.reader.core.model.StorageBackend
+import com.akari.reader.ui.components.AkariSquareCard
+import com.akari.reader.ui.components.AkariTopBar
+import com.akari.reader.ui.theme.LocalAkariDesignTokens
 import com.akari.reader.ui.viewmodel.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,9 +84,12 @@ fun StorageManagerScreen(
         }
     }
 
+    val tokens = LocalAkariDesignTokens.current
     Scaffold(
+        containerColor = tokens.colors.appBackground,
+        contentColor = tokens.colors.textColor,
         topBar = {
-            TopAppBar(
+            AkariTopBar(
                 title = { Text("AKARI Storage Manager") },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("storage_back_button")) {
@@ -111,8 +117,9 @@ fun StorageManagerScreen(
         ) {
             if (statusBanner != null) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    AkariSquareCard(
+                        containerColor = tokens.colors.highlightColor,
+                        borderColor = tokens.colors.primaryAccent,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -126,8 +133,9 @@ fun StorageManagerScreen(
 
             if (report?.safMissingWarning == true) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    AkariSquareCard(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        borderColor = MaterialTheme.colorScheme.error,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -148,10 +156,7 @@ fun StorageManagerScreen(
 
             item {
                 val r = report
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(14.dp)
@@ -199,10 +204,7 @@ fun StorageManagerScreen(
             }
 
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.padding(14.dp)
@@ -245,10 +247,7 @@ fun StorageManagerScreen(
             }
 
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(14.dp)
@@ -293,10 +292,7 @@ fun StorageManagerScreen(
                     Text("Managed AKARI Folders", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
                 items(folderStats, key = { it.folderName }) { stat ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
@@ -323,8 +319,9 @@ fun StorageManagerScreen(
                     Text("Duplicate Files Detected (SHA-256)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
                 items(duplicates, key = { it.sha256 }) { dup ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                    AkariSquareCard(
+                        containerColor = tokens.colors.highlightColor,
+                        borderColor = tokens.colors.primaryAccent,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(

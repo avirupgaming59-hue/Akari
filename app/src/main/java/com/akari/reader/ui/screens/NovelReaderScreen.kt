@@ -999,12 +999,12 @@ fun NovelReaderScreen(
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
-                                    .clip(CircleShape)
+                                    .clip(com.akari.reader.ui.theme.AkariDesignContract.SquareContainerShape)
                                     .background(Color(bgArgb.toInt()))
                                     .border(
-                                        width = if (effectivePrefs.customBgArgb == bgArgb) 3.dp else 1.dp,
+                                        width = if (effectivePrefs.customBgArgb == bgArgb) 2.dp else 1.dp,
                                         color = MaterialTheme.colorScheme.primary,
-                                        shape = CircleShape
+                                        shape = com.akari.reader.ui.theme.AkariDesignContract.SquareContainerShape
                                     )
                                     .clickable {
                                         applyNovelSetting {

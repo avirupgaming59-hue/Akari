@@ -80,6 +80,26 @@ class AkariApplication : Application(), ImageLoaderFactory {
             credentialStore = secureCredentialStore
         )
     }
+    val dependencyResolver: com.akari.reader.core.ecosystem.DependencyResolver by lazy {
+        com.akari.reader.core.ecosystem.DependencyResolver(
+            context = this,
+            dao = database.akariDao()
+        )
+    }
+    val universalRuntimeManager: com.akari.reader.core.ecosystem.UniversalRuntimeManager by lazy {
+        com.akari.reader.core.ecosystem.UniversalRuntimeManager(
+            bridgeClient = ecosystemBridgeClient
+        )
+    }
+    val universalExtensionManager: com.akari.reader.core.ecosystem.UniversalExtensionManager by lazy {
+        com.akari.reader.core.ecosystem.UniversalExtensionManager(
+            context = this,
+            dao = database.akariDao(),
+            dependencyResolver = dependencyResolver,
+            runtimeManager = universalRuntimeManager,
+            bridgeClient = ecosystemBridgeClient
+        )
+    }
 
     override fun newImageLoader(): ImageLoader {
         val capMb = runCatching {

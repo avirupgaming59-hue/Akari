@@ -466,10 +466,13 @@ fun AnimePlayerScreen(
     val effectiveFullscreen = isFullscreen || isInPictureInPictureMode
     val activeStreamUrl = activeCandidate?.url.orEmpty()
 
+    val tokens = com.akari.reader.ui.theme.LocalAkariDesignTokens.current
     Scaffold(
+        containerColor = tokens.colors.appBackground,
+        contentColor = tokens.colors.textColor,
         topBar = {
             if (!effectiveFullscreen) {
-                TopAppBar(
+                com.akari.reader.ui.components.AkariTopBar(
                     title = {
                         Column {
                             Text(
@@ -614,15 +617,19 @@ fun AnimePlayerScreen(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(horizontal = 24.dp, vertical = animePrefs.subtitleBottomPaddingDp.dp)
-                                .background(Color.Black.copy(alpha = animePrefs.subtitleBgOpacity.coerceIn(0f, 0.95f)), RoundedCornerShape(8.dp))
+                                .background(
+                                    Color.Black.copy(alpha = animePrefs.subtitleBgOpacity.coerceIn(0f, 0.95f)),
+                                    com.akari.reader.ui.theme.AkariDesignContract.SquareContainerShape
+                                )
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
 
                     if (gestureFeedback != null && !isInPictureInPictureMode) {
                         Surface(
-                            color = Color.Black.copy(alpha = 0.72f),
-                            shape = RoundedCornerShape(16.dp),
+                            color = Color.Black.copy(alpha = 0.78f),
+                            shape = com.akari.reader.ui.theme.AkariDesignContract.SquareContainerShape,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, tokens.colors.borderColor),
                             modifier = Modifier.align(Alignment.Center)
                         ) {
                             Text(

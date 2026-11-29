@@ -7,6 +7,8 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.akari.reader.AkariApplication
+import com.akari.reader.core.ecosystem.InstallProgressUpdate
+import com.akari.reader.core.ecosystem.RuntimeExecutionInput
 import com.akari.reader.core.model.AnimePreferences
 import com.akari.reader.core.model.DownloadPreferences
 import com.akari.reader.core.model.ExtensionManifest
@@ -27,6 +29,7 @@ import com.akari.reader.data.cloud.DriveAuthOutcome
 import com.akari.reader.data.cloud.DriveFileItem
 import com.akari.reader.data.local.ChapterEntity
 import com.akari.reader.data.local.CustomLanguagePackEntity
+import com.akari.reader.data.local.DependencyCacheEntity
 import com.akari.reader.data.local.DownloadTaskEntity
 import com.akari.reader.data.local.EcosystemSourceEntity
 import com.akari.reader.data.local.ExtensionManifestEntity
@@ -34,6 +37,8 @@ import com.akari.reader.data.local.ExtensionRepoEntity
 import com.akari.reader.data.local.HistoryEntryEntity
 import com.akari.reader.data.local.LibraryCategoryEntity
 import com.akari.reader.data.local.MediaItemEntity
+import com.akari.reader.data.local.PreservedRepoArtifactEntity
+import com.akari.reader.data.local.UniversalExtensionEntity
 import com.akari.reader.data.network.EcosystemBridgeClient
 import com.akari.reader.data.network.ExtensionValidator
 import com.akari.reader.data.network.LocalImportResult
@@ -77,6 +82,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val backupManager = app.backupManager
     private val storageManager = app.storageManager
     val googleDriveManager = app.googleDriveManager
+    val universalExtensionManager = app.universalExtensionManager
     private val importer = LocalMediaImporter(application)
 
     val libraryItems: StateFlow<List<MediaItemEntity>> = repository.libraryItems
@@ -186,6 +192,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _driveConsentSender = MutableStateFlow<android.content.IntentSender?>(null)
     val driveConsentSender: StateFlow<android.content.IntentSender?> = _driveConsentSender.asStateFlow()
+
+    val universalExtensions: StateFlow<List<UniversalExtensionEntity>> = universalExtensionManager.universalExtensions
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val preservedRepoArtifacts: StateFlow<List<PreservedRepoArtifactEntity>> = universalExtensionManager.preservedRepoArtifacts
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _repoFetchBusy = MutableStateFlow(false)
+    val repoFetchBusy: StateFlow<Boolean> = _repoFetchBusy.asStateFlow()
+
+    private val _repoInlineStatus = MutableStateFlow<String?>(null)
+    val repoInlineStatus: StateFlow<String?> = _repoInlineStatus.asStateFlow()
+
+    private val _extensionInstallProgress = MutableStateFlow<Map<String, InstallProgressUpdate>>(emptyMap())
+    val extensionInstallProgress: StateFlow<Map<String, InstallProgressUpdate>> = _extensionInstallProgress.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -687,8 +708,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { prefs.setThemeColors(accentArgb, secondaryArgb) }
     }
 
-    fun setCardCornerDp(dp: Int) {
-        viewModelScope.launch { prefs.setCardCornerDp(dp) }
+    fun setThemePreset(preset: com.akari.reader.ui.theme.AkariEbookPreset) {
+        viewModelScope.launch {
+            prefs.setThemePreset(preset.id, preset.themeMode, preset.palette)
+        }
+    }
+
+    fun updateCustomColorPalette(palette: com.akari.reader.core.model.AkariColorPalette) {
+        viewModelScope.launch { prefs.setCustomColorPalette(palette) }
+    }
+
+    fun resetThemeToDefault() {
+        viewModelScope.launch { prefs.resetThemeToBlackEbook() }
     }
 
     fun setLanguageCode(code: String) {
@@ -805,5 +836,74 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             if (idx >= 0 && c.moveToFirst()) c.getString(idx) else null
         } ?: uri.lastPathSegment ?: "file"
+    }
+
+    // Universal Extension Manager lifecycle actions
+    fun fetchUniversalRepository(url: String) {
+        viewModelScope.launch {
+            _repoFetchBusy.value = true
+            _repoInlineStatus.value = null
+            universalExtensionManager.inspectAndImportRepository(url)
+                .onSuccess { result ->
+                    if (result.extensions.isEmpty()) {
+                        _repoInlineStatus.value = result.statusMessage
+                    } else {
+                        val cleanUrl = url.trim().trimEnd('/')
+                        if (cleanUrl.startsWith("https://", ignoreCase = true)) {
+                            repository.addRepo(cleanUrl, "${result.detectedEcosystemId} repo")
+                        }
+                        _repoInlineStatus.value = null
+                    }
+                }
+                .onFailure { err ->
+                    _repoInlineStatus.value = err.localizedMessage ?: "Repository fetch failed."
+                }
+            _repoFetchBusy.value = false
+        }
+    }
+
+    fun observeUniversalExtension(extensionId: String) =
+        universalExtensionManager.observeExtension(extensionId)
+
+    fun observeExtensionDependencies(extensionId: String) =
+        universalExtensionManager.observeDependencies(extensionId)
+
+    fun checkExtensionCompatibility(extensionId: String) {
+        viewModelScope.launch {
+            universalExtensionManager.checkCompatibility(extensionId)
+        }
+    }
+
+    fun installAndVerifyExtension(extensionId: String) {
+        viewModelScope.launch {
+            universalExtensionManager.installAndVerifyExtension(extensionId) { update ->
+                _extensionInstallProgress.value = _extensionInstallProgress.value + (extensionId to update)
+            }.onSuccess { ver ->
+                _statusBanner.value = ver.summary
+            }.onFailure { err ->
+                _statusBanner.value = err.localizedMessage ?: "Extension installation failed."
+            }
+        }
+    }
+
+    fun uninstallUniversalExtension(extensionId: String) {
+        viewModelScope.launch {
+            universalExtensionManager.uninstallExtension(extensionId)
+            _extensionInstallProgress.value = _extensionInstallProgress.value - extensionId
+            _statusBanner.value = "Extension uninstalled."
+        }
+    }
+
+    fun testExecuteUniversalExtension(extensionId: String, query: String = "test") {
+        viewModelScope.launch {
+            universalExtensionManager.executeExtension(
+                extensionId,
+                RuntimeExecutionInput(action = "SEARCH", query = query)
+            ).onSuccess { out ->
+                _statusBanner.value = out.diagnostic
+            }.onFailure { err ->
+                _statusBanner.value = err.localizedMessage ?: "Execution test failed."
+            }
+        }
     }
 }

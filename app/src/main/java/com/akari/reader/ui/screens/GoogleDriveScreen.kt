@@ -67,6 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akari.reader.data.cloud.DriveFileItem
 import com.akari.reader.data.cloud.GoogleDriveManager
+import com.akari.reader.ui.components.AkariSquareCard
+import com.akari.reader.ui.components.AkariTopBar
+import com.akari.reader.ui.theme.LocalAkariDesignTokens
 import com.akari.reader.ui.viewmodel.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -106,9 +109,12 @@ fun GoogleDriveScreen(
         mainViewModel.consumeDriveConsentSender()
     }
 
+    val tokens = LocalAkariDesignTokens.current
     Scaffold(
+        containerColor = tokens.colors.appBackground,
+        contentColor = tokens.colors.textColor,
         topBar = {
-            TopAppBar(
+            AkariTopBar(
                 title = { Text("Google Drive Cloud") },
                 navigationIcon = {
                     IconButton(
@@ -148,11 +154,9 @@ fun GoogleDriveScreen(
                 .padding(padding)
         ) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (connected) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
+                AkariSquareCard(
+                    containerColor = if (connected) tokens.colors.highlightColor else tokens.colors.cardBackground,
+                    borderColor = if (connected) tokens.colors.primaryAccent else tokens.colors.borderColor,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -215,8 +219,8 @@ fun GoogleDriveScreen(
 
             if (statusMsg != null) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    AkariSquareCard(
+                        containerColor = tokens.colors.secondarySurface,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -352,11 +356,9 @@ private fun DriveFileRow(
         item.name.endsWith(".mkv", true) ||
         item.name.endsWith(".webm", true)
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (item.isFolder) Modifier.clickable(onClick = onOpenFolder) else Modifier)
+    AkariSquareCard(
+        onClick = if (item.isFolder) onOpenFolder else null,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,

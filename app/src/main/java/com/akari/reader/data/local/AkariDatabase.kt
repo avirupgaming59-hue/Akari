@@ -49,9 +49,12 @@ class AkariTypeConverters {
         TitleReaderOverrideEntity::class,
         AiChatTurnEntity::class,
         LibraryCategoryEntity::class,
-        StorageEntryEntity::class
+        StorageEntryEntity::class,
+        UniversalExtensionEntity::class,
+        DependencyCacheEntity::class,
+        PreservedRepoArtifactEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(AkariTypeConverters::class)
@@ -167,6 +170,70 @@ abstract class AkariDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `universal_extensions` (
+                        `id` TEXT NOT NULL PRIMARY KEY,
+                        `name` TEXT NOT NULL,
+                        `ecosystemId` TEXT NOT NULL,
+                        `repoUrl` TEXT NOT NULL,
+                        `version` TEXT NOT NULL,
+                        `availableVersion` TEXT NOT NULL,
+                        `packageUrl` TEXT NOT NULL DEFAULT '',
+                        `endpointUrl` TEXT NOT NULL DEFAULT '',
+                        `runtimeKind` TEXT NOT NULL,
+                        `formatType` TEXT NOT NULL,
+                        `requiredAbisCsv` TEXT NOT NULL DEFAULT '',
+                        `minSdk` INTEGER NOT NULL DEFAULT 30,
+                        `lifecycleState` TEXT NOT NULL DEFAULT 'DISCOVERED',
+                        `verifiedExecutable` INTEGER NOT NULL DEFAULT 0,
+                        `compatibilityNote` TEXT NOT NULL DEFAULT '',
+                        `lastError` TEXT NOT NULL DEFAULT '',
+                        `dependenciesJson` TEXT NOT NULL DEFAULT '[]',
+                        `rawPayloadJson` TEXT NOT NULL DEFAULT '',
+                        `installedAt` INTEGER NOT NULL DEFAULT 0,
+                        `updatedAt` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `dependency_cache` (
+                        `id` TEXT NOT NULL PRIMARY KEY,
+                        `extensionId` TEXT NOT NULL,
+                        `packageName` TEXT NOT NULL,
+                        `version` TEXT NOT NULL,
+                        `sourceUrl` TEXT NOT NULL,
+                        `mirrorOrigin` TEXT NOT NULL,
+                        `sha256` TEXT NOT NULL,
+                        `license` TEXT NOT NULL,
+                        `localFilePath` TEXT NOT NULL,
+                        `sizeBytes` INTEGER NOT NULL DEFAULT 0,
+                        `verified` INTEGER NOT NULL DEFAULT 0,
+                        `updatedAt` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `preserved_repo_artifacts` (
+                        `id` TEXT NOT NULL PRIMARY KEY,
+                        `repoUrl` TEXT NOT NULL,
+                        `formatKind` TEXT NOT NULL,
+                        `contentType` TEXT NOT NULL,
+                        `detectedSchemaId` TEXT NOT NULL DEFAULT '',
+                        `rawFilePath` TEXT NOT NULL,
+                        `sizeBytes` INTEGER NOT NULL DEFAULT 0,
+                        `statusMessage` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AkariDatabase? = null
 
@@ -177,7 +244,7 @@ abstract class AkariDatabase : RoomDatabase() {
                     AkariDatabase::class.java,
                     "akari_database.db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

@@ -223,3 +223,57 @@ data class StorageEntryEntity(
     val mediaId: String = "",
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "universal_extensions")
+data class UniversalExtensionEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val ecosystemId: String,
+    val repoUrl: String,
+    val version: String,
+    val availableVersion: String,
+    val packageUrl: String = "",
+    val endpointUrl: String = "",
+    val runtimeKind: String,
+    val formatType: String,
+    val requiredAbisCsv: String = "",
+    val minSdk: Int = 30,
+    val lifecycleState: String = "DISCOVERED",
+    val verifiedExecutable: Boolean = false,
+    val compatibilityNote: String = "",
+    val lastError: String = "",
+    val dependenciesJson: String = "[]",
+    val rawPayloadJson: String = "",
+    val installedAt: Long = 0L,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "dependency_cache")
+data class DependencyCacheEntity(
+    @PrimaryKey val id: String,
+    val extensionId: String,
+    val packageName: String,
+    val version: String,
+    val sourceUrl: String,
+    val mirrorOrigin: String,
+    val sha256: String,
+    val license: String,
+    val localFilePath: String,
+    val sizeBytes: Long,
+    val verified: Boolean = false,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "preserved_repo_artifacts")
+data class PreservedRepoArtifactEntity(
+    @PrimaryKey val id: String,
+    val repoUrl: String,
+    val formatKind: String,
+    val contentType: String,
+    val detectedSchemaId: String = "",
+    val rawFilePath: String,
+    val sizeBytes: Long,
+    val statusMessage: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
+

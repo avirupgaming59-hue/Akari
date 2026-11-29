@@ -67,6 +67,12 @@ import com.akari.reader.data.local.LibraryCategoryEntity
 import com.akari.reader.data.local.MediaItemEntity
 import com.akari.reader.localization.LocalAkariStrings
 import com.akari.reader.ui.components.MediaGridCard
+import com.akari.reader.ui.components.akariButtonColors
+import com.akari.reader.ui.components.akariCardBorder
+import com.akari.reader.ui.components.akariCardColors
+import com.akari.reader.ui.components.akariFlatElevation
+import com.akari.reader.ui.theme.AkariDesignContract
+import com.akari.reader.ui.theme.LocalAkariDesignTokens
 
 @Composable
 fun LibraryScreen(
@@ -80,6 +86,7 @@ fun LibraryScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAkariStrings.current
+    val tokens = LocalAkariDesignTokens.current
     var selectedType by remember { mutableStateOf<MediaType?>(null) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
@@ -112,6 +119,7 @@ fun LibraryScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(tokens.colors.appBackground)
             .padding(horizontal = 16.dp)
     ) {
         Spacer(modifier = Modifier.height(12.dp))
@@ -123,12 +131,13 @@ fun LibraryScreen(
             Text(
                 text = strings.navLibrary,
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = tokens.colors.textColor
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box {
                     IconButton(onClick = { showSortMenu = true }, modifier = Modifier.testTag("library_sort_button")) {
-                        Icon(Icons.Filled.Sort, contentDescription = "Sort library")
+                        Icon(Icons.Filled.Sort, contentDescription = "Sort library", tint = tokens.colors.iconColor)
                     }
                     DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
                         LibrarySort.entries.forEach { sort ->
@@ -143,10 +152,11 @@ fun LibraryScreen(
                     }
                 }
                 IconButton(onClick = { showManageCategories = true }, modifier = Modifier.testTag("library_categories_button")) {
-                    Icon(Icons.Filled.Category, contentDescription = "Manage categories")
+                    Icon(Icons.Filled.Category, contentDescription = "Manage categories", tint = tokens.colors.iconColor)
                 }
                 OutlinedButton(
                     onClick = onImportLocalFile,
+                    shape = AkariDesignContract.SquareContainerShape,
                     modifier = Modifier.testTag("library_import_button")
                 ) {
                     Icon(
@@ -175,7 +185,7 @@ fun LibraryScreen(
                 }
             },
             placeholder = { Text(strings.searchHint) },
-            shape = MaterialTheme.shapes.medium,
+            shape = AkariDesignContract.SquareContainerShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("library_search_input")
@@ -345,8 +355,10 @@ fun LibraryScreen(
 @Composable
 private fun AkariHeroBanner(totalCount: Int) {
     Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = AkariDesignContract.SquareContainerShape,
+        colors = akariCardColors(),
+        border = akariCardBorder(),
+        elevation = akariFlatElevation(),
         modifier = Modifier.fillMaxWidth()
     ) {
         Box(
@@ -416,7 +428,7 @@ private fun LibraryEmptyState(
             modifier = Modifier
                 .fillMaxWidth(0.75f)
                 .height(175.dp)
-                .clip(MaterialTheme.shapes.large)
+                .clip(AkariDesignContract.SquareContainerShape)
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(

@@ -47,6 +47,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.akari.reader.ui.components.AkariSquareCard
+import com.akari.reader.ui.components.AkariTopBar
+import com.akari.reader.ui.theme.LocalAkariDesignTokens
 import com.akari.reader.ui.viewmodel.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,9 +81,12 @@ fun CloudLibraryWebViewScreen(
         }
     })
 
+    val tokens = LocalAkariDesignTokens.current
     Scaffold(
+        containerColor = tokens.colors.appBackground,
+        contentColor = tokens.colors.textColor,
         topBar = {
-            TopAppBar(
+            AkariTopBar(
                 title = {
                     Column {
                         Text("Cloud Library WebView", maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -112,8 +118,9 @@ fun CloudLibraryWebViewScreen(
                 .padding(padding)
         ) {
             if (blockedBanner != null) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                AkariSquareCard(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    borderColor = MaterialTheme.colorScheme.error,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(12.dp)
@@ -144,10 +151,7 @@ fun CloudLibraryWebViewScreen(
                         .fillMaxSize()
                         .padding(20.dp)
                 ) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(16.dp)

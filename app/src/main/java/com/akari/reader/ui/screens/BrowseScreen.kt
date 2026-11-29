@@ -46,6 +46,11 @@ import com.akari.reader.data.local.EcosystemSourceEntity
 import com.akari.reader.data.local.ExtensionManifestEntity
 import com.akari.reader.localization.LocalAkariStrings
 import com.akari.reader.ui.components.MediaGridCard
+import com.akari.reader.ui.components.akariButtonColors
+import com.akari.reader.ui.components.akariCardBorder
+import com.akari.reader.ui.components.akariFlatElevation
+import com.akari.reader.ui.theme.AkariDesignContract
+import com.akari.reader.ui.theme.LocalAkariDesignTokens
 import com.akari.reader.ui.viewmodel.BrowseState
 
 @Composable
@@ -63,6 +68,7 @@ fun BrowseScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAkariStrings.current
+    val tokens = LocalAkariDesignTokens.current
     val liveSearchableSources = ecosystemSources.filter {
         it.ecosystemId in setOf("suwayomi", "sumidoku", "moku", "legado")
     }
@@ -157,12 +163,15 @@ fun BrowseScreen(
                 placeholder = { Text(strings.searchHint) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                shape = AkariDesignContract.SquareContainerShape,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("browse_search_input")
             )
             Button(
                 onClick = onSearch,
+                colors = akariButtonColors(),
+                shape = AkariDesignContract.SquareContainerShape,
                 modifier = Modifier.testTag("browse_search_button")
             ) {
                 Icon(Icons.Filled.Search, contentDescription = "Search")
@@ -187,9 +196,12 @@ fun BrowseScreen(
             }
             state.errorMessage != null && state.results.isEmpty() -> {
                 Card(
+                    shape = AkariDesignContract.SquareContainerShape,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer
                     ),
+                    border = akariCardBorder(MaterialTheme.colorScheme.error),
+                    elevation = akariFlatElevation(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(

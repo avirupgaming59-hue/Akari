@@ -92,9 +92,12 @@ fun MediaDetailScreen(
         readerViewModel.observeMediaAndChapters(mediaId)
     }
 
+    val tokens = com.akari.reader.ui.theme.LocalAkariDesignTokens.current
     Scaffold(
+        containerColor = tokens.colors.appBackground,
+        contentColor = tokens.colors.textColor,
         topBar = {
-            TopAppBar(
+            com.akari.reader.ui.components.AkariTopBar(
                 title = {
                     Text(
                         text = if (selectionMode) "${selectedChapterIds.size} selected" else (media?.title ?: "Details"),
@@ -309,8 +312,8 @@ fun MediaDetailScreen(
                 chapters.none { it.videoStreamUrl.isNotBlank() }
             ) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    com.akari.reader.ui.components.AkariSquareCard(
+                        containerColor = tokens.colors.secondarySurface,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -451,14 +454,13 @@ private fun ChapterRow(
     onToggleRead: () -> Unit,
     onDownload: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceContainerLow
-        ),
+    val tokens = com.akari.reader.ui.theme.LocalAkariDesignTokens.current
+    com.akari.reader.ui.components.AkariSquareCard(
+        containerColor = if (isSelected) tokens.colors.selectionColor else tokens.colors.cardBackground,
+        borderColor = if (isSelected) tokens.colors.primaryAccent else tokens.colors.borderColor,
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
             .testTag("chapter_row_${chapter.id}")
     ) {
         Row(

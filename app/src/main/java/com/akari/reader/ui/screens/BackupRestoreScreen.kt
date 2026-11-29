@@ -44,6 +44,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.akari.reader.ui.components.AkariSquareCard
+import com.akari.reader.ui.components.AkariTopBar
+import com.akari.reader.ui.theme.LocalAkariDesignTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,9 +80,12 @@ fun BackupRestoreScreen(
     val canExport = exportPassphrase.length >= 6 && exportPassphrase == confirmPassphrase && !isBusy
     val canRestore = restorePassphrase.length >= 6 && !isBusy
 
+    val tokens = LocalAkariDesignTokens.current
     Scaffold(
+        containerColor = tokens.colors.appBackground,
+        contentColor = tokens.colors.textColor,
         topBar = {
-            TopAppBar(
+            AkariTopBar(
                 title = { Text("Encrypted Backup & Restore") },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("backup_back_button")) {
@@ -100,8 +106,8 @@ fun BackupRestoreScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                AkariSquareCard(
+                    containerColor = tokens.colors.secondarySurface,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -127,8 +133,9 @@ fun BackupRestoreScreen(
 
             if (lastStatusMessage != null) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    AkariSquareCard(
+                        containerColor = tokens.colors.highlightColor,
+                        borderColor = tokens.colors.primaryAccent,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -142,10 +149,7 @@ fun BackupRestoreScreen(
             }
 
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.padding(14.dp)
@@ -200,10 +204,7 @@ fun BackupRestoreScreen(
             }
 
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.padding(14.dp)

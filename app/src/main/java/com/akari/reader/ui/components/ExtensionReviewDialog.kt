@@ -38,6 +38,7 @@ fun ExtensionReviewDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = com.akari.reader.ui.theme.AkariDesignContract.SquareContainerShape,
         icon = {
             Icon(
                 imageVector = Icons.Filled.Security,
@@ -66,10 +67,8 @@ fun ExtensionReviewDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ),
+                AkariSquareCard(
+                    containerColor = com.akari.reader.ui.theme.LocalAkariDesignTokens.current.colors.secondarySurface,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(

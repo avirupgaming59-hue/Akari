@@ -119,11 +119,31 @@ data class StreamCandidate(
     val isHls: Boolean = false
 )
 
+@Serializable
+data class AkariColorPalette(
+    val appBackgroundArgb: Long,
+    val mainSurfaceArgb: Long,
+    val secondarySurfaceArgb: Long,
+    val navigationBackgroundArgb: Long,
+    val topBarBackgroundArgb: Long,
+    val cardBackgroundArgb: Long,
+    val primaryAccentArgb: Long,
+    val secondaryAccentArgb: Long,
+    val buttonBackgroundArgb: Long,
+    val textColorArgb: Long,
+    val iconColorArgb: Long,
+    val borderColorArgb: Long,
+    val highlightColorArgb: Long,
+    val selectionColorArgb: Long
+)
+
+@Serializable
 data class ThemeCustomization(
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.AMOLED,
+    val presetId: String = "black_ebook",
     val accentColorArgb: Long = 0xFFD94436L,
-    val secondaryColorArgb: Long = 0xFF3E63DDL,
-    val cardCornerDp: Int = 16
+    val secondaryColorArgb: Long = 0xFF4C73F0L,
+    val customPalette: AkariColorPalette? = null
 )
 
 data class MangaPreferences(

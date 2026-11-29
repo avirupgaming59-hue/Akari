@@ -340,4 +340,47 @@ interface AkariDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTranslationMemoryList(items: List<TranslationMemoryEntity>)
+
+    // Universal Extension Engine, Dependency Cache & Preserved Repo Artifacts
+    @Query("SELECT * FROM universal_extensions ORDER BY updatedAt DESC, name ASC")
+    fun observeUniversalExtensions(): Flow<List<UniversalExtensionEntity>>
+
+    @Query("SELECT * FROM universal_extensions WHERE id = :id LIMIT 1")
+    fun observeUniversalExtensionById(id: String): Flow<UniversalExtensionEntity?>
+
+    @Query("SELECT * FROM universal_extensions WHERE id = :id LIMIT 1")
+    suspend fun getUniversalExtensionById(id: String): UniversalExtensionEntity?
+
+    @Query("SELECT * FROM universal_extensions ORDER BY updatedAt DESC")
+    suspend fun getAllUniversalExtensions(): List<UniversalExtensionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertUniversalExtension(extension: UniversalExtensionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertUniversalExtensions(extensions: List<UniversalExtensionEntity>)
+
+    @Query("DELETE FROM universal_extensions WHERE id = :id")
+    suspend fun deleteUniversalExtension(id: String)
+
+    @Query("SELECT * FROM dependency_cache WHERE extensionId = :extensionId ORDER BY updatedAt DESC")
+    fun observeDependenciesForExtension(extensionId: String): Flow<List<DependencyCacheEntity>>
+
+    @Query("SELECT * FROM dependency_cache WHERE extensionId = :extensionId")
+    suspend fun getDependenciesForExtension(extensionId: String): List<DependencyCacheEntity>
+
+    @Query("SELECT * FROM dependency_cache WHERE packageName = :packageName AND version = :version AND verified = 1 LIMIT 1")
+    suspend fun findCachedVerifiedDependency(packageName: String, version: String): DependencyCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDependencyCache(entry: DependencyCacheEntity)
+
+    @Query("DELETE FROM dependency_cache WHERE extensionId = :extensionId")
+    suspend fun deleteDependenciesForExtension(extensionId: String)
+
+    @Query("SELECT * FROM preserved_repo_artifacts ORDER BY createdAt DESC LIMIT 30")
+    fun observePreservedRepoArtifacts(): Flow<List<PreservedRepoArtifactEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPreservedRepoArtifact(artifact: PreservedRepoArtifactEntity)
 }

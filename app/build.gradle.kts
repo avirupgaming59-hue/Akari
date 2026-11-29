@@ -91,6 +91,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.androidx.security.crypto)
     implementation(libs.play.services.auth)
+    implementation(libs.rhino)
 
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.ai)

@@ -81,6 +81,10 @@ import com.akari.reader.core.model.ReaderPreferences
 import com.akari.reader.core.model.StoragePreferences
 import com.akari.reader.data.local.DownloadTaskEntity
 import com.akari.reader.localization.LocalAkariStrings
+import com.akari.reader.ui.components.AkariSquareCard
+import com.akari.reader.ui.components.AkariTopBar
+import com.akari.reader.ui.theme.AkariDesignContract
+import com.akari.reader.ui.theme.LocalAkariDesignTokens
 
 @Composable
 fun MoreScreen(
@@ -219,17 +223,13 @@ private fun MoreActionTile(
     highlighted: Boolean = false,
     onClick: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (highlighted) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            }
-        ),
+    val tokens = LocalAkariDesignTokens.current
+    AkariSquareCard(
+        containerColor = if (highlighted) tokens.colors.highlightColor else tokens.colors.cardBackground,
+        borderColor = if (highlighted) tokens.colors.primaryAccent else tokens.colors.borderColor,
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
             .testTag(tag)
     ) {
         Row(
@@ -243,9 +243,9 @@ private fun MoreActionTile(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (highlighted) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    tokens.colors.primaryAccent
                 } else {
-                    MaterialTheme.colorScheme.primary
+                    tokens.colors.iconColor
                 },
                 modifier = Modifier.size(26.dp)
             )
@@ -255,24 +255,25 @@ private fun MoreActionTile(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (highlighted) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        tokens.colors.onHighlight
                     } else {
-                        MaterialTheme.colorScheme.onSurface
+                        tokens.colors.textColor
                     }
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (highlighted) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        tokens.colors.onHighlight.copy(alpha = 0.8f)
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        tokens.colors.mutedText
                     }
                 )
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null
+                contentDescription = null,
+                tint = tokens.colors.iconColor
             )
         }
     }
@@ -296,9 +297,12 @@ fun DownloadsScreen(
     val context = LocalContext.current
     val strings = LocalAkariStrings.current
 
+    val tokens = LocalAkariDesignTokens.current
     Scaffold(
+        containerColor = tokens.colors.appBackground,
+        contentColor = tokens.colors.textColor,
         topBar = {
-            TopAppBar(
+            AkariTopBar(
                 title = { Text(strings.downloads) },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("downloads_back")) {
@@ -326,10 +330,7 @@ fun DownloadsScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(14.dp)
@@ -388,10 +389,7 @@ fun DownloadsScreen(
                 }
             } else {
                 items(downloads, key = { it.id }) { task ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(14.dp)
@@ -497,9 +495,12 @@ fun CoreSettingsScreen(
         mutableStateOf(storagePreferences.cloudLibraryOriginUrl)
     }
 
+    val tokens = LocalAkariDesignTokens.current
     Scaffold(
+        containerColor = tokens.colors.appBackground,
+        contentColor = tokens.colors.textColor,
         topBar = {
-            TopAppBar(
+            AkariTopBar(
                 title = { Text(strings.coreSettings) },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_button")) {
@@ -775,15 +776,18 @@ private fun SettingsSectionCard(
     title: String,
     content: @Composable () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    val tokens = LocalAkariDesignTokens.current
+    AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(16.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = tokens.colors.primaryAccent
+            )
             content()
         }
     }

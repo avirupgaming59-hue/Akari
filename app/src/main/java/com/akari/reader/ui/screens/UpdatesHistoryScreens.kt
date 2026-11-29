@@ -39,6 +39,9 @@ import com.akari.reader.core.model.MediaType
 import com.akari.reader.data.local.ChapterEntity
 import com.akari.reader.data.local.HistoryEntryEntity
 import com.akari.reader.localization.LocalAkariStrings
+import com.akari.reader.ui.components.AkariSquareCard
+import com.akari.reader.ui.theme.AkariDesignContract
+import com.akari.reader.ui.theme.LocalAkariDesignTokens
 import java.text.DateFormat
 import java.util.Date
 
@@ -88,13 +91,9 @@ fun UpdatesScreen(
                 contentPadding = PaddingValues(bottom = 100.dp)
             ) {
                 items(updates, key = { it.id }) { chapter ->
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenMedia(chapter.mediaId) }
+                    AkariSquareCard(
+                        onClick = { onOpenMedia(chapter.mediaId) },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -195,13 +194,9 @@ fun HistoryScreen(
                 contentPadding = PaddingValues(bottom = 100.dp)
             ) {
                 items(history, key = { it.mediaId }) { entry ->
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onResume(entry.mediaId, entry.chapterId, entry.mediaType) }
+                    AkariSquareCard(
+                        onClick = { onResume(entry.mediaId, entry.chapterId, entry.mediaType) },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -217,7 +212,7 @@ fun HistoryScreen(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .size(56.dp, 76.dp)
-                                        .clip(MaterialTheme.shapes.small)
+                                        .clip(AkariDesignContract.SquareContainerShape)
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
