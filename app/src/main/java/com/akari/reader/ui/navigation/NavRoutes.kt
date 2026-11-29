@@ -21,4 +21,7 @@ sealed interface AkariRoute {
     @Serializable data object LanguageManager : AkariRoute
     @Serializable data object CoreSettings : AkariRoute
     @Serializable data object BackupRestore : AkariRoute
+    @Serializable data object StorageManager : AkariRoute
+    @Serializable data object GoogleDrive : AkariRoute
+    @Serializable data object CloudLibraryWebView : AkariRoute
 }

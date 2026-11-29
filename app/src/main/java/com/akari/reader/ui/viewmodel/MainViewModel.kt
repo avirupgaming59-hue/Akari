@@ -458,7 +458,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 safTreeUri = treeUri.toString(),
                 safDisplayName = label
             )
-            prefs.updateStoragePreferences(updated)
+            prefs.updateStoragePreferences { updated }
             storageManager.ensureSafStructure(treeUri.toString())
             _storageReport.value = storageManager.inspectStorage(updated)
             _statusBanner.value = "SAF storage location linked: $label"
@@ -473,7 +473,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             val updated = current.copy(activeBackend = backend)
-            prefs.updateStoragePreferences(updated)
+            prefs.updateStoragePreferences { updated }
             _storageReport.value = storageManager.inspectStorage(updated)
         }
     }
@@ -641,6 +641,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _driveConnected.value = false
         _driveFiles.value = emptyList()
         _driveStatusMessage.value = "Disconnected from Google Drive. You may also revoke access at myaccount.google.com/permissions."
+    }
+
+    fun prepareDriveVideoStream(
+        fileId: String,
+        title: String,
+        onReady: (mediaId: String, chapterId: String) -> Unit
+    ) {
+        val mediaId = "drive_media_$fileId"
+        val chapterId = "drive_ep_$fileId"
+        viewModelScope.launch {
+            val existing = repository.observeMedia(mediaId).first()
+            if (existing == null) {
+                val item = MediaItemEntity(
+                    id = mediaId,
+                    title = title,
+                    author = "Google Drive",
+                    synopsis = "Authenticated private video streamed from Google Drive.",
+                    mediaType = MediaType.ANIME,
+                    sourceId = "source_google_drive",
+                    sourceName = "Google Drive",
+                    coverUrl = "",
+                    externalUrl = "drive://$fileId",
+                    inLibrary = false
+                )
+                val ep = ChapterEntity(
+                    id = chapterId,
+                    mediaId = mediaId,
+                    chapterNumber = 1f,
+                    title = title,
+                    videoStreamUrl = "drive://$fileId"
+                )
+                repository.importLocalMedia(item, listOf(ep))
+            }
+            onReady(mediaId, chapterId)
+        }
     }
 
     // Theme & Language settings

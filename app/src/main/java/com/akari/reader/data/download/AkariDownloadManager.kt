@@ -71,7 +71,7 @@ class AkariDownloadManager(
         }
 
         val storagePrefs = storagePrefsProvider()
-        if (storageManager.shouldWarnLowSpace(estimatedDownloadBytes = 25L * 1024L * 1024L, lowSpaceThresholdMb = storagePrefs.lowSpaceWarningMb)) {
+        if (storageManager.shouldWarnLowSpace(estimatedDownloadBytes = 25L * 1024L * 1024L, lowSpaceThresholdMb = storagePrefs.largeDownloadWarningMb)) {
             val task = DownloadTaskEntity(
                 id = "dl_${chapter.id}_${UUID.randomUUID().toString().take(6)}",
                 mediaId = media.id,
@@ -82,7 +82,7 @@ class AkariDownloadManager(
                 status = DownloadStatus.FAILED,
                 progressPercent = 0,
                 priority = priority,
-                errorMessage = "Insufficient free space (< ${storagePrefs.lowSpaceWarningMb} MB threshold). Free space in Storage Manager and retry."
+                errorMessage = "Insufficient free space (< ${storagePrefs.largeDownloadWarningMb} MB threshold). Free space in Storage Manager and retry."
             )
             dao.upsertDownload(task)
             return Result.failure(IllegalStateException(task.errorMessage))

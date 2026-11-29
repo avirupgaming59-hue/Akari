@@ -106,8 +106,8 @@ enum class DownloadStatus {
 
 @Serializable
 enum class StorageBackend(val label: String) {
-    INTERNAL_APP("Internal App Storage"),
-    SD_CARD_SAF("SD Card / External Folder (SAF)")
+    INTERNAL("Internal App Storage"),
+    EXTERNAL_SAF("SD Card / External Folder (SAF)")
 }
 
 @Serializable
@@ -115,7 +115,8 @@ data class StreamCandidate(
     val url: String,
     val label: String,
     val quality: String = "Auto",
-    val headersJson: String = "{}"
+    val headersJson: String = "{}",
+    val isHls: Boolean = false
 )
 
 data class ThemeCustomization(
@@ -181,8 +182,9 @@ data class DownloadPreferences(
 )
 
 data class StoragePreferences(
-    val backend: StorageBackend = StorageBackend.INTERNAL_APP,
-    val sdTreeUri: String = "",
+    val activeBackend: StorageBackend = StorageBackend.INTERNAL,
+    val safTreeUri: String = "",
+    val safDisplayName: String = "",
     val cacheCapMb: Int = 250,
     val largeDownloadWarningMb: Int = 150,
     val cloudLibraryOriginUrl: String = ""

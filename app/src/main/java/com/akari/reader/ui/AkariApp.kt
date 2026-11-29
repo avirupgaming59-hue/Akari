@@ -57,9 +57,11 @@ import com.akari.reader.ui.screens.AiWorkspaceScreen
 import com.akari.reader.ui.screens.AnimePlayerScreen
 import com.akari.reader.ui.screens.BackupRestoreScreen
 import com.akari.reader.ui.screens.BrowseScreen
+import com.akari.reader.ui.screens.CloudLibraryWebViewScreen
 import com.akari.reader.ui.screens.CoreSettingsScreen
 import com.akari.reader.ui.screens.DownloadsScreen
 import com.akari.reader.ui.screens.ExtensionsScreen
+import com.akari.reader.ui.screens.GoogleDriveScreen
 import com.akari.reader.ui.screens.HistoryScreen
 import com.akari.reader.ui.screens.LanguageManagerScreen
 import com.akari.reader.ui.screens.LibraryScreen
@@ -67,6 +69,7 @@ import com.akari.reader.ui.screens.MangaReaderScreen
 import com.akari.reader.ui.screens.MediaDetailScreen
 import com.akari.reader.ui.screens.MoreScreen
 import com.akari.reader.ui.screens.NovelReaderScreen
+import com.akari.reader.ui.screens.StorageManagerScreen
 import com.akari.reader.ui.screens.ThemeStudioScreen
 import com.akari.reader.ui.screens.UpdatesScreen
 import com.akari.reader.ui.theme.AkariTheme
@@ -85,6 +88,8 @@ private data class TopLevelTab(
 @Composable
 fun AkariApp(
     widthSizeClass: WindowWidthSizeClass,
+    isInPictureInPictureMode: Boolean = false,
+    onRequestPiP: () -> Boolean = { false },
     mainViewModel: MainViewModel = viewModel(),
     readerViewModel: ReaderViewModel = viewModel(),
     aiViewModel: AiWorkspaceViewModel = viewModel()
@@ -95,8 +100,11 @@ fun AkariApp(
     val customPacks by mainViewModel.customLanguagePacks.collectAsStateWithLifecycle()
     val floatingOrbEnabled by mainViewModel.floatingAiOrbEnabled.collectAsStateWithLifecycle()
     val readerPrefs by mainViewModel.readerPreferences.collectAsStateWithLifecycle()
+    val downloadPrefs by mainViewModel.downloadPreferences.collectAsStateWithLifecycle()
+    val storagePrefs by mainViewModel.storagePreferences.collectAsStateWithLifecycle()
 
     val libraryItems by mainViewModel.libraryItems.collectAsStateWithLifecycle()
+    val libraryCategories by mainViewModel.libraryCategories.collectAsStateWithLifecycle()
     val libraryUpdates by mainViewModel.libraryUpdates.collectAsStateWithLifecycle()
     val history by mainViewModel.historyEntries.collectAsStateWithLifecycle()
     val downloads by mainViewModel.downloads.collectAsStateWithLifecycle()
@@ -107,6 +115,7 @@ fun AkariApp(
     val exportedTsv by mainViewModel.exportedImmersionTsv.collectAsStateWithLifecycle()
     val backupBusy by mainViewModel.backupBusy.collectAsStateWithLifecycle()
     val backupStatus by mainViewModel.backupStatus.collectAsStateWithLifecycle()
+    val driveConnected by mainViewModel.driveConnected.collectAsStateWithLifecycle()
     val browseState by mainViewModel.browseState.collectAsStateWithLifecycle()
     val pendingReview by mainViewModel.pendingExtensionReview.collectAsStateWithLifecycle()
     val statusBanner by mainViewModel.statusBanner.collectAsStateWithLifecycle()
@@ -175,17 +184,19 @@ fun AkariApp(
         )
     }
 
-    val showPrimaryNav = currentDest?.let { dest ->
+    val showPrimaryNav = !isInPictureInPictureMode && (currentDest?.let { dest ->
         dest.hasRoute<AkariRoute.Library>() ||
             dest.hasRoute<AkariRoute.Updates>() ||
             dest.hasRoute<AkariRoute.History>() ||
             dest.hasRoute<AkariRoute.Browse>() ||
             dest.hasRoute<AkariRoute.More>()
-    } ?: true
+    } ?: true)
 
-    val showFloatingOrb = floatingOrbEnabled &&
+    val showFloatingOrb = !isInPictureInPictureMode &&
+        floatingOrbEnabled &&
         currentDest?.hasRoute<AkariRoute.AiWorkspace>() != true &&
-        currentDest?.hasRoute<AkariRoute.AnimePlayer>() != true
+        currentDest?.hasRoute<AkariRoute.AnimePlayer>() != true &&
+        currentDest?.hasRoute<AkariRoute.CloudLibraryWebView>() != true
 
     val useNavRail = widthSizeClass != WindowWidthSizeClass.Compact
 
@@ -289,6 +300,9 @@ fun AkariApp(
                             composable<AkariRoute.Library> {
                                 LibraryScreen(
                                     items = libraryItems,
+                                    categories = libraryCategories,
+                                    onCreateCategory = mainViewModel::createCategory,
+                                    onDeleteCategory = mainViewModel::deleteCategory,
                                     onMediaClick = { id -> navController.navigate(AkariRoute.MediaDetail(id)) },
                                     onNavigateBrowse = { navController.navigate(AkariRoute.Browse) },
                                     onImportLocalFile = ::launchSafImport
@@ -327,9 +341,13 @@ fun AkariApp(
                                     downloadsCount = downloads.size,
                                     extensionsCount = extensions.size + ecosystemSources.size,
                                     activeLanguageCode = activeLang,
+                                    driveConnected = driveConnected,
                                     onOpenDownloads = { navController.navigate(AkariRoute.Downloads) },
                                     onOpenExtensions = { navController.navigate(AkariRoute.Extensions) },
                                     onOpenAiWorkspace = { navController.navigate(AkariRoute.AiWorkspace) },
+                                    onOpenStorageManager = { navController.navigate(AkariRoute.StorageManager) },
+                                    onOpenGoogleDrive = { navController.navigate(AkariRoute.GoogleDrive) },
+                                    onOpenCloudWebView = { navController.navigate(AkariRoute.CloudLibraryWebView) },
                                     onOpenThemeStudio = { navController.navigate(AkariRoute.ThemeStudio) },
                                     onOpenLanguageManager = { navController.navigate(AkariRoute.LanguageManager) },
                                     onOpenBackupRestore = { navController.navigate(AkariRoute.BackupRestore) },
@@ -341,6 +359,7 @@ fun AkariApp(
                                 MediaDetailScreen(
                                     mediaId = route.mediaId,
                                     readerViewModel = readerViewModel,
+                                    availableCategories = libraryCategories.map { it.name }.ifEmpty { listOf("Default") },
                                     onBack = { navController.popBackStack() },
                                     onToggleLibrary = mainViewModel::toggleLibrary,
                                     onOpenChapter = ::openChapter
@@ -392,6 +411,9 @@ fun AkariApp(
                                     mediaId = route.mediaId,
                                     chapterId = route.chapterId,
                                     readerViewModel = readerViewModel,
+                                    isInPictureInPictureMode = isInPictureInPictureMode,
+                                    onRequestPiP = onRequestPiP,
+                                    onOpenGoogleDrive = { navController.navigate(AkariRoute.GoogleDrive) },
                                     onBack = { navController.popBackStack() },
                                     onNavigateEpisode = { nextId ->
                                         navController.navigate(AkariRoute.AnimePlayer(route.mediaId, nextId)) {
@@ -405,9 +427,16 @@ fun AkariApp(
                             composable<AkariRoute.Downloads> {
                                 DownloadsScreen(
                                     downloads = downloads,
+                                    downloadPreferences = downloadPrefs,
                                     onBack = { navController.popBackStack() },
+                                    onPauseTask = mainViewModel::pauseDownload,
+                                    onResumeTask = mainViewModel::resumeDownload,
+                                    onCancelTask = mainViewModel::cancelDownload,
+                                    onRetryTask = mainViewModel::retryDownload,
+                                    onBoostPriority = mainViewModel::setDownloadPriority,
                                     onDeleteTask = mainViewModel::deleteDownload,
-                                    onClearCompleted = mainViewModel::clearCompletedDownloads
+                                    onClearCompleted = mainViewModel::clearCompletedDownloads,
+                                    onUpdateDownloadPrefs = mainViewModel::updateDownloadPreferences
                                 )
                             }
                             composable<AkariRoute.Extensions> {
@@ -464,8 +493,19 @@ fun AkariApp(
                                 CoreSettingsScreen(
                                     floatingAiOrbEnabled = floatingOrbEnabled,
                                     readerPreferences = readerPrefs,
+                                    storagePreferences = storagePrefs,
                                     onToggleFloatingOrb = mainViewModel::setFloatingAiOrbEnabled,
                                     onSetMangaReaderMode = mainViewModel::setMangaReaderMode,
+                                    onUpdateMangaPrefs = mainViewModel::updateMangaPreferences,
+                                    onUpdateNovelPrefs = mainViewModel::updateNovelPreferences,
+                                    onResetNovelPrefs = mainViewModel::resetNovelPreferences,
+                                    onUpdateAnimePrefs = mainViewModel::updateAnimePreferences,
+                                    onUpdateDownloadPrefs = mainViewModel::updateDownloadPreferences,
+                                    onUpdateStoragePrefs = mainViewModel::updateStoragePreferences,
+                                    onSaveCloudUrl = { url -> mainViewModel.setCloudLibrarySettings(url, "") },
+                                    onOpenStorageManager = { navController.navigate(AkariRoute.StorageManager) },
+                                    onOpenGoogleDrive = { navController.navigate(AkariRoute.GoogleDrive) },
+                                    onOpenBackupRestore = { navController.navigate(AkariRoute.BackupRestore) },
                                     onBack = { navController.popBackStack() }
                                 )
                             }
@@ -475,6 +515,29 @@ fun AkariApp(
                                     lastStatusMessage = backupStatus,
                                     onExportEncryptedBackup = mainViewModel::exportEncryptedBackup,
                                     onRestoreEncryptedBackup = mainViewModel::restoreEncryptedBackup,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable<AkariRoute.StorageManager> {
+                                StorageManagerScreen(
+                                    mainViewModel = mainViewModel,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable<AkariRoute.GoogleDrive> {
+                                GoogleDriveScreen(
+                                    mainViewModel = mainViewModel,
+                                    onStreamDriveVideo = { fileId, title ->
+                                        mainViewModel.prepareDriveVideoStream(fileId, title) { mId, cId ->
+                                            navController.navigate(AkariRoute.AnimePlayer(mId, cId))
+                                        }
+                                    },
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable<AkariRoute.CloudLibraryWebView> {
+                                CloudLibraryWebViewScreen(
+                                    mainViewModel = mainViewModel,
                                     onBack = { navController.popBackStack() }
                                 )
                             }

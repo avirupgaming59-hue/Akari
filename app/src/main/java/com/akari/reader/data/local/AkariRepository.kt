@@ -2,6 +2,7 @@ package com.akari.reader.data.local
 
 import com.akari.reader.core.model.AiConversationTurn
 import com.akari.reader.core.model.AiProviderType
+import com.akari.reader.core.model.DownloadStatus
 import com.akari.reader.core.model.ExtensionManifest
 import com.akari.reader.core.model.ExtensionPermission
 import com.akari.reader.core.model.MediaType

@@ -2,6 +2,7 @@ package com.akari.reader.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,14 +19,24 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,7 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.akari.reader.R
+import com.akari.reader.core.model.LibrarySort
 import com.akari.reader.core.model.MediaType
+import com.akari.reader.data.local.LibraryCategoryEntity
 import com.akari.reader.data.local.MediaItemEntity
 import com.akari.reader.localization.LocalAkariStrings
 import com.akari.reader.ui.components.MediaGridCard
@@ -58,6 +71,9 @@ import com.akari.reader.ui.components.MediaGridCard
 @Composable
 fun LibraryScreen(
     items: List<MediaItemEntity>,
+    categories: List<LibraryCategoryEntity> = emptyList(),
+    onCreateCategory: (String) -> Unit = {},
+    onDeleteCategory: (String) -> Unit = {},
     onMediaClick: (String) -> Unit,
     onNavigateBrowse: () -> Unit,
     onImportLocalFile: () -> Unit,
@@ -65,14 +81,31 @@ fun LibraryScreen(
 ) {
     val strings = LocalAkariStrings.current
     var selectedType by remember { mutableStateOf<MediaType?>(null) }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var favoritesOnly by remember { mutableStateOf(false) }
+    var unreadOnly by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf(LibrarySort.LAST_READ) }
+    var showSortMenu by remember { mutableStateOf(false) }
+    var showManageCategories by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
-    val filtered = remember(items, selectedType, searchQuery) {
-        items.filter { item ->
+    val filtered = remember(items, selectedType, selectedCategory, favoritesOnly, unreadOnly, sortMode, searchQuery) {
+        val base = items.filter { item ->
+            val cats = item.categoriesCsv.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                .ifEmpty { listOf(item.category) }
             (selectedType == null || item.mediaType == selectedType) &&
+                (selectedCategory == null || selectedCategory in cats) &&
+                (!favoritesOnly || item.isFavorite) &&
+                (!unreadOnly || item.unreadCount > 0) &&
                 (searchQuery.isBlank() ||
                     item.title.contains(searchQuery, ignoreCase = true) ||
                     item.author.contains(searchQuery, ignoreCase = true))
+        }
+        when (sortMode) {
+            LibrarySort.LAST_READ -> base.sortedByDescending { it.lastReadAt }
+            LibrarySort.ALPHABETICAL -> base.sortedBy { it.title.lowercase() }
+            LibrarySort.UNREAD_COUNT -> base.sortedByDescending { it.unreadCount }
+            LibrarySort.DATE_ADDED -> base.sortedByDescending { it.addedAt }
         }
     }
 
@@ -92,21 +125,42 @@ fun LibraryScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
-            OutlinedButton(
-                onClick = onImportLocalFile,
-                modifier = Modifier.testTag("library_import_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.FileOpen,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.size(6.dp))
-                Text(strings.importLocal)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box {
+                    IconButton(onClick = { showSortMenu = true }, modifier = Modifier.testTag("library_sort_button")) {
+                        Icon(Icons.Filled.Sort, contentDescription = "Sort library")
+                    }
+                    DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                        LibrarySort.entries.forEach { sort ->
+                            DropdownMenuItem(
+                                text = { Text(if (sortMode == sort) "✓ ${sort.label}" else sort.label) },
+                                onClick = {
+                                    sortMode = sort
+                                    showSortMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+                IconButton(onClick = { showManageCategories = true }, modifier = Modifier.testTag("library_categories_button")) {
+                    Icon(Icons.Filled.Category, contentDescription = "Manage categories")
+                }
+                OutlinedButton(
+                    onClick = onImportLocalFile,
+                    modifier = Modifier.testTag("library_import_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.FileOpen,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Text(strings.importLocal)
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         OutlinedTextField(
             value = searchQuery,
@@ -127,7 +181,7 @@ fun LibraryScreen(
                 .testTag("library_search_input")
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -165,6 +219,44 @@ fun LibraryScreen(
                     modifier = Modifier.testTag("filter_anime")
                 )
             }
+            item {
+                FilterChip(
+                    selected = favoritesOnly,
+                    onClick = { favoritesOnly = !favoritesOnly },
+                    leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text("Favorites") }
+                )
+            }
+            item {
+                FilterChip(
+                    selected = unreadOnly,
+                    onClick = { unreadOnly = !unreadOnly },
+                    label = { Text("Unread") }
+                )
+            }
+        }
+
+        if (categories.size > 1) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                FilterChip(
+                    selected = selectedCategory == null,
+                    onClick = { selectedCategory = null },
+                    label = { Text("All Categories") }
+                )
+                categories.forEach { cat ->
+                    FilterChip(
+                        selected = selectedCategory == cat.name,
+                        onClick = { selectedCategory = if (selectedCategory == cat.name) null else cat.name },
+                        label = { Text(cat.name) }
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -198,6 +290,56 @@ fun LibraryScreen(
             }
         }
     }
+
+    if (showManageCategories) {
+        var newCat by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showManageCategories = false },
+            title = { Text("Library Categories") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = newCat,
+                            onValueChange = { newCat = it },
+                            label = { Text("Category Name") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                if (newCat.isNotBlank()) {
+                                    onCreateCategory(newCat)
+                                    newCat = ""
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = "Create category")
+                        }
+                    }
+                    categories.forEach { cat ->
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(cat.name, style = MaterialTheme.typography.bodyLarge)
+                            if (cat.name != "Default") {
+                                IconButton(onClick = { onDeleteCategory(cat.name) }) {
+                                    Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete ${cat.name}")
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showManageCategories = false }) {
+                    Text("Done")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -210,7 +352,7 @@ private fun AkariHeroBanner(totalCount: Int) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(126.dp)
+                .height(112.dp)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_akari_hero_1795873702535),
@@ -242,7 +384,7 @@ private fun AkariHeroBanner(totalCount: Int) {
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "$totalCount saved titles across Manga, Novels & Anime",
+                    text = "$totalCount saved titles",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.88f)
                 )

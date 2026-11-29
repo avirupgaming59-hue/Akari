@@ -95,6 +95,7 @@ class PreferencesRepository(private val context: Context) {
         val DL_SKIP_DUPLICATES = booleanPreferencesKey("dl_skip_duplicates")
         val STORAGE_BACKEND = stringPreferencesKey("storage_backend")
         val STORAGE_SD_TREE_URI = stringPreferencesKey("storage_sd_tree_uri")
+        val STORAGE_SAF_DISPLAY_NAME = stringPreferencesKey("storage_saf_display_name")
         val STORAGE_CACHE_CAP_MB = intPreferencesKey("storage_cache_cap_mb")
         val STORAGE_LARGE_WARN_MB = intPreferencesKey("storage_large_warn_mb")
         val CLOUD_ORIGIN_URL = stringPreferencesKey("cloud_origin_url")
@@ -197,15 +198,22 @@ class PreferencesRepository(private val context: Context) {
                 skipDuplicates = prefs[Keys.DL_SKIP_DUPLICATES] ?: true
             ),
             storage = StoragePreferences(
-                backend = prefs[Keys.STORAGE_BACKEND]?.let { runCatching { StorageBackend.valueOf(it) }.getOrNull() }
-                    ?: StorageBackend.INTERNAL_APP,
-                sdTreeUri = prefs[Keys.STORAGE_SD_TREE_URI] ?: "",
+                activeBackend = prefs[Keys.STORAGE_BACKEND]?.let { runCatching { StorageBackend.valueOf(it) }.getOrNull() }
+                    ?: StorageBackend.INTERNAL,
+                safTreeUri = prefs[Keys.STORAGE_SD_TREE_URI] ?: "",
+                safDisplayName = prefs[Keys.STORAGE_SAF_DISPLAY_NAME] ?: "",
                 cacheCapMb = (prefs[Keys.STORAGE_CACHE_CAP_MB] ?: 250).coerceIn(50, 2048),
                 largeDownloadWarningMb = (prefs[Keys.STORAGE_LARGE_WARN_MB] ?: 150).coerceIn(25, 2000),
                 cloudLibraryOriginUrl = prefs[Keys.CLOUD_ORIGIN_URL] ?: ""
             )
         )
     }
+
+    val mangaPreferences: Flow<MangaPreferences> = readerPreferences.map { it.manga }
+    val novelPreferences: Flow<NovelPreferences> = readerPreferences.map { it.novel }
+    val animePreferences: Flow<AnimePreferences> = readerPreferences.map { it.anime }
+    val downloadPreferences: Flow<DownloadPreferences> = readerPreferences.map { it.downloads }
+    val storagePreferences: Flow<StoragePreferences> = readerPreferences.map { it.storage }
 
     val aiTargetLanguage: Flow<String> = context.akariDataStore.data.map { prefs ->
         prefs[Keys.AI_TARGET_LANG] ?: "bn"
@@ -341,12 +349,17 @@ class PreferencesRepository(private val context: Context) {
         val current = readerPreferences.first().storage
         val next = transform(current)
         context.akariDataStore.edit {
-            it[Keys.STORAGE_BACKEND] = next.backend.name
-            it[Keys.STORAGE_SD_TREE_URI] = next.sdTreeUri
+            it[Keys.STORAGE_BACKEND] = next.activeBackend.name
+            it[Keys.STORAGE_SD_TREE_URI] = next.safTreeUri
+            it[Keys.STORAGE_SAF_DISPLAY_NAME] = next.safDisplayName
             it[Keys.STORAGE_CACHE_CAP_MB] = next.cacheCapMb.coerceIn(50, 2048)
             it[Keys.STORAGE_LARGE_WARN_MB] = next.largeDownloadWarningMb.coerceIn(25, 2000)
             it[Keys.CLOUD_ORIGIN_URL] = next.cloudLibraryOriginUrl.trim()
         }
+    }
+
+    suspend fun setCloudLibrarySettings(baseUrl: String, authHeader: String = "") {
+        updateStoragePreferences { it.copy(cloudLibraryOriginUrl = baseUrl.trim()) }
     }
 
     suspend fun setAiTranslationSettings(targetLang: String, style: TranslationStyle) {
