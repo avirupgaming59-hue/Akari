@@ -1,4 +1,4 @@
-# AKARI (আকারি)
+# AKARI 
 
 **AKARI** is a unified Android reading, media discovery, and AI-assisted translation app built with **Kotlin**, **Jetpack Compose**, and **Material Design 3** for Android 11+ (API 30+).
 
