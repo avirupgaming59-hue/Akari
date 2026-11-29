@@ -27,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowStatFs
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
@@ -45,6 +46,8 @@ class StorageAndDownloadTest {
             .build()
         server = MockWebServer()
         server.start()
+        val akariRoot = AkariStorageManager(context).ensureInternalStructure()
+        ShadowStatFs.registerStats(akariRoot.absolutePath, 1024 * 1024, 512 * 1024, 512 * 1024)
     }
 
     @After

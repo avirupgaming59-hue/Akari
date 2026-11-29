@@ -27,6 +27,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
@@ -329,43 +330,41 @@ class GeminiProvider(
 
         var emittedAny = false
         var shouldFallbackUnary = false
-        withContext(Dispatchers.IO) {
-            client.newCall(sseReq).execute().use { resp ->
-                val contentType = resp.header("Content-Type").orEmpty()
-                if (!resp.isSuccessful) {
-                    val errBody = resp.body?.string().orEmpty()
-                    if (resp.code == 404 || resp.code == 405 || resp.code == 501) {
-                        shouldFallbackUnary = true
-                    } else {
-                        throw IllegalStateException(AiSecretSanitizer.formatHttpError("Custom Gemini", resp.code, errBody, apiKey))
-                    }
-                } else if (!contentType.contains("text/event-stream", ignoreCase = true)) {
-                    val unaryBody = resp.body?.string().orEmpty()
-                    val text = extractGeminiCandidateText(unaryBody)
-                    if (text.isNotBlank()) {
-                        emittedAny = true
-                        emit(text)
-                    } else {
-                        shouldFallbackUnary = true
-                    }
+        client.newCall(sseReq).execute().use { resp ->
+            val contentType = resp.header("Content-Type").orEmpty()
+            if (!resp.isSuccessful) {
+                val errBody = resp.body?.string().orEmpty()
+                if (resp.code == 404 || resp.code == 405 || resp.code == 501) {
+                    shouldFallbackUnary = true
                 } else {
-                    val source = resp.body?.source()
-                    if (source != null) {
-                        val acc = StringBuilder()
-                        readSseDataEvents(source) { data ->
-                            currentCoroutineContext().ensureActive()
-                            val chunkText = extractGeminiCandidateText(data)
-                            if (chunkText.isNotEmpty()) {
-                                // Handle both incremental chunks and cumulative snapshots safely.
-                                if (acc.isNotEmpty() && chunkText.startsWith(acc.toString())) {
-                                    acc.clear()
-                                    acc.append(chunkText)
-                                } else {
-                                    acc.append(chunkText)
-                                }
-                                emittedAny = true
-                                emit(acc.toString())
+                    throw IllegalStateException(AiSecretSanitizer.formatHttpError("Custom Gemini", resp.code, errBody, apiKey))
+                }
+            } else if (!contentType.contains("text/event-stream", ignoreCase = true)) {
+                val unaryBody = resp.body?.string().orEmpty()
+                val text = extractGeminiCandidateText(unaryBody)
+                if (text.isNotBlank()) {
+                    emittedAny = true
+                    emit(text)
+                } else {
+                    shouldFallbackUnary = true
+                }
+            } else {
+                val source = resp.body?.source()
+                if (source != null) {
+                    val acc = StringBuilder()
+                    readSseDataEvents(source) { data ->
+                        currentCoroutineContext().ensureActive()
+                        val chunkText = extractGeminiCandidateText(data)
+                        if (chunkText.isNotEmpty()) {
+                            // Handle both incremental chunks and cumulative snapshots safely.
+                            if (acc.isNotEmpty() && chunkText.startsWith(acc.toString())) {
+                                acc.clear()
+                                acc.append(chunkText)
+                            } else {
+                                acc.append(chunkText)
                             }
+                            emittedAny = true
+                            emit(acc.toString())
                         }
                     }
                 }
@@ -377,7 +376,7 @@ class GeminiProvider(
         } else if (!emittedAny) {
             throw IllegalStateException("Custom Gemini returned an empty response or was filtered by safety policy.")
         }
-    }
+    }.flowOn(Dispatchers.IO)
 
     override suspend fun generateVisionText(
         provider: AiProviderEntity,
@@ -570,38 +569,36 @@ class CustomApiProvider(
 
         var emittedAny = false
         var fallbackUnary = false
-        withContext(Dispatchers.IO) {
-            client.newCall(req).execute().use { resp ->
-                val contentType = resp.header("Content-Type").orEmpty()
-                if (!resp.isSuccessful) {
-                    val err = resp.body?.string().orEmpty()
-                    if (resp.code == 400 && err.contains("stream", ignoreCase = true)) {
-                        fallbackUnary = true
-                    } else {
-                        throw IllegalStateException(AiSecretSanitizer.formatHttpError("Custom OpenAI", resp.code, err, apiKey))
-                    }
-                } else if (!contentType.contains("text/event-stream", ignoreCase = true)) {
-                    val raw = resp.body?.string().orEmpty()
-                    val text = extractOpenAiMessageText(raw)
-                    if (text.isNotBlank()) {
-                        emittedAny = true
-                        emit(text)
-                    } else {
-                        fallbackUnary = true
-                    }
+        client.newCall(req).execute().use { resp ->
+            val contentType = resp.header("Content-Type").orEmpty()
+            if (!resp.isSuccessful) {
+                val err = resp.body?.string().orEmpty()
+                if (resp.code == 400 && err.contains("stream", ignoreCase = true)) {
+                    fallbackUnary = true
                 } else {
-                    val source = resp.body?.source()
-                    if (source != null) {
-                        val acc = StringBuilder()
-                        readSseDataEvents(source) { data ->
-                            currentCoroutineContext().ensureActive()
-                            if (data == "[DONE]") return@readSseDataEvents
-                            val delta = extractOpenAiDeltaText(data)
-                            if (delta.isNotEmpty()) {
-                                acc.append(delta)
-                                emittedAny = true
-                                emit(acc.toString())
-                            }
+                    throw IllegalStateException(AiSecretSanitizer.formatHttpError("Custom OpenAI", resp.code, err, apiKey))
+                }
+            } else if (!contentType.contains("text/event-stream", ignoreCase = true)) {
+                val raw = resp.body?.string().orEmpty()
+                val text = extractOpenAiMessageText(raw)
+                if (text.isNotBlank()) {
+                    emittedAny = true
+                    emit(text)
+                } else {
+                    fallbackUnary = true
+                }
+            } else {
+                val source = resp.body?.source()
+                if (source != null) {
+                    val acc = StringBuilder()
+                    readSseDataEvents(source) { data ->
+                        currentCoroutineContext().ensureActive()
+                        if (data == "[DONE]") return@readSseDataEvents
+                        val delta = extractOpenAiDeltaText(data)
+                        if (delta.isNotEmpty()) {
+                            acc.append(delta)
+                            emittedAny = true
+                            emit(acc.toString())
                         }
                     }
                 }
@@ -616,7 +613,7 @@ class CustomApiProvider(
         } else if (!emittedAny) {
             throw IllegalStateException("Custom OpenAI endpoint returned an empty response.")
         }
-    }
+    }.flowOn(Dispatchers.IO)
 
     override suspend fun generateVisionText(
         provider: AiProviderEntity,

@@ -234,6 +234,6 @@ class AiSystemTest {
         vm.runMangaPageOcrTranslation(null)
         val state = vm.readerOverlayState.value
         assertTrue(state is AiUiState.Error)
-        assertTrue((state as AiUiState.Error).message.contains("decode", ignoreCase = true))
+        assertTrue((state as AiUiState.Error).message.contains("bitmap", ignoreCase = true))
     }
 }
