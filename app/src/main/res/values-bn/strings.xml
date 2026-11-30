@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_home">হোম</string>
+    <string name="nav_manga">মাঙ্গা</string>
+    <string name="nav_novels">উপন্যাস</string>
+    <string name="nav_anime">অ্যানিমে</string>
+    <string name="nav_more">আরও</string>
+
+    <string name="hub_title">AKARI ফিচার হাব</string>
+    <string name="hub_search_hint">টুল, এআই, ব্রাউজার, ক্লাউড খুঁজুন…</string>
+    <string name="hub_cat_browser">ব্রাউজার ও ওয়েব</string>
+    <string name="hub_cat_ai">এআই সেন্টার</string>
+    <string name="hub_cat_cloud">ক্লাউড ও ডেভেলপমেন্ট</string>
+    <string name="hub_cat_extensions">এক্সটেনশন ও সোর্স</string>
+    <string name="hub_cat_data">ডেটা ও ইউটিলিটি</string>
+
+    <string name="action_import_saf">ফাইল থেকে ইম্পোর্ট (SAF)</string>
+    <string name="action_add_sample">লোকাল এন্ট্রি তৈরি করুন</string>
+    <string name="action_backup_create">এনক্রিপ্টেড ব্যাকআপ তৈরি করুন</string>
+    <string name="action_backup_restore">এনক্রিপ্টেড ব্যাকআপ রিস্টোর করুন</string>
+    <string name="offline_mode_badge">লোকাল-ফার্স্ট মোড</string>
+    <string name="cloud_consent_required">ক্লাউড এআই-তে পেজ পাঠানোর আগে আপনার অনুমতি প্রয়োজন।</string>
+</resources>
