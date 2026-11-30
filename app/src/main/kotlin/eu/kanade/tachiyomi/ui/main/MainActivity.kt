@@ -56,7 +56,10 @@ import akari.feature.aiworkspace.AIWorkspaceScreen
 import akari.feature.aiworkspace.AIWorkspaceViewModel
 import akari.feature.cloudbackup.BackupAndSyncScreen
 import akari.feature.cloudbackup.CloudRuntimeScreen
+import akari.feature.extensionbuilder.EcosystemManagerScreen
 import akari.feature.extensionbuilder.ExtensionBuilderScreen
+import akari.feature.extensionbuilder.RuntimeManagerScreen
+import akari.feature.extensionbuilder.SourceCatalogBrowserScreen
 import akari.feature.mangaocr.MangaOcrStudioScreen
 import akari.feature.readers.AnimePlayerScreen
 import akari.feature.readers.MangaReaderScreen
@@ -69,11 +72,15 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.hub.FloatingFeatureHub
 import eu.kanade.tachiyomi.ui.hub.HubDestinationId
 import eu.kanade.tachiyomi.ui.screens.AISettingsScreen
+import eu.kanade.tachiyomi.ui.screens.DiagnosticsScreen
+import eu.kanade.tachiyomi.ui.screens.DownloadsAndTrackingScreen
 import eu.kanade.tachiyomi.ui.screens.HistoryBookmarksScreen
 import eu.kanade.tachiyomi.ui.screens.HomeTab
 import eu.kanade.tachiyomi.ui.screens.MediaLibraryTab
 import eu.kanade.tachiyomi.ui.screens.MoreTab
 import eu.kanade.tachiyomi.ui.screens.PrivacyDashboardScreen
+import eu.kanade.tachiyomi.ui.screens.SourceHealthAndRepoScreen
+import eu.kanade.tachiyomi.ui.screens.WorkspaceAndTerminalScreen
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -84,7 +91,19 @@ import kotlinx.serialization.Serializable
 @Serializable data object RouteMore
 @Serializable data object RouteAIWorkspace
 @Serializable data class RouteBrowser(val initialUrl: String = "https://en.wikipedia.org/wiki/Manga")
-@Serializable data class RouteExtensionBuilder(val initialUrl: String = "https://example.org/manga", val selectors: String = "")
+@Serializable data class RouteExtensionBuilder(
+    val initialUrl: String = "https://example.org/manga",
+    val selectors: String = "",
+    val ecosystemId: String = "AKARI_JS",
+    val initialTab: Int = 0,
+)
+@Serializable data object RouteEcosystemManager
+@Serializable data object RouteRuntimeManager
+@Serializable data class RouteSourceCatalog(val extensionId: String, val mediaTypeName: String)
+@Serializable data object RouteSourceHealth
+@Serializable data class RouteWorkspaceTerminal(val startTerminal: Boolean = false)
+@Serializable data class RouteDownloadsTracking(val startTracking: Boolean = false)
+@Serializable data object RouteDiagnostics
 @Serializable data object RouteMangaOcr
 @Serializable data object RouteBackupSync
 @Serializable data object RouteCloudRuntime
@@ -201,6 +220,10 @@ private fun AkariRootShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route.orEmpty()
 
+    LaunchedEffect(Unit) {
+        graph.extensionRuntimeManager.seedRequiredRuntimes()
+    }
+
     val isPrimaryDestination = PrimaryTab.entries.any { currentRoute.startsWith(it.routeClassName) }
     val isImmersiveReader = currentRoute.contains("RouteMangaReader") ||
         currentRoute.contains("RouteNovelReader") ||
@@ -247,7 +270,14 @@ private fun AkariRootShell(
                         mediaType = MediaType.MANGA,
                         libraryRepository = graph.mangaRepository,
                         progressRepository = graph.readingProgressRepository,
+                        runtimeManager = graph.extensionRuntimeManager,
                         onOpenReader = ::openMediaViewer,
+                        onSelectExtension = { ext ->
+                            navController.navigate(RouteSourceCatalog(ext.id, MediaType.MANGA.name))
+                        },
+                        onOpenEcosystemManager = { navController.navigate(RouteEcosystemManager) },
+                        onOpenExtensionManager = { navController.navigate(RouteExtensionBuilder(initialTab = 2)) },
+                        onOpenRuntimeManager = { navController.navigate(RouteRuntimeManager) },
                     )
                 }
                 composable<RouteNovels> {
@@ -255,7 +285,14 @@ private fun AkariRootShell(
                         mediaType = MediaType.NOVEL,
                         libraryRepository = graph.novelRepository,
                         progressRepository = graph.readingProgressRepository,
+                        runtimeManager = graph.extensionRuntimeManager,
                         onOpenReader = ::openMediaViewer,
+                        onSelectExtension = { ext ->
+                            navController.navigate(RouteSourceCatalog(ext.id, MediaType.NOVEL.name))
+                        },
+                        onOpenEcosystemManager = { navController.navigate(RouteEcosystemManager) },
+                        onOpenExtensionManager = { navController.navigate(RouteExtensionBuilder(initialTab = 2)) },
+                        onOpenRuntimeManager = { navController.navigate(RouteRuntimeManager) },
                     )
                 }
                 composable<RouteAnime> {
@@ -263,7 +300,14 @@ private fun AkariRootShell(
                         mediaType = MediaType.ANIME,
                         libraryRepository = graph.animeRepository,
                         progressRepository = graph.readingProgressRepository,
+                        runtimeManager = graph.extensionRuntimeManager,
                         onOpenReader = ::openMediaViewer,
+                        onSelectExtension = { ext ->
+                            navController.navigate(RouteSourceCatalog(ext.id, MediaType.ANIME.name))
+                        },
+                        onOpenEcosystemManager = { navController.navigate(RouteEcosystemManager) },
+                        onOpenExtensionManager = { navController.navigate(RouteExtensionBuilder(initialTab = 2)) },
+                        onOpenRuntimeManager = { navController.navigate(RouteRuntimeManager) },
                     )
                 }
                 composable<RouteMore> {
@@ -273,11 +317,15 @@ private fun AkariRootShell(
                         onOpenAiWorkspace = { navController.navigate(RouteAIWorkspace) },
                         onOpenAiSettings = { navController.navigate(RouteAISettings) },
                         onOpenOcrStudio = { navController.navigate(RouteMangaOcr) },
+                        onOpenEcosystemManager = { navController.navigate(RouteEcosystemManager) },
+                        onOpenRuntimeManager = { navController.navigate(RouteRuntimeManager) },
                         onOpenExtensionBuilder = { navController.navigate(RouteExtensionBuilder()) },
                         onOpenBackupAndSync = { navController.navigate(RouteBackupSync) },
                         onOpenCloudRuntime = { navController.navigate(RouteCloudRuntime) },
+                        onOpenDownloadsTracking = { navController.navigate(RouteDownloadsTracking()) },
                         onOpenPrivacyDashboard = { navController.navigate(RoutePrivacy) },
                         onOpenHistoryBookmarks = { navController.navigate(RouteHistoryBookmarks) },
+                        onOpenDiagnostics = { navController.navigate(RouteDiagnostics) },
                     )
                 }
                 composable<RouteAIWorkspace> {
@@ -295,7 +343,7 @@ private fun AkariRootShell(
                         initialUrl = args.initialUrl,
                         onNavigateBack = { navController.popBackStack() },
                         onSendToExtensionBuilder = { url, summary ->
-                            navController.navigate(RouteExtensionBuilder(url, summary))
+                            navController.navigate(RouteExtensionBuilder(initialUrl = url, selectors = summary))
                         },
                     )
                 }
@@ -304,9 +352,90 @@ private fun AkariRootShell(
                     ExtensionBuilderScreen(
                         aiEngine = graph.aiExecutionEngine,
                         extensionRepository = graph.extensionRepository,
+                        webAnalyzer = graph.webIntelligenceAnalyzer,
+                        runtimeManager = graph.extensionRuntimeManager,
                         initialUrl = args.initialUrl,
                         initialSelectors = args.selectors,
+                        initialEcosystemId = args.ecosystemId,
+                        initialTab = args.initialTab,
                         onNavigateBack = { navController.popBackStack() },
+                        onOpenEcosystemManager = { navController.navigate(RouteEcosystemManager) },
+                    )
+                }
+                composable<RouteEcosystemManager> {
+                    EcosystemManagerScreen(
+                        ecosystemStateRepository = graph.ecosystemStateRepository,
+                        extensionRepository = graph.extensionRepository,
+                        runtimeManager = graph.extensionRuntimeManager,
+                        onNavigateBack = { navController.popBackStack() },
+                        onOpenRuntimeManager = { navController.navigate(RouteRuntimeManager) },
+                        onOpenExtensionBuilder = { url, ecoId ->
+                            navController.navigate(RouteExtensionBuilder(initialUrl = url, ecosystemId = ecoId))
+                        },
+                    )
+                }
+                composable<RouteRuntimeManager> {
+                    RuntimeManagerScreen(
+                        runtimeManager = graph.extensionRuntimeManager,
+                        onNavigateBack = { navController.popBackStack() },
+                    )
+                }
+                composable<RouteSourceCatalog> { entry ->
+                    val args = entry.toRoute<RouteSourceCatalog>()
+                    val mediaType = runCatching { MediaType.valueOf(args.mediaTypeName) }.getOrDefault(MediaType.MANGA)
+                    SourceCatalogBrowserScreen(
+                        extensionId = args.extensionId,
+                        mediaType = mediaType,
+                        runtimeManager = graph.extensionRuntimeManager,
+                        libraryRepository = graph.libraryRepository,
+                        onNavigateBack = { navController.popBackStack() },
+                        onOpenExtensionBuilder = { url, ecoId ->
+                            navController.navigate(RouteExtensionBuilder(initialUrl = url, ecosystemId = ecoId))
+                        },
+                    )
+                }
+                composable<RouteSourceHealth> {
+                    SourceHealthAndRepoScreen(
+                        extensionRepository = graph.extensionRepository,
+                        ecosystemStateRepository = graph.ecosystemStateRepository,
+                        runtimeManager = graph.extensionRuntimeManager,
+                        onNavigateBack = { navController.popBackStack() },
+                        onOpenEcosystemManager = { navController.navigate(RouteEcosystemManager) },
+                        onOpenExtensionBuilder = { navController.navigate(RouteExtensionBuilder()) },
+                        onOpenRuntimeManager = { navController.navigate(RouteRuntimeManager) },
+                    )
+                }
+                composable<RouteWorkspaceTerminal> { entry ->
+                    val args = entry.toRoute<RouteWorkspaceTerminal>()
+                    WorkspaceAndTerminalScreen(
+                        runtimeManager = graph.extensionRuntimeManager,
+                        extensionRepository = graph.extensionRepository,
+                        startOnTerminal = args.startTerminal,
+                        onNavigateBack = { navController.popBackStack() },
+                        onOpenRuntimeManager = { navController.navigate(RouteRuntimeManager) },
+                    )
+                }
+                composable<RouteDownloadsTracking> { entry ->
+                    val args = entry.toRoute<RouteDownloadsTracking>()
+                    DownloadsAndTrackingScreen(
+                        downloadRepository = graph.downloadRepository,
+                        libraryRepository = graph.libraryRepository,
+                        historyRepository = graph.historyRepository,
+                        startOnTracking = args.startTracking,
+                        onOpenReader = ::openMediaViewer,
+                        onOpenBackupAndSync = { navController.navigate(RouteBackupSync) },
+                        onNavigateBack = { navController.popBackStack() },
+                    )
+                }
+                composable<RouteDiagnostics> {
+                    DiagnosticsScreen(
+                        libraryRepository = graph.libraryRepository,
+                        extensionRepository = graph.extensionRepository,
+                        runtimeManager = graph.extensionRuntimeManager,
+                        aiEngine = graph.aiExecutionEngine,
+                        cryptoVault = graph.cryptoVault,
+                        onNavigateBack = { navController.popBackStack() },
+                        onOpenRuntimeManager = { navController.navigate(RouteRuntimeManager) },
                     )
                 }
                 composable<RouteMangaOcr> {
@@ -444,15 +573,36 @@ private fun AkariRootShell(
             },
             onSelectDestination = { dest ->
                 when (dest) {
-                    HubDestinationId.UNIVERSAL_BROWSER -> navController.navigate(RouteBrowser())
-                    HubDestinationId.AI_WORKSPACE -> navController.navigate(RouteAIWorkspace)
+                    HubDestinationId.UNIVERSAL_BROWSER,
+                    HubDestinationId.WEB_INTELLIGENCE,
+                    HubDestinationId.WEBSITE_ANALYZER -> navController.navigate(RouteBrowser())
+
+                    HubDestinationId.AI_WORKSPACE,
+                    HubDestinationId.AI_TRANSLATION -> navController.navigate(RouteAIWorkspace)
+
+                    HubDestinationId.AI_EXTENSION_BUILDER -> navController.navigate(RouteExtensionBuilder(initialTab = 0))
                     HubDestinationId.MANGA_OCR_STUDIO -> navController.navigate(RouteMangaOcr)
                     HubDestinationId.AI_SETTINGS -> navController.navigate(RouteAISettings)
+
                     HubDestinationId.CLOUD_RUNTIME -> navController.navigate(RouteCloudRuntime)
-                    HubDestinationId.BACKUP_AND_SYNC -> navController.navigate(RouteBackupSync)
-                    HubDestinationId.EXTENSION_BUILDER -> navController.navigate(RouteExtensionBuilder())
+                    HubDestinationId.WORKSPACE -> navController.navigate(RouteWorkspaceTerminal(startTerminal = false))
+                    HubDestinationId.TERMINAL -> navController.navigate(RouteWorkspaceTerminal(startTerminal = true))
+                    HubDestinationId.RUNTIME_MANAGER -> navController.navigate(RouteRuntimeManager)
+
+                    HubDestinationId.ECOSYSTEM_MANAGER,
+                    HubDestinationId.EXTENSION_REPOSITORY -> navController.navigate(RouteEcosystemManager)
+
+                    HubDestinationId.EXTENSION_MANAGER -> navController.navigate(RouteExtensionBuilder(initialTab = 2))
+                    HubDestinationId.SOURCE_HEALTH_MONITOR -> navController.navigate(RouteSourceHealth)
+
+                    HubDestinationId.DOWNLOADS -> navController.navigate(RouteDownloadsTracking(startTracking = false))
+                    HubDestinationId.TRACKING -> navController.navigate(RouteDownloadsTracking(startTracking = true))
+                    HubDestinationId.BACKUP_AND_SYNC,
+                    HubDestinationId.IMPORT_EXPORT -> navController.navigate(RouteBackupSync)
+
                     HubDestinationId.HISTORY_BOOKMARKS -> navController.navigate(RouteHistoryBookmarks)
                     HubDestinationId.PRIVACY_DASHBOARD -> navController.navigate(RoutePrivacy)
+                    HubDestinationId.DIAGNOSTICS -> navController.navigate(RouteDiagnostics)
                 }
             },
         )

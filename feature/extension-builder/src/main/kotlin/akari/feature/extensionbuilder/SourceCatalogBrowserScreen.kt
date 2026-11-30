@@ -1,0 +1,338 @@
+package akari.feature.extensionbuilder
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import akari.core.database.LibraryRepository
+import akari.core.designsystem.AkariEmptyState
+import akari.core.designsystem.AkariStatusPill
+import akari.core.media.CatalogMediaItem
+import akari.core.media.CatalogSeriesDetail
+import akari.core.media.ChapterOrEpisode
+import akari.core.media.ExtensionManifest
+import akari.core.media.LibraryEntry
+import akari.core.media.MediaType
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SourceCatalogBrowserScreen(
+    extensionId: String,
+    mediaType: MediaType,
+    runtimeManager: ExtensionRuntimeManager,
+    libraryRepository: LibraryRepository,
+    onNavigateBack: () -> Unit,
+    onOpenExtensionBuilder: (url: String, ecosystemId: String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val cachedEntities by runtimeManager.catalogCacheRepository.observeForExtension(extensionId)
+        .collectAsStateWithLifecycle(emptyList())
+
+    var manifest by remember { mutableStateOf<ExtensionManifest?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var catalogItems by remember { mutableStateOf<List<CatalogMediaItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var selectedDetail by remember { mutableStateOf<CatalogSeriesDetail?>(null) }
+    var addedNotice by remember { mutableStateOf<String?>(null) }
+
+    suspend fun loadCatalog(query: String) {
+        val ext = manifest ?: return
+        isLoading = true
+        errorMessage = null
+        val result = runtimeManager.executionEngine.searchCatalog(ext, query, mediaType)
+        isLoading = false
+        result.onSuccess { items ->
+            catalogItems = items
+            if (items.isEmpty() && cachedEntities.isNotEmpty() && query.isBlank()) {
+                catalogItems = cachedEntities.map {
+                    CatalogMediaItem(
+                        id = it.id,
+                        title = it.title,
+                        author = it.author,
+                        coverUrl = it.coverUrl,
+                        detailUrl = it.detailUrl,
+                        summary = it.summary,
+                        mediaType = runCatching { MediaType.valueOf(it.mediaType) }.getOrDefault(mediaType),
+                        sourceExtensionId = it.extensionId,
+                        ecosystemId = it.ecosystemId,
+                    )
+                }
+            }
+        }.onFailure { err ->
+            errorMessage = err.localizedMessage ?: "Failed to browse source catalog."
+            if (cachedEntities.isNotEmpty()) {
+                catalogItems = cachedEntities.map {
+                    CatalogMediaItem(
+                        id = it.id,
+                        title = it.title,
+                        author = it.author,
+                        coverUrl = it.coverUrl,
+                        detailUrl = it.detailUrl,
+                        summary = it.summary,
+                        mediaType = runCatching { MediaType.valueOf(it.mediaType) }.getOrDefault(mediaType),
+                        sourceExtensionId = it.extensionId,
+                        ecosystemId = it.ecosystemId,
+                    )
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(extensionId) {
+        val loaded = runtimeManager.extensionRepository.getById(extensionId)
+        manifest = loaded
+        if (loaded != null) {
+            loadCatalog("")
+        } else {
+            errorMessage = "Extension '$extensionId' is no longer installed."
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(manifest?.name ?: "Source Catalog") },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("catalog_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { scope.launch { loadCatalog(searchQuery) } }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh Catalog")
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            manifest?.let { ext ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AkariStatusPill(label = ext.ecosystem, icon = Icons.Default.Public)
+                    AkariStatusPill(label = ext.runtimeId, icon = Icons.Default.Build)
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search ${manifest?.name ?: "source"} catalog…") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f).testTag("catalog_search_input"),
+                )
+                Button(
+                    onClick = { scope.launch { loadCatalog(searchQuery) } },
+                    modifier = Modifier.testTag("catalog_search_btn"),
+                ) {
+                    Text("Search")
+                }
+            }
+
+            if (isLoading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            addedNotice?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
+
+            errorMessage?.let { err ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                            Text("Catalog Execution Notice", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                        Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = { scope.launch { loadCatalog(searchQuery) } }) {
+                                Text("Retry")
+                            }
+                            manifest?.let { ext ->
+                                Button(onClick = { onOpenExtensionBuilder(ext.baseUrl, ext.ecosystem) }) {
+                                    Text("Adjust Selectors")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (catalogItems.isEmpty() && !isLoading) {
+                AkariEmptyState(
+                    icon = Icons.Default.Public,
+                    title = "No Catalog Results",
+                    message = "Try another search query, refresh, or tune the extension selectors in AI Extension Builder.",
+                )
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 160.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    items(catalogItems, key = { it.id }) { item ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val ext = manifest ?: return@clickable
+                                    scope.launch {
+                                        isLoading = true
+                                        val res = runtimeManager.executionEngine.loadDetails(ext, item)
+                                        isLoading = false
+                                        selectedDetail = res.getOrElse {
+                                            CatalogSeriesDetail(item = item, description = item.summary, chapters = emptyList())
+                                        }
+                                    }
+                                }
+                                .testTag("catalog_item_${item.id}"),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (item.author.isNotBlank()) {
+                                    Text(item.author, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                }
+                                if (item.summary.isNotBlank()) {
+                                    Text(item.summary, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    selectedDetail?.let { detail ->
+        ModalBottomSheet(onDismissRequest = { selectedDetail = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(detail.item.title, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "${detail.item.mediaType.name} · Source: ${manifest?.name ?: detail.item.sourceExtensionId}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                if (detail.description.isNotBlank()) {
+                    Text(detail.description, style = MaterialTheme.typography.bodyMedium)
+                }
+
+                Button(
+                    onClick = {
+                        scope.launch {
+                            val entryId = UUID.randomUUID().toString()
+                            val entry = LibraryEntry(
+                                id = entryId,
+                                mediaType = mediaType,
+                                title = detail.item.title,
+                                author = detail.item.author.ifBlank { manifest?.name ?: "Extension Source" },
+                                description = detail.description,
+                                coverUri = detail.item.coverUrl,
+                                sourceId = detail.item.sourceExtensionId,
+                                sourceUrl = detail.item.detailUrl,
+                            )
+                            val chapters = detail.chapters.ifEmpty {
+                                listOf(
+                                    akari.core.media.CatalogChapterItem(
+                                        id = UUID.randomUUID().toString(),
+                                        title = if (mediaType == MediaType.ANIME) "Episode 1" else "Chapter 1",
+                                        number = 1f,
+                                        url = detail.item.detailUrl,
+                                    ),
+                                )
+                            }.map { ch ->
+                                ChapterOrEpisode(
+                                    id = UUID.randomUUID().toString(),
+                                    libraryEntryId = entryId,
+                                    title = ch.title,
+                                    number = ch.number,
+                                    url = ch.url,
+                                )
+                            }
+                            libraryRepository.upsertDeduped(entry, chapters)
+                            addedNotice = "Added '${detail.item.title}' (${chapters.size} entries) to your ${mediaType.name.lowercase()} library."
+                            selectedDetail = null
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("catalog_add_to_library_btn"),
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Text(" Add to AKARI Library")
+                }
+
+                Text("Available Chapters / Episodes (${detail.chapters.size})", style = MaterialTheme.typography.titleMedium)
+                detail.chapters.take(25).forEach { ch ->
+                    Text("• ${ch.title}", style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}

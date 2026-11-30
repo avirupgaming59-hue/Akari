@@ -3,7 +3,9 @@ package akari.feature.extensionbuilder
 import akari.core.common.NetworkSecurityUtils
 import akari.core.common.UrlValidationResult
 import akari.core.media.ExtensionManifest
+import akari.core.media.RuntimeKind
 import org.jsoup.Jsoup
+import java.security.MessageDigest
 
 data class ExtensionValidationReport(
     val isValid: Boolean,
@@ -19,13 +21,30 @@ data class SandboxTestResult(
     val errorMessage: String? = null,
 )
 
+data class BuildStageStatus(
+    val stageName: String,
+    val passed: Boolean,
+    val detail: String,
+)
+
+data class FullBuildValidationReport(
+    val allPassed: Boolean,
+    val stages: List<BuildStageStatus>,
+    val securityReport: ExtensionValidationReport,
+    val sandboxResult: SandboxTestResult,
+    val checksumSha256: String,
+)
+
 object ExtensionSecurityValidator {
 
-    val ALLOWED_ECOSYSTEMS = setOf("AKARI_JS", "MANGAYOMI_JSON", "LNREADER_PLUGIN", "SEANIME_MANIFEST")
-    val ALLOWED_PERMISSIONS = setOf("NETWORK_PUBLIC_HTTPS", "DOM_EXTRACT", "MEDIA_METADATA")
+    val ALLOWED_ECOSYSTEMS: Set<String>
+        get() = EcosystemRegistry.allEcosystems.map { it.id }.toSet()
+
+    val ALLOWED_PERMISSIONS: Set<String> = ExtensionPermissionManager.ALL_ALLOWED_PERMISSIONS
 
     private val FORBIDDEN_PATTERNS = listOf(
         "DexClassLoader" to "Dynamic class loading (.dex) is strictly prohibited.",
+        "PathClassLoader" to "Dynamic class loading is strictly prohibited.",
         "Runtime.getRuntime" to "Arbitrary shell execution is prohibited.",
         "ProcessBuilder" to "Process spawning is prohibited.",
         "System.load" to "Native library loading is prohibited.",
@@ -46,11 +65,19 @@ object ExtensionSecurityValidator {
         if (manifest.name.isBlank()) {
             errors += "Extension name is required."
         }
-        if (manifest.ecosystem !in ALLOWED_ECOSYSTEMS) {
-            errors += "Unsupported ecosystem '${manifest.ecosystem}'. Allowed: $ALLOWED_ECOSYSTEMS"
+        if (manifest.mediaTypes.isEmpty()) {
+            errors += "Select at least one content type (Manga, Novel, or Anime)."
+        }
+        val eco = EcosystemRegistry.findById(manifest.ecosystem)
+        if (eco == null) {
+            errors += "Unsupported ecosystem '${manifest.ecosystem}'."
+        } else if (eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR) {
+            warnings += "${eco.name} uses APK DEX format; convert source to AKARI_JS/AKARI_DOM or connect Suwayomi-Server for execution."
         }
 
-        when (val urlCheck = NetworkSecurityUtils.validatePublicHttpsUrl(manifest.baseUrl)) {
+        val allowLan = ExtensionPermissionManager.PERM_COMPANION_LAN in manifest.permissions &&
+            (eco?.requiresCompanionServer == true)
+        when (val urlCheck = NetworkSecurityUtils.validatePublicHttpsUrl(manifest.baseUrl, allowPrivateLanForSelfHosted = allowLan)) {
             is UrlValidationResult.Valid -> Unit
             is UrlValidationResult.Rejected -> errors += "Base URL rejected: ${urlCheck.reason}"
         }
@@ -97,8 +124,15 @@ object ExtensionSecurityValidator {
         }
 
         return runCatching {
-            val selectorRegex = Regex("""(?:listSelector|chapterSelector|titleSelector)\s*[:=]\s*['"]([^'"]+)['"]""")
-            val selectors = selectorRegex.findAll(manifest.scriptBody).map { it.groupValues[1] }.toList()
+            val selectorRegex = Regex("""(?:listSelector|chapterSelector|titleSelector|detailSelector|contentSelector)\s*[:=]\s*['"]([^'"]+)['"]""")
+            val selectors = (
+                listOf(manifest.listSelector, manifest.titleSelector, manifest.chapterSelector, manifest.contentSelector) +
+                    selectorRegex.findAll(manifest.scriptBody).map { it.groupValues[1] }.toList()
+                )
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+
             val doc = Jsoup.parse(sampleHtml, manifest.baseUrl)
             val hits = if (selectors.isEmpty()) {
                 doc.select("a, h1, h2").take(5).map { "${it.tagName()}: ${it.text().take(60)}" }
@@ -120,5 +154,69 @@ object ExtensionSecurityValidator {
                 errorMessage = err.localizedMessage ?: "Sandbox execution error",
             )
         }
+    }
+
+    /**
+     * 4-stage validation gate for AI Extension Builder before installation is permitted.
+     */
+    fun runFourStageValidation(
+        manifest: ExtensionManifest,
+        sampleHtml: String,
+    ): FullBuildValidationReport {
+        val stages = mutableListOf<BuildStageStatus>()
+
+        val security = validate(manifest)
+        stages += BuildStageStatus(
+            stageName = "1. Manifest & Security Policy",
+            passed = security.isValid,
+            detail = if (security.isValid) "Schema v${manifest.schemaVersion} valid (${manifest.mediaTypes.joinToString()})"
+            else security.errors.joinToString("; "),
+        )
+
+        val runtimeDesc = ExtensionRuntimeRegistry.findById(manifest.runtimeId)
+        val eco = EcosystemRegistry.findById(manifest.ecosystem)
+        val runtimeOk = runtimeDesc != null && eco != null && eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR
+        stages += BuildStageStatus(
+            stageName = "2. Runtime Compatibility",
+            passed = runtimeOk,
+            detail = if (runtimeOk) "Bound to ${runtimeDesc!!.name} (${runtimeDesc.memoryLimitMb}MB cap)"
+            else "Incompatible or unmapped runtime '${manifest.runtimeId}'.",
+        )
+
+        val sandbox = runSandboxDryTest(manifest, sampleHtml)
+        stages += BuildStageStatus(
+            stageName = "3. Sandbox Execution",
+            passed = sandbox.passed,
+            detail = if (sandbox.passed) "Completed in ${sandbox.executionMs}ms (${sandbox.extractedPreview.size} items)"
+            else sandbox.errorMessage ?: "Sandbox execution failed.",
+        )
+
+        val doc = runCatching { Jsoup.parse(sampleHtml, manifest.baseUrl) }.getOrNull()
+        val listHits = doc?.select(manifest.listSelector.ifBlank { "article, a" })?.size ?: 0
+        val titleHits = doc?.select(manifest.titleSelector.ifBlank { "h1, h2, title" })?.size ?: 0
+        val chapterHits = doc?.select(manifest.chapterSelector.ifBlank { "a[href]" })?.size ?: 0
+        val contentHits = doc?.select(manifest.contentSelector.ifBlank { "p, img, video" })?.size ?: 0
+        val e2eOk = security.isValid && sandbox.passed && (listHits + titleHits + chapterHits + contentHits > 0)
+        stages += BuildStageStatus(
+            stageName = "4. Search, Detail, Chapter & Content Extraction",
+            passed = e2eOk,
+            detail = if (e2eOk) {
+                "List=$listHits · Title=$titleHits · Chapters=$chapterHits · Content=$contentHits"
+            } else {
+                "Selectors matched 0 elements on analyzed HTML; refine CSS selectors before installing."
+            },
+        )
+
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest("${manifest.id}:${manifest.version}:${manifest.scriptBody}".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
+        return FullBuildValidationReport(
+            allPassed = stages.all { it.passed },
+            stages = stages,
+            securityReport = security,
+            sandboxResult = sandbox,
+            checksumSha256 = digest,
+        )
     }
 }

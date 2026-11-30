@@ -2,24 +2,30 @@ package eu.kanade.tachiyomi
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import androidx.sqlite.db.SupportSQLiteDatabase
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebView
+import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import akari.core.common.KeystoreCryptoVault
 import akari.core.common.NetworkSecurityUtils
 import akari.core.common.UrlValidationResult
 import akari.core.database.AkariDatabase
 import akari.core.database.AkariSettings
+import akari.core.database.CatalogCacheRepository
 import akari.core.database.ExtensionRepository
 import akari.core.database.HistoryRepository
 import akari.core.database.LibraryRepository
 import akari.core.database.ReadingProgressRepository
+import akari.core.database.RuntimeStateRepository
 import akari.core.database.SettingsRepository
 import akari.core.media.AkariThemePreset
 import akari.core.media.AuthMode
 import akari.core.media.ChapterOrEpisode
+import akari.core.media.EcosystemCompatibilityLevel
 import akari.core.media.ExtensionManifest
 import akari.core.media.LibraryEntry
 import akari.core.media.MediaType
+import akari.core.media.RuntimeKind
 import akari.feature.aicore.AIModelRegistry
 import akari.feature.aicore.AIPrivacyManager
 import akari.feature.aicore.AIProvider
@@ -32,13 +38,20 @@ import akari.feature.cloudbackup.BackupScope
 import akari.feature.cloudbackup.EncryptedBackupEngine
 import akari.feature.cloudbackup.PkceOAuthHelper
 import akari.feature.cloudbackup.SyncConflictResolver
+import akari.feature.extensionbuilder.DeclarativeJsoupRuntimeAdapter
+import akari.feature.extensionbuilder.EcosystemRegistry
+import akari.feature.extensionbuilder.ExtensionPackageImporter
+import akari.feature.extensionbuilder.ExtensionRuntimeManager
+import akari.feature.extensionbuilder.ExtensionRuntimeRegistry
 import akari.feature.extensionbuilder.ExtensionSecurityValidator
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebView
-import android.widget.FrameLayout
+import akari.feature.extensionbuilder.ImportedPackageFormat
+import akari.feature.extensionbuilder.WasmSandboxRuntimeAdapter
 import akari.feature.webintelligence.AkariBrowserWebViewClient
 import akari.feature.webintelligence.PageClassification
 import akari.feature.webintelligence.WebIntelligenceAnalyzer
+import eu.kanade.tachiyomi.ui.hub.HubDestinationId
+import eu.kanade.tachiyomi.ui.hub.buildHubToolCatalog
+import eu.kanade.tachiyomi.ui.screens.filterExtensionsForMedia
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -47,6 +60,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -55,6 +69,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30, 35])
@@ -85,6 +101,194 @@ class AkariCoreRobolectricTest {
     }
 
     @Test
+    fun `ecosystem registry exposes all 33 ecosystems with honest compatibility levels`() {
+        assertEquals(33, EcosystemRegistry.allEcosystems.size)
+        assertEquals(33, EcosystemRegistry.allEcosystems.map { it.id }.distinct().size)
+
+        val mangaFiltered = EcosystemRegistry.filter(mediaType = MediaType.MANGA)
+        val novelFiltered = EcosystemRegistry.filter(mediaType = MediaType.NOVEL)
+        val animeFiltered = EcosystemRegistry.filter(mediaType = MediaType.ANIME)
+        assertTrue(mangaFiltered.isNotEmpty())
+        assertTrue(novelFiltered.isNotEmpty())
+        assertTrue(animeFiltered.isNotEmpty())
+
+        // APK ecosystems must stay honest CATALOG_AVAILABLE (no false claim of DEX execution)
+        val mihon = EcosystemRegistry.findById("MIHON_APK")!!
+        assertEquals(EcosystemCompatibilityLevel.CATALOG_AVAILABLE, mihon.compatibilityLevel)
+        assertEquals(RuntimeKind.APK_METADATA_INSPECTOR, mihon.runtimeKind)
+
+        // Native & server adapters report FULLY_COMPATIBLE
+        assertEquals(EcosystemCompatibilityLevel.FULLY_COMPATIBLE, EcosystemRegistry.findById("AKARI_JS")!!.compatibilityLevel)
+        assertEquals(EcosystemCompatibilityLevel.FULLY_COMPATIBLE, EcosystemRegistry.findById("SUWAYOMI_SERVER")!!.compatibilityLevel)
+        assertEquals(EcosystemCompatibilityLevel.FULLY_COMPATIBLE, EcosystemRegistry.findById("STREMIO_ADDON")!!.compatibilityLevel)
+    }
+
+    @Test
+    fun `runtime manager seeds all 8 runtimes verifies health and isolates extension failures`() = runTest {
+        val extRepo = ExtensionRepository(db)
+        val runtimeStateRepo = RuntimeStateRepository(db)
+        val cacheRepo = CatalogCacheRepository(db)
+        val manager = ExtensionRuntimeManager(context, extRepo, runtimeStateRepo, cacheRepo)
+
+        manager.seedRequiredRuntimes()
+        val seeded = runtimeStateRepo.observeAll().first()
+        assertEquals(ExtensionRuntimeRegistry.runtimes.size, seeded.size)
+        assertEquals(8, seeded.size)
+
+        // Verify pure-JVM health checks on declarative, opds, repo json, and wasm adapter
+        assertTrue(manager.verifyRuntimeHealth("declarative_jsoup").isSuccess)
+        assertTrue(manager.verifyRuntimeHealth("opds_atom_parser").isSuccess)
+        assertTrue(manager.verifyRuntimeHealth("repo_json_adapter").isSuccess)
+        val wasmAdapter = manager.runtimeFactory.getAdapter("wasm_sandbox_bridge") as WasmSandboxRuntimeAdapter
+        assertTrue(wasmAdapter.validateWasmHeader(byteArrayOf(0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00)))
+        assertFalse(wasmAdapter.validateWasmHeader(byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00)))
+
+        // Health monitor isolates an extension after 3 consecutive failures without crashing host
+        val ext = ExtensionManifest(
+            id = "flaky_ext",
+            name = "Flaky Source",
+            version = "1.0.0",
+            ecosystem = "AKARI_DOM",
+            mediaTypes = listOf(MediaType.MANGA),
+            baseUrl = "https://example.org",
+            permissions = listOf("DOM_EXTRACT", "NETWORK_PUBLIC_HTTPS"),
+            scriptBody = "const akariSource = { listSelector: 'article', titleSelector: 'h1', chapterSelector: 'a' };",
+            isEnabled = true,
+            isApprovedByUser = true,
+            runtimeId = "declarative_jsoup",
+        )
+        extRepo.installApproved(ext)
+        manager.healthMonitor.recordFailure(ext, IllegalStateException("Timeout 1"))
+        manager.healthMonitor.recordFailure(extRepo.getById(ext.id)!!, IllegalStateException("Timeout 2"))
+        manager.healthMonitor.recordFailure(extRepo.getById(ext.id)!!, IllegalStateException("Timeout 3"))
+
+        val isolated = extRepo.getById(ext.id)!!
+        assertFalse(isolated.isEnabled)
+        assertEquals("ISOLATED_DISABLED", isolated.healthStatus)
+        assertEquals(3, isolated.errorCount)
+    }
+
+    @Test
+    fun `four-stage builder validation installs extension per media type and uninstall preserves library`() = runTest {
+        val libRepo = LibraryRepository(db)
+        val extRepo = ExtensionRepository(db)
+        val sampleHtml = "<html><body><article><h1 class='title'>Horizon Quest</h1><a class='chap' href='https://example.org/c1'>Chapter 1</a><p>Chapter intro text.</p></article></body></html>"
+
+        val novelExt = ExtensionManifest(
+            id = "novel_built_ext",
+            name = "Novel Press",
+            version = "1.0.0",
+            ecosystem = "AKARI_DOM",
+            mediaTypes = listOf(MediaType.NOVEL),
+            baseUrl = "https://example.org/novels",
+            permissions = listOf("DOM_EXTRACT", "NETWORK_PUBLIC_HTTPS"),
+            scriptBody = "const akariSource = { listSelector: 'article', titleSelector: 'h1.title', chapterSelector: 'a.chap' };",
+            listSelector = "article",
+            titleSelector = "h1.title",
+            chapterSelector = "a.chap",
+            contentSelector = "p",
+            runtimeId = "declarative_jsoup",
+            isApprovedByUser = true,
+        )
+        val report = ExtensionSecurityValidator.runFourStageValidation(novelExt, sampleHtml)
+        assertTrue(report.allPassed)
+        assertEquals(4, report.stages.size)
+
+        val runtimeManager = ExtensionRuntimeManager(context, extRepo, RuntimeStateRepository(db), CatalogCacheRepository(db))
+        runtimeManager.seedRequiredRuntimes()
+        runtimeManager.lifecycleManager.installOrUpdate(
+            novelExt.copy(checksumSha256 = report.checksumSha256, validationReportSummary = "4/4 passed"),
+        )
+
+        // Filtering for NOVEL includes novel_built_ext, filtering for ANIME excludes it
+        val allInstalled = extRepo.observeAll().first()
+        assertEquals(1, filterExtensionsForMedia(allInstalled, MediaType.NOVEL).size)
+        assertEquals(0, filterExtensionsForMedia(allInstalled, MediaType.ANIME).size)
+
+        // Also test declarative Jsoup parsing directly on sample HTML
+        val domAdapter = runtimeManager.runtimeFactory.getAdapter("declarative_jsoup") as DeclarativeJsoupRuntimeAdapter
+        val parsedItems = domAdapter.parseCatalogFromHtml(novelExt, sampleHtml, novelExt.baseUrl, MediaType.NOVEL)
+        assertEquals(1, parsedItems.size)
+        assertEquals("Horizon Quest", parsedItems.first().title)
+
+        // Add library item from extension, then uninstall extension -> library entry remains intact
+        libRepo.upsertDeduped(
+            LibraryEntry(id = "lib_1", mediaType = MediaType.NOVEL, title = "Horizon Quest", sourceId = novelExt.id),
+        )
+        runtimeManager.lifecycleManager.uninstall(novelExt.id)
+        assertTrue(extRepo.snapshot().isEmpty())
+        assertEquals(1, libRepo.snapshotEntries().size)
+    }
+
+    @Test
+    fun `saf package importer validates akari zip json js wasm apk and rejects unsafe archives`() {
+        // 1. Valid .akari archive
+        val akariBytes = buildZipBytes(
+            "manifest.json" to """
+                {"id":"pkg_1","name":"Valid Akari Pkg","version":"1.2.0","ecosystem":"AKARI_JS","mediaTypes":["MANGA"],"baseUrl":"https://example.org/manga","permissions":["DOM_EXTRACT","NETWORK_PUBLIC_HTTPS"]}
+            """.trimIndent().toByteArray(),
+            "source.js" to """const akariSource = { listSelector: "article", titleSelector: "h1", chapterSelector: "a" };""".toByteArray(),
+        )
+        val okAkari = ExtensionPackageImporter.inspectRawBytes(context, "sample.akari", akariBytes)
+        assertTrue(okAkari.isValidForPreview)
+        assertTrue(okAkari.isExecutableInAkari)
+        assertEquals(ImportedPackageFormat.AKARI_PACKAGE, okAkari.format)
+        assertNotNull(okAkari.candidateManifest)
+
+        // 2. Path traversal in .zip rejected
+        val traversalZip = buildZipBytes("../evil.js" to "bad()".toByteArray())
+        val badTraversal = ExtensionPackageImporter.inspectRawBytes(context, "bad.zip", traversalZip)
+        assertFalse(badTraversal.isValidForPreview)
+        assertTrue(badTraversal.validationErrors.any { it.contains("traversal", ignoreCase = true) })
+
+        // 3. DEX binary inside .zip rejected
+        val dexZip = buildZipBytes(
+            "manifest.json" to """{"id":"x","name":"X","baseUrl":"https://example.org"}""".toByteArray(),
+            "classes.dex" to byteArrayOf(0x64, 0x65, 0x78),
+        )
+        val badDex = ExtensionPackageImporter.inspectRawBytes(context, "dex.zip", dexZip)
+        assertFalse(badDex.isValidForPreview)
+
+        // 4. Standalone .wasm rejected
+        val standaloneWasm = ExtensionPackageImporter.inspectRawBytes(
+            context,
+            "module.wasm",
+            byteArrayOf(0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00),
+        )
+        assertFalse(standaloneWasm.isValidForPreview)
+        assertEquals(ImportedPackageFormat.WASM_BINARY, standaloneWasm.format)
+
+        // 5. Valid .json manifest
+        val jsonPkg = ExtensionPackageImporter.inspectRawBytes(
+            context,
+            "source.json",
+            """{"id":"json_1","name":"JSON Catalog","ecosystem":"AKARI_DOM","mediaTypes":["ANIME"],"baseUrl":"https://example.org/anime","permissions":["DOM_EXTRACT","NETWORK_PUBLIC_HTTPS"]}""".toByteArray(),
+        )
+        assertTrue(jsonPkg.isValidForPreview)
+        assertTrue(jsonPkg.isExecutableInAkari)
+        assertEquals(ImportedPackageFormat.JSON_MANIFEST, jsonPkg.format)
+
+        // 6. Fake APK archive inspected read-only -> not executable
+        val fakeApk = buildZipBytes("AndroidManifest.xml" to "<manifest/>".toByteArray())
+        val apkInspect = ExtensionPackageImporter.inspectRawBytes(context, "mihon-ext.apk", fakeApk)
+        assertEquals(ImportedPackageFormat.APK_ARCHIVE, apkInspect.format)
+        assertFalse(apkInspect.isExecutableInAkari)
+    }
+
+    @Test
+    fun `floating feature hub exposes all 5 categories and all destinations`() {
+        val catalog = buildHubToolCatalog()
+        val categories = catalog.map { it.categoryResId }.distinct()
+        assertEquals(5, categories.size)
+        assertTrue(categories.contains(R.string.hub_cat_browser))
+        assertTrue(categories.contains(R.string.hub_cat_ai))
+        assertTrue(categories.contains(R.string.hub_cat_cloud))
+        assertTrue(categories.contains(R.string.hub_cat_extensions))
+        assertTrue(categories.contains(R.string.hub_cat_data))
+        assertEquals(HubDestinationId.entries.size, catalog.map { it.id }.distinct().size)
+    }
+
+    @Test
     fun `library upsert prevents duplicates and persists reading progress`() = runTest {
         val libraryRepo = LibraryRepository(db)
         val progressRepo = ReadingProgressRepository(db)
@@ -104,7 +308,6 @@ class AkariCoreRobolectricTest {
         )
         libraryRepo.upsertDeduped(entry1, listOf(ch1))
 
-        // Insert duplicate title+mediaType under another ID -> merges cleanly
         libraryRepo.upsertDeduped(
             entry1.copy(id = "series-duplicate", author = "A. Sato Updated"),
         )
@@ -125,13 +328,52 @@ class AkariCoreRobolectricTest {
     }
 
     @Test
-    fun `migration 1 to 2 executes cleanly without error`() {
-        val sqlite = SQLiteDatabase.create(null)
-        sqlite.close()
-        // Validate migration object handles SupportSQLiteDatabase invocation cleanly
-        val openHelper = db.openHelper.writableDatabase
-        AkariDatabase.MIGRATION_1_2.migrate(openHelper)
-        assertTrue(openHelper.isOpen)
+    fun `migrations 1 to 2 and 2 to 3 execute cleanly without error`() {
+        val factory = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
+        val helper = factory.create(
+            androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(null)
+                .callback(
+                    object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(2) {
+                        override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL(
+                                """
+                                CREATE TABLE IF NOT EXISTS extensions_installed (
+                                    id TEXT NOT NULL PRIMARY KEY,
+                                    name TEXT NOT NULL,
+                                    version TEXT NOT NULL,
+                                    ecosystem TEXT NOT NULL,
+                                    mediaTypesCsv TEXT NOT NULL,
+                                    baseUrl TEXT NOT NULL,
+                                    permissionsCsv TEXT NOT NULL,
+                                    scriptBody TEXT NOT NULL,
+                                    isEnabled INTEGER NOT NULL,
+                                    isApprovedByUser INTEGER NOT NULL,
+                                    healthStatus TEXT NOT NULL,
+                                    repositoryUrl TEXT NOT NULL,
+                                    installedAt INTEGER NOT NULL
+                                )
+                                """.trimIndent(),
+                            )
+                        }
+
+                        override fun onUpgrade(
+                            db: androidx.sqlite.db.SupportSQLiteDatabase,
+                            oldVersion: Int,
+                            newVersion: Int,
+                        ) = Unit
+                    },
+                )
+                .build(),
+        )
+        helper.use {
+            val v2Db = it.writableDatabase
+            AkariDatabase.MIGRATION_1_2.migrate(v2Db)
+            AkariDatabase.MIGRATION_2_3.migrate(v2Db)
+            val cursor = v2Db.query("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('ecosystem_states','runtime_states','cached_catalog_items')")
+            assertEquals(3, cursor.count)
+            cursor.close()
+        }
     }
 
     @Test
@@ -173,7 +415,6 @@ class AkariCoreRobolectricTest {
         val encryptedBytes = out.toByteArray()
         assertFalse(String(encryptedBytes).contains("Skyline Notes"))
 
-        // Restore into a brand-new database instance
         val targetDb = AkariDatabase.createInMemory(context)
         try {
             val targetLib = LibraryRepository(targetDb)
@@ -198,7 +439,6 @@ class AkariCoreRobolectricTest {
             assertEquals(420, targetProg.getChapter("n-ch-1")!!.scrollOffsetPx)
             assertTrue(targetProg.getChapter("n-ch-1")!!.isBookmarked)
 
-            // Wrong password must throw SecurityException
             var wrongPasswordRejected = false
             try {
                 targetEngine.importFromStream(ByteArrayInputStream(encryptedBytes), "wrong-password".toCharArray())
@@ -207,7 +447,6 @@ class AkariCoreRobolectricTest {
             }
             assertTrue(wrongPasswordRejected)
 
-            // Flip 1 byte in encrypted payload / GCM tag -> must throw SecurityException
             val tampered = encryptedBytes.copyOf()
             tampered[tampered.size - 10] = (tampered[tampered.size - 10].toInt() xor 0xFF).toByte()
             var tamperRejected = false
@@ -310,16 +549,13 @@ class AkariCoreRobolectricTest {
         val registry = AIModelRegistry(listOf(LocalOnDeviceAIProvider(), fakeCloud))
         val router = AIRequestRouter(registry, AIPrivacyManager(settingsRepo))
 
-        // Without consent, cloud request routes to local_on_device
         settingsRepo.setCloudAiConsent(false)
         settingsRepo.setOfflineOnlyMode(false)
         assertEquals("local_on_device", router.route("firebase_gemini").providerId)
 
-        // Grant consent -> routes to cloud
         settingsRepo.setCloudAiConsent(true)
         assertEquals("firebase_gemini", router.route("firebase_gemini").providerId)
 
-        // Enable offline-only -> overrides consent back to local
         settingsRepo.setOfflineOnlyMode(true)
         assertEquals("local_on_device", router.route("firebase_gemini").providerId)
     }
@@ -388,5 +624,17 @@ class AkariCoreRobolectricTest {
         assertFalse(canGoBack)
         assertEquals(true, crashedFlag)
         assertEquals(0, container.childCount)
+    }
+
+    private fun buildZipBytes(vararg entries: Pair<String, ByteArray>): ByteArray {
+        val bos = ByteArrayOutputStream()
+        ZipOutputStream(bos).use { zos ->
+            for ((name, bytes) in entries) {
+                zos.putNextEntry(ZipEntry(name))
+                zos.write(bytes)
+                zos.closeEntry()
+            }
+        }
+        return bos.toByteArray()
     }
 }

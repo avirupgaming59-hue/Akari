@@ -95,6 +95,22 @@ private fun InstalledExtensionEntity.toDomain() = ExtensionManifest(
     healthStatus = healthStatus,
     repositoryUrl = repositoryUrl,
     installedAt = installedAt,
+    schemaVersion = schemaVersion,
+    runtimeId = runtimeId,
+    installSource = installSource,
+    checksumSha256 = checksumSha256,
+    validationReportSummary = validationReportSummary,
+    searchSelector = searchSelector,
+    listSelector = listSelector,
+    titleSelector = titleSelector,
+    coverSelector = coverSelector,
+    detailSelector = detailSelector,
+    chapterSelector = chapterSelector,
+    contentSelector = contentSelector,
+    lastUpdatedAt = lastUpdatedAt,
+    lastHealthCheckAt = lastHealthCheckAt,
+    errorCount = errorCount,
+    lastError = lastError,
 )
 
 private fun ExtensionManifest.toEntity() = InstalledExtensionEntity(
@@ -111,6 +127,22 @@ private fun ExtensionManifest.toEntity() = InstalledExtensionEntity(
     healthStatus = healthStatus,
     repositoryUrl = repositoryUrl,
     installedAt = installedAt,
+    schemaVersion = schemaVersion,
+    runtimeId = runtimeId,
+    installSource = installSource,
+    checksumSha256 = checksumSha256,
+    validationReportSummary = validationReportSummary,
+    searchSelector = searchSelector,
+    listSelector = listSelector,
+    titleSelector = titleSelector,
+    coverSelector = coverSelector,
+    detailSelector = detailSelector,
+    chapterSelector = chapterSelector,
+    contentSelector = contentSelector,
+    lastUpdatedAt = lastUpdatedAt,
+    lastHealthCheckAt = lastHealthCheckAt,
+    errorCount = errorCount,
+    lastError = lastError,
 )
 
 open class LibraryRepository(private val db: AkariDatabase) {
@@ -244,14 +276,79 @@ class DownloadRepository(private val db: AkariDatabase) {
 
 class ExtensionRepository(private val db: AkariDatabase) {
     private val dao = db.extensionDao()
+    private val catalogCacheDao = db.catalogCacheDao()
+
     fun observeAll(): Flow<List<ExtensionManifest>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    fun observeByMediaType(mediaType: MediaType): Flow<List<ExtensionManifest>> =
+        dao.observeAll().map { list ->
+            list.map { it.toDomain() }.filter { mediaType in it.mediaTypes }
+        }
+
+    suspend fun getById(id: String): ExtensionManifest? = dao.getById(id)?.toDomain()
+
     suspend fun installApproved(manifest: ExtensionManifest) {
         require(manifest.isApprovedByUser) { "Extension must be explicitly approved by user before saving." }
         dao.upsert(manifest.toEntity())
     }
+
     suspend fun setEnabled(id: String, enabled: Boolean) = dao.setEnabled(id, enabled)
-    suspend fun remove(id: String) = dao.deleteById(id)
+
+    suspend fun updateHealth(
+        id: String,
+        status: String,
+        errorCount: Int,
+        lastError: String?,
+        enabled: Boolean,
+    ) = dao.updateHealth(
+        id = id,
+        status = status,
+        checkedAt = System.currentTimeMillis(),
+        errorCount = errorCount,
+        lastError = lastError,
+        enabled = enabled,
+    )
+
+    suspend fun updatePermissions(id: String, permissions: List<String>) =
+        dao.updatePermissions(id, permissions.joinToString(","))
+
+    /**
+     * Removes extension registration and cached catalog metadata only; user LibraryEntry items remain intact.
+     */
+    suspend fun remove(id: String) {
+        db.withTransaction {
+            catalogCacheDao.deleteForExtension(id)
+            dao.deleteById(id)
+        }
+    }
+
     suspend fun snapshot(): List<ExtensionManifest> = dao.getAllSnapshot().map { it.toDomain() }
+}
+
+class EcosystemStateRepository(private val db: AkariDatabase) {
+    private val dao = db.ecosystemStateDao()
+    fun observeAll(): Flow<List<EcosystemStateEntity>> = dao.observeAll()
+    suspend fun getById(ecosystemId: String): EcosystemStateEntity? = dao.getById(ecosystemId)
+    suspend fun upsert(state: EcosystemStateEntity) = dao.upsert(state)
+    suspend fun setEnabled(ecosystemId: String, enabled: Boolean) {
+        val current = dao.getById(ecosystemId) ?: EcosystemStateEntity(ecosystemId = ecosystemId)
+        dao.upsert(current.copy(isEnabled = enabled))
+    }
+}
+
+class RuntimeStateRepository(private val db: AkariDatabase) {
+    private val dao = db.runtimeStateDao()
+    fun observeAll(): Flow<List<RuntimeStateEntity>> = dao.observeAll()
+    suspend fun getById(runtimeId: String): RuntimeStateEntity? = dao.getById(runtimeId)
+    suspend fun upsert(state: RuntimeStateEntity) = dao.upsert(state)
+    suspend fun upsertAll(states: List<RuntimeStateEntity>) = dao.upsertAll(states)
+}
+
+class CatalogCacheRepository(private val db: AkariDatabase) {
+    private val dao = db.catalogCacheDao()
+    fun observeForExtension(extensionId: String) = dao.observeForExtension(extensionId)
+    suspend fun getForEcosystem(ecosystemId: String) = dao.getForEcosystem(ecosystemId)
+    suspend fun saveItems(items: List<CachedCatalogItemEntity>) = dao.upsertAll(items)
 }
 
 class AIConversationRepository(private val db: AkariDatabase) {

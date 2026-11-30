@@ -1,8 +1,5 @@
 package eu.kanade.tachiyomi.ui.screens
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +25,7 @@ import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
@@ -57,13 +54,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import akari.core.common.SafStorageHelper
 import akari.core.database.BookmarkRepository
 import akari.core.database.HistoryRepository
 import akari.core.database.LibraryRepository
@@ -73,9 +67,10 @@ import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariHeroBanner
 import akari.core.designsystem.AkariStatusPill
 import akari.core.media.ChapterOrEpisode
+import akari.core.media.ExtensionManifest
 import akari.core.media.LibraryEntry
 import akari.core.media.MediaType
-import eu.kanade.tachiyomi.R
+import akari.feature.extensionbuilder.ExtensionRuntimeManager
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -159,7 +154,7 @@ fun HomeTab(
                 AkariEmptyState(
                     icon = Icons.Default.PlayArrow,
                     title = "No Recent Activity Yet",
-                    message = "Open Manga, Novels, or Anime tabs to import local .CBZ/.EPUB/.TXT/.MP4 files via SAF or create a local entry.",
+                    message = "Open Manga, Novels, or Anime tabs and tap Add (+) to browse installed extensions or import local .CBZ/.EPUB/.TXT/.MP4 files via SAF.",
                 )
             }
         } else {
@@ -238,51 +233,28 @@ fun MediaLibraryTab(
     mediaType: MediaType,
     libraryRepository: LibraryRepository,
     progressRepository: ReadingProgressRepository,
+    runtimeManager: ExtensionRuntimeManager,
     onOpenReader: (entryId: String, chapterId: String, mediaType: MediaType) -> Unit,
+    onSelectExtension: (ExtensionManifest) -> Unit,
+    onOpenEcosystemManager: () -> Unit,
+    onOpenExtensionManager: () -> Unit,
+    onOpenRuntimeManager: () -> Unit,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val items by libraryRepository.observeByType(mediaType).collectAsStateWithLifecycle(emptyList())
+    val compatibleExtCount by runtimeManager.extensionRepository.observeByMediaType(mediaType)
+        .collectAsStateWithLifecycle(emptyList())
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedEntry by remember { mutableStateOf<LibraryEntry?>(null) }
+    var showUnifiedAddSheet by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
-
-    val safDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        if (uri != null) {
-            SafStorageHelper.persistReadWritePermission(context, uri, includeWrite = false)
-            val info = SafStorageHelper.inspectDocument(context, uri)
-            val cleanTitle = info.displayName.substringBeforeLast('.').ifBlank { info.displayName }
-            val entryId = UUID.randomUUID().toString()
-            val chapterId = UUID.randomUUID().toString()
-            val entry = LibraryEntry(
-                id = entryId,
-                mediaType = mediaType,
-                title = cleanTitle,
-                author = "Local SAF Import",
-                description = "Imported via Android Storage Access Framework (${info.mimeType}).",
-                localSafUri = uri.toString(),
-            )
-            val chapter = ChapterOrEpisode(
-                id = chapterId,
-                libraryEntryId = entryId,
-                title = if (mediaType == MediaType.ANIME) "Episode 1 — ${info.displayName}" else "Chapter 1 — ${info.displayName}",
-                number = 1f,
-                localSafUri = uri.toString(),
-                isDownloadedOffline = true,
-            )
-            scope.launch {
-                val saved = libraryRepository.upsertDeduped(entry, listOf(chapter))
-                selectedEntry = saved
-            }
-        }
-    }
 
     val filtered = items.filter {
         searchQuery.isBlank() || it.title.contains(searchQuery, ignoreCase = true) || it.author.contains(searchQuery, ignoreCase = true)
     }
+
+    val mediaLabel = mediaType.name.lowercase().replaceFirstChar { it.uppercase() }
 
     Column(
         modifier = Modifier
@@ -299,27 +271,24 @@ fun MediaLibraryTab(
             modifier = Modifier.fillMaxWidth().testTag("library_search_${mediaType.name.lowercase()}"),
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Button(
-                onClick = {
-                    val mimeFilter = when (mediaType) {
-                        MediaType.MANGA -> arrayOf("application/zip", "application/vnd.comicbook+zip", "application/octet-stream", "*/*")
-                        MediaType.NOVEL -> arrayOf("application/epub+zip", "text/plain", "*/*")
-                        MediaType.ANIME -> arrayOf("video/*", "*/*")
-                    }
-                    safDocumentLauncher.launch(mimeFilter)
-                },
-                modifier = Modifier.weight(1f).testTag("saf_import_${mediaType.name.lowercase()}"),
+                onClick = { showUnifiedAddSheet = true },
+                modifier = Modifier.weight(1f).testTag("add_media_btn_${mediaType.name.lowercase()}"),
             ) {
-                Icon(Icons.Default.FolderOpen, contentDescription = null)
-                Text(" ${stringResource(R.string.action_import_saf)}")
+                Icon(Icons.Default.Add, contentDescription = "Add $mediaLabel")
+                Text(" Add $mediaLabel")
             }
             FilledTonalButton(
-                onClick = { showCreateDialog = true },
-                modifier = Modifier.testTag("create_entry_${mediaType.name.lowercase()}"),
+                onClick = onOpenEcosystemManager,
+                modifier = Modifier.testTag("quick_eco_${mediaType.name.lowercase()}"),
             ) {
-                Icon(Icons.Default.Add, contentDescription = null)
-                Text(" New")
+                Icon(Icons.Default.Extension, contentDescription = "Sources")
+                Text(" Sources (${compatibleExtCount.size})")
             }
         }
 
@@ -330,8 +299,8 @@ fun MediaLibraryTab(
                     MediaType.NOVEL -> Icons.Default.Book
                     MediaType.ANIME -> Icons.Default.Movie
                 },
-                title = "Your ${mediaType.name.lowercase().replaceFirstChar { it.uppercase() }} Shelf is Empty",
-                message = "Import a .CBZ, .EPUB, .TXT, or video file via SAF, or tap New to create an offline series entry.",
+                title = "Your $mediaLabel Shelf is Empty",
+                message = "Tap Add $mediaLabel (+) to browse installed extensions or import local files/folders via Android SAF.",
             )
         } else {
             LazyVerticalGrid(
@@ -357,7 +326,11 @@ fun MediaLibraryTab(
                                 maxLines = 1,
                             )
                             AkariStatusPill(
-                                label = if (entry.localSafUri != null) "SAF Linked" else "Local Shelf",
+                                label = when {
+                                    entry.localSafUri != null -> "SAF Linked"
+                                    entry.sourceId != null -> "Extension Source"
+                                    else -> "Local Shelf"
+                                },
                                 icon = Icons.Default.CheckCircle,
                             )
                         }
@@ -367,14 +340,28 @@ fun MediaLibraryTab(
         }
     }
 
+    if (showUnifiedAddSheet) {
+        UnifiedAddMediaSheet(
+            mediaType = mediaType,
+            runtimeManager = runtimeManager,
+            libraryRepository = libraryRepository,
+            onDismiss = { showUnifiedAddSheet = false },
+            onSelectExtension = onSelectExtension,
+            onOpenEcosystemManager = onOpenEcosystemManager,
+            onOpenExtensionManager = onOpenExtensionManager,
+            onOpenRuntimeManager = onOpenRuntimeManager,
+            onCreateOfflineShelf = { showCreateDialog = true },
+            onMediaImported = { imported -> selectedEntry = imported },
+        )
+    }
+
     if (showCreateDialog) {
         var titleInput by remember { mutableStateOf("") }
         var authorInput by remember { mutableStateOf("") }
-        var streamUrlInput by remember { mutableStateOf("") }
 
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
-            title = { Text("Create Local ${mediaType.name.lowercase().replaceFirstChar { it.uppercase() }}") },
+            title = { Text("Create Local $mediaLabel") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -391,15 +378,6 @@ fun MediaLibraryTab(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (mediaType == MediaType.ANIME) {
-                        OutlinedTextField(
-                            value = streamUrlInput,
-                            onValueChange = { streamUrlInput = it },
-                            label = { Text("HTTPS Stream URL (Optional)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
                 }
             },
             confirmButton = {
@@ -412,7 +390,6 @@ fun MediaLibraryTab(
                             mediaType = mediaType,
                             title = titleInput.trim(),
                             author = authorInput.trim().ifBlank { "Independent" },
-                            sourceUrl = streamUrlInput.trim().takeIf { it.isNotBlank() },
                         )
                         val chapters = (1..3).map { idx ->
                             ChapterOrEpisode(
@@ -420,7 +397,6 @@ fun MediaLibraryTab(
                                 libraryEntryId = entryId,
                                 title = if (mediaType == MediaType.ANIME) "Episode $idx" else "Chapter $idx",
                                 number = idx.toFloat(),
-                                url = streamUrlInput.trim().takeIf { it.isNotBlank() },
                                 totalPages = 8,
                             )
                         }

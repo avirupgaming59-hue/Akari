@@ -102,6 +102,61 @@ data class InstalledExtensionEntity(
     val healthStatus: String = "UNVERIFIED",
     val repositoryUrl: String = "local",
     val installedAt: Long = System.currentTimeMillis(),
+    val schemaVersion: Int = 2,
+    val runtimeId: String = "declarative_jsoup",
+    val installSource: String = "AI_BUILDER",
+    val checksumSha256: String = "",
+    val validationReportSummary: String = "",
+    val searchSelector: String = "",
+    val listSelector: String = "article, .manga-item, .book-item",
+    val titleSelector: String = "h1, h2, .title",
+    val coverSelector: String = "img[src]",
+    val detailSelector: String = "p, .description",
+    val chapterSelector: String = "a[href*='chapter'], .chapters a",
+    val contentSelector: String = "article p, .reader img, video source",
+    val lastUpdatedAt: Long = installedAt,
+    val lastHealthCheckAt: Long = 0L,
+    val errorCount: Int = 0,
+    val lastError: String? = null,
+)
+
+@Entity(tableName = "ecosystem_states")
+data class EcosystemStateEntity(
+    @PrimaryKey val ecosystemId: String,
+    val isEnabled: Boolean = true,
+    val customRepoUrl: String = "",
+    val lastSyncAt: Long = 0L,
+    val availableCount: Int = 0,
+    val updateCount: Int = 0,
+    val lastError: String? = null,
+)
+
+@Entity(tableName = "runtime_states")
+data class RuntimeStateEntity(
+    @PrimaryKey val runtimeId: String,
+    val isInstalled: Boolean = true,
+    val isInitialized: Boolean = false,
+    val installedVersion: String = "1.0.0",
+    val healthStatus: String = "READY",
+    val lastCheckedAt: Long = 0L,
+    val diagnosticsLog: String = "",
+)
+
+@Entity(
+    tableName = "cached_catalog_items",
+    indices = [Index(value = ["ecosystemId"]), Index(value = ["extensionId"])],
+)
+data class CachedCatalogItemEntity(
+    @PrimaryKey val id: String,
+    val ecosystemId: String,
+    val extensionId: String,
+    val title: String,
+    val author: String = "",
+    val coverUrl: String? = null,
+    val detailUrl: String,
+    val summary: String = "",
+    val mediaType: String,
+    val cachedAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "ai_conversations")

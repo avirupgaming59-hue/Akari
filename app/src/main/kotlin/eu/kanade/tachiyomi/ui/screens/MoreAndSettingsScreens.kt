@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Security
@@ -82,11 +84,15 @@ fun MoreTab(
     onOpenAiWorkspace: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenOcrStudio: () -> Unit,
+    onOpenEcosystemManager: () -> Unit,
+    onOpenRuntimeManager: () -> Unit,
     onOpenExtensionBuilder: () -> Unit,
     onOpenBackupAndSync: () -> Unit,
     onOpenCloudRuntime: () -> Unit,
+    onOpenDownloadsTracking: () -> Unit,
     onOpenPrivacyDashboard: () -> Unit,
     onOpenHistoryBookmarks: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
@@ -101,15 +107,19 @@ fun MoreTab(
     ) {
         Text("Tools & Ecosystem", style = MaterialTheme.typography.titleLarge)
 
+        MoreNavCard("Ecosystem Manager (33 Ecosystems)", "Manga, Novel, Anime, JS, OPDS, WASM & Server adapters", Icons.Default.Public, "more_ecosystem", onOpenEcosystemManager)
+        MoreNavCard("Runtime Manager (8 Runtimes)", "Install, initialize, verify, or uninstall sandboxed engines", Icons.Default.Memory, "more_runtime", onOpenRuntimeManager)
+        MoreNavCard("Extension Manager & AI Builder", "Create, validate, and import .akari/.zip/.json packages", Icons.Default.Extension, "more_ext", onOpenExtensionBuilder)
         MoreNavCard("Universal Browser & DOM", "Inspect web pages, Smart Reader & selectors", Icons.Default.Public, "more_browser", onOpenBrowser)
         MoreNavCard("AI Workspace & Models", "Local ML Kit, Firebase Gemini & BYOK settings", Icons.Default.AutoAwesome, "more_ai", onOpenAiWorkspace)
         MoreNavCard("Manga OCR & Glossary", "On-device bubble detection & translation memory", Icons.Default.Translate, "more_ocr", onOpenOcrStudio)
-        MoreNavCard("Extension Builder & Sources", "Declarative sandboxed source authoring", Icons.Default.Extension, "more_ext", onOpenExtensionBuilder)
+        MoreNavCard("Downloads & Tracking", "Offline chapters, episodes & progress tracking", Icons.Default.Download, "more_downloads", onOpenDownloadsTracking)
         MoreNavCard("Encrypted Backup & Sync", "AES-256-GCM .akaribk & optional PKCE sync", Icons.Default.Lock, "more_backup", onOpenBackupAndSync)
         MoreNavCard("Cloud Runtime & Workers", "HTTPS worker probes & job logs", Icons.Default.CloudQueue, "more_cloud", onOpenCloudRuntime)
         MoreNavCard("History & Bookmarks", "Reading history and saved chapters", Icons.Default.History, "more_history", onOpenHistoryBookmarks)
         MoreNavCard("Privacy & Security Dashboard", "Consent gates, offline lock & Keystore vault", Icons.Default.Shield, "more_privacy", onOpenPrivacyDashboard)
         MoreNavCard("AI Provider Settings", "Configure Gemini / Keystore BYOK endpoints", Icons.Default.Security, "more_ai_settings", onOpenAiSettings)
+        MoreNavCard("System Diagnostics", "Database, runtime health checks & vault telemetry", Icons.Default.Security, "more_diagnostics", onOpenDiagnostics)
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -106,6 +106,9 @@ interface ExtensionDao {
     @Query("SELECT * FROM extensions_installed ORDER BY installedAt DESC")
     fun observeAll(): Flow<List<InstalledExtensionEntity>>
 
+    @Query("SELECT * FROM extensions_installed WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): InstalledExtensionEntity?
+
     @Query("SELECT * FROM extensions_installed")
     suspend fun getAllSnapshot(): List<InstalledExtensionEntity>
 
@@ -118,8 +121,69 @@ interface ExtensionDao {
     @Query("UPDATE extensions_installed SET isEnabled = :enabled WHERE id = :id")
     suspend fun setEnabled(id: String, enabled: Boolean)
 
+    @Query(
+        "UPDATE extensions_installed SET healthStatus = :status, lastHealthCheckAt = :checkedAt, " +
+            "errorCount = :errorCount, lastError = :lastError, isEnabled = :enabled WHERE id = :id",
+    )
+    suspend fun updateHealth(
+        id: String,
+        status: String,
+        checkedAt: Long,
+        errorCount: Int,
+        lastError: String?,
+        enabled: Boolean,
+    )
+
+    @Query("UPDATE extensions_installed SET permissionsCsv = :permissionsCsv WHERE id = :id")
+    suspend fun updatePermissions(id: String, permissionsCsv: String)
+
     @Query("DELETE FROM extensions_installed WHERE id = :id")
     suspend fun deleteById(id: String)
+}
+
+@Dao
+interface EcosystemStateDao {
+    @Query("SELECT * FROM ecosystem_states")
+    fun observeAll(): Flow<List<EcosystemStateEntity>>
+
+    @Query("SELECT * FROM ecosystem_states WHERE ecosystemId = :id LIMIT 1")
+    suspend fun getById(id: String): EcosystemStateEntity?
+
+    @Upsert
+    suspend fun upsert(state: EcosystemStateEntity)
+
+    @Upsert
+    suspend fun upsertAll(states: List<EcosystemStateEntity>)
+}
+
+@Dao
+interface RuntimeStateDao {
+    @Query("SELECT * FROM runtime_states")
+    fun observeAll(): Flow<List<RuntimeStateEntity>>
+
+    @Query("SELECT * FROM runtime_states WHERE runtimeId = :id LIMIT 1")
+    suspend fun getById(id: String): RuntimeStateEntity?
+
+    @Upsert
+    suspend fun upsert(state: RuntimeStateEntity)
+
+    @Upsert
+    suspend fun upsertAll(states: List<RuntimeStateEntity>)
+}
+
+@Dao
+interface CatalogCacheDao {
+    @Query("SELECT * FROM cached_catalog_items WHERE extensionId = :extensionId ORDER BY cachedAt DESC")
+    fun observeForExtension(extensionId: String): Flow<List<CachedCatalogItemEntity>>
+
+    @Query("SELECT * FROM cached_catalog_items WHERE ecosystemId = :ecosystemId ORDER BY cachedAt DESC")
+    suspend fun getForEcosystem(ecosystemId: String): List<CachedCatalogItemEntity>
+
+    @Upsert
+    suspend fun upsertAll(items: List<CachedCatalogItemEntity>)
+
+    @Query("DELETE FROM cached_catalog_items WHERE extensionId = :extensionId")
+    suspend fun deleteForExtension(extensionId: String)
 }
 
 @Dao

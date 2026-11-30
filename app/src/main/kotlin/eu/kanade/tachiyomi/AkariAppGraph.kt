@@ -6,8 +6,10 @@ import akari.core.database.AIConversationRepository
 import akari.core.database.AkariDatabase
 import akari.core.database.AnimeRepository
 import akari.core.database.BookmarkRepository
+import akari.core.database.CatalogCacheRepository
 import akari.core.database.CloudJobRepository
 import akari.core.database.DownloadRepository
+import akari.core.database.EcosystemStateRepository
 import akari.core.database.ExtensionRepository
 import akari.core.database.GlossaryRepository
 import akari.core.database.HistoryRepository
@@ -15,6 +17,7 @@ import akari.core.database.LibraryRepository
 import akari.core.database.MangaRepository
 import akari.core.database.NovelRepository
 import akari.core.database.ReadingProgressRepository
+import akari.core.database.RuntimeStateRepository
 import akari.core.database.SettingsRepository
 import akari.feature.aicore.AIContextManager
 import akari.feature.aicore.AIExecutionEngine
@@ -27,6 +30,7 @@ import akari.feature.aicore.FirebaseGeminiAIProvider
 import akari.feature.aicore.LocalOnDeviceAIProvider
 import akari.feature.aicore.OpenAiCompatibleAIProvider
 import akari.feature.cloudbackup.EncryptedBackupEngine
+import akari.feature.extensionbuilder.ExtensionRuntimeManager
 import akari.feature.mangaocr.MangaOcrEngine
 import akari.feature.webintelligence.WebIntelligenceAnalyzer
 
@@ -46,9 +50,21 @@ class AkariAppGraph(context: Context) {
     val bookmarkRepository: BookmarkRepository by lazy { BookmarkRepository(database) }
     val downloadRepository: DownloadRepository by lazy { DownloadRepository(database) }
     val extensionRepository: ExtensionRepository by lazy { ExtensionRepository(database) }
+    val ecosystemStateRepository: EcosystemStateRepository by lazy { EcosystemStateRepository(database) }
+    val runtimeStateRepository: RuntimeStateRepository by lazy { RuntimeStateRepository(database) }
+    val catalogCacheRepository: CatalogCacheRepository by lazy { CatalogCacheRepository(database) }
     val aiConversationRepository: AIConversationRepository by lazy { AIConversationRepository(database) }
     val glossaryRepository: GlossaryRepository by lazy { GlossaryRepository(database) }
     val cloudJobRepository: CloudJobRepository by lazy { CloudJobRepository(database) }
+
+    val extensionRuntimeManager: ExtensionRuntimeManager by lazy {
+        ExtensionRuntimeManager(
+            appContext = appContext,
+            extensionRepository = extensionRepository,
+            runtimeStateRepository = runtimeStateRepository,
+            catalogCacheRepository = catalogCacheRepository,
+        )
+    }
 
     val aiRegistry: AIModelRegistry by lazy {
         AIModelRegistry(
