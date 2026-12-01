@@ -280,7 +280,9 @@ fun ExtensionsScreen(
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            text = "Connect live Suwayomi/Sumidoku/Moku servers, run Legado BookSources & TVBox live channels, parse Mihon/Aidoku/Paperback/Mangayomi/CloudStream/LNReader/Sora repos, and export Fushi/Manatan Anki decks—without executing untrusted APKs or DEX.",
+                            text = "Connect live Suwayomi/Sumidoku/Moku servers, run Legado BookSources & TVBox live" +
+                                "channels, parse Mihon/Aidoku/Paperback/Mangayomi/CloudStream/LNReader/Sora repos, and" +
+                                "export Fushi/Manatan Anki decks—without executing untrusted APKs or DEX.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
