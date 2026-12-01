@@ -17,16 +17,16 @@ import kotlinx.coroutines.withContext
 class JavaScriptEngine(context: Context) {
 
     /**
-     * Evaluate arbitrary JavaScript code and get the result as a primtive type
+     * Evaluate arbitrary JavaScript code and get the result as a primitive type
      * (e.g., String, Int).
      *
      * @since extensions-lib 1.4
      * @param script JavaScript to execute.
      * @return Result of JavaScript code as a primitive type.
      */
-    suspend fun <T> evaluate(script: String): T = withContext(Dispatchers.Default) {
+    suspend inline fun <reified T> evaluate(script: String): T = withContext(Dispatchers.Default) {
         QuickJs.create(Dispatchers.Default).use { engine ->
-            engine.evaluate(script) as T
+            engine.evaluate<T>(script)
         }
     }
 }
