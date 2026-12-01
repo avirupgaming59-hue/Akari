@@ -41,7 +41,7 @@ class AkariDownloadManager(
     private val chapterPagesFetcher: suspend (ChapterEntity) -> Result<List<String>>,
     private val downloadPrefsProvider: suspend () -> DownloadPreferences,
     private val storagePrefsProvider: suspend () -> StoragePreferences,
-    injectedHttpClient: OkHttpClient? = null
+    injectedHttpClient: OkHttpClient? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val queueMutex = Mutex()
@@ -57,7 +57,7 @@ class AkariDownloadManager(
     suspend fun enqueue(
         media: MediaItemEntity,
         chapter: ChapterEntity,
-        priority: Int = 0
+        priority: Int = 0,
     ): Result<DownloadTaskEntity> {
         val dlPrefs = downloadPrefsProvider()
         if (dlPrefs.skipDuplicates) {
@@ -82,7 +82,7 @@ class AkariDownloadManager(
                 status = DownloadStatus.FAILED,
                 progressPercent = 0,
                 priority = priority,
-                errorMessage = "Insufficient free space (< ${storagePrefs.largeDownloadWarningMb} MB threshold). Free space in Storage Manager and retry."
+                errorMessage = "Insufficient free space (< ${storagePrefs.largeDownloadWarningMb} MB threshold). Free space in Storage Manager and retry.",
             )
             dao.upsertDownload(task)
             return Result.failure(IllegalStateException(task.errorMessage))
@@ -97,7 +97,7 @@ class AkariDownloadManager(
             mediaType = media.mediaType,
             status = DownloadStatus.QUEUED,
             progressPercent = 0,
-            priority = priority
+            priority = priority,
         )
         dao.upsertDownload(task)
         scheduleNext()
@@ -119,8 +119,8 @@ class AkariDownloadManager(
                 task.copy(
                     status = DownloadStatus.QUEUED,
                     isPaused = false,
-                    errorMessage = null
-                )
+                    errorMessage = null,
+                ),
             )
             scheduleNext()
         }
@@ -140,8 +140,8 @@ class AkariDownloadManager(
                 progressPercent = 0,
                 bytesDownloaded = 0L,
                 isPaused = false,
-                errorMessage = null
-            )
+                errorMessage = null,
+            ),
         )
         scheduleNext()
     }
@@ -188,8 +188,8 @@ class AkariDownloadManager(
                 task.copy(
                     status = DownloadStatus.PAUSED,
                     isPaused = true,
-                    errorMessage = "Paused: waiting for Wi-Fi (Wi-Fi only enabled)"
-                )
+                    errorMessage = "Paused: waiting for Wi-Fi (Wi-Fi only enabled)",
+                ),
             )
             return@withContext
         }
@@ -216,8 +216,8 @@ class AkariDownloadManager(
             dao.upsertDownload(
                 task.copy(
                     status = DownloadStatus.FAILED,
-                    errorMessage = e.localizedMessage ?: "Download failed."
-                )
+                    errorMessage = e.localizedMessage ?: "Download failed.",
+                ),
             )
         }
     }
@@ -226,7 +226,7 @@ class AkariDownloadManager(
         task: DownloadTaskEntity,
         media: MediaItemEntity,
         chapter: ChapterEntity,
-        storagePrefs: StoragePreferences
+        storagePrefs: StoragePreferences,
     ) {
         val pages = chapterPagesFetcher(chapter).getOrThrow()
         if (pages.isEmpty()) error("Chapter reported zero downloadable pages.")
@@ -253,7 +253,7 @@ class AkariDownloadManager(
                     relativeSegments = listOf(media.id, chapter.id),
                     fileName = "page_${idx.toString().padStart(4, '0')}.$ext",
                     mimeType = "image/$ext",
-                    bytes = bytes
+                    bytes = bytes,
                 )
                 savedUris += savedUri
                 totalBytes += bytes.size
@@ -267,8 +267,8 @@ class AkariDownloadManager(
                     status = DownloadStatus.DOWNLOADING,
                     progressPercent = pct,
                     bytesDownloaded = totalBytes,
-                    totalBytes = totalBytes
-                )
+                    totalBytes = totalBytes,
+                ),
             )
         }
 
@@ -277,8 +277,8 @@ class AkariDownloadManager(
             chapter.copy(
                 pageUrlsJson = discoveryClient.encodePageUrls(savedUris),
                 isDownloaded = true,
-                localFilePath = dirHint
-            )
+                localFilePath = dirHint,
+            ),
         )
         dao.upsertDownload(
             task.copy(
@@ -286,8 +286,8 @@ class AkariDownloadManager(
                 progressPercent = 100,
                 bytesDownloaded = totalBytes,
                 totalBytes = totalBytes,
-                localDirUri = dirHint
-            )
+                localDirUri = dirHint,
+            ),
         )
     }
 
@@ -295,7 +295,7 @@ class AkariDownloadManager(
         task: DownloadTaskEntity,
         media: MediaItemEntity,
         chapter: ChapterEntity,
-        storagePrefs: StoragePreferences
+        storagePrefs: StoragePreferences,
     ) {
         var resolvedChapter = chapter
         if (resolvedChapter.textContent.isBlank() && media.sourceId == "source_gutendex") {
@@ -312,7 +312,7 @@ class AkariDownloadManager(
             relativeSegments = listOf(media.id),
             fileName = "${chapter.id}.txt",
             mimeType = "text/plain",
-            bytes = bytes
+            bytes = bytes,
         )
         dao.setChapterDownloaded(chapter.id, true, savedUri)
         dao.upsertDownload(
@@ -321,8 +321,8 @@ class AkariDownloadManager(
                 progressPercent = 100,
                 bytesDownloaded = bytes.size.toLong(),
                 totalBytes = bytes.size.toLong(),
-                localDirUri = savedUri
-            )
+                localDirUri = savedUri,
+            ),
         )
     }
 
@@ -330,7 +330,7 @@ class AkariDownloadManager(
         task: DownloadTaskEntity,
         media: MediaItemEntity,
         chapter: ChapterEntity,
-        storagePrefs: StoragePreferences
+        storagePrefs: StoragePreferences,
     ) {
         val streamUrl = chapter.videoStreamUrl.trim()
         if (streamUrl.isBlank()) {
@@ -358,7 +358,7 @@ class AkariDownloadManager(
                 subFolder = "Downloads",
                 relativeSegments = listOf(media.id),
                 fileName = "${chapter.id}.$ext",
-                mimeType = "video/$ext"
+                mimeType = "video/$ext",
             ) { out ->
                 val buffer = ByteArray(16 * 1024)
                 val input = body.byteStream()
@@ -376,8 +376,8 @@ class AkariDownloadManager(
                                     status = DownloadStatus.DOWNLOADING,
                                     progressPercent = pct,
                                     bytesDownloaded = copied,
-                                    totalBytes = total.coerceAtLeast(copied)
-                                )
+                                    totalBytes = total.coerceAtLeast(copied),
+                                ),
                             )
                         }
                     }
@@ -387,8 +387,8 @@ class AkariDownloadManager(
                 chapter.copy(
                     isDownloaded = true,
                     localFilePath = savedUri,
-                    videoStreamUrl = savedUri
-                )
+                    videoStreamUrl = savedUri,
+                ),
             )
             dao.upsertDownload(
                 task.copy(
@@ -396,8 +396,8 @@ class AkariDownloadManager(
                     progressPercent = 100,
                     bytesDownloaded = copied,
                     totalBytes = total.coerceAtLeast(copied),
-                    localDirUri = savedUri
-                )
+                    localDirUri = savedUri,
+                ),
             )
         }
     }

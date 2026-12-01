@@ -91,7 +91,7 @@ import com.akari.reader.ui.viewmodel.AiWorkspaceViewModel
 fun AiWorkspaceScreen(
     aiViewModel: AiWorkspaceViewModel,
     onSubmitAuthoredExtension: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     val strings = LocalAkariStrings.current
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -125,7 +125,7 @@ fun AiWorkspaceScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 },
@@ -133,14 +133,14 @@ fun AiWorkspaceScreen(
                     IconButton(onClick = onBack, modifier = Modifier.testTag("ai_workspace_back")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(padding),
         ) {
             PrimaryTabRow(selectedTabIndex = selectedTab) {
                 tabs.forEachIndexed { idx, label ->
@@ -148,7 +148,7 @@ fun AiWorkspaceScreen(
                         selected = selectedTab == idx,
                         onClick = { selectedTab = idx },
                         text = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        modifier = Modifier.testTag("ai_tab_$idx")
+                        modifier = Modifier.testTag("ai_tab_$idx"),
                     )
                 }
             }
@@ -168,7 +168,7 @@ fun AiWorkspaceScreen(
                     translationMemoryCount = translationMemory.size,
                     onClearTranslationMemory = aiViewModel::clearTranslationMemory,
                     onAddGlossary = aiViewModel::saveGlossaryEntry,
-                    onDeleteGlossary = aiViewModel::deleteGlossaryEntry
+                    onDeleteGlossary = aiViewModel::deleteGlossaryEntry,
                 )
                 1 -> AssistantWorkspaceTab(
                     messages = chatMessages,
@@ -179,14 +179,14 @@ fun AiWorkspaceScreen(
                     onSend = aiViewModel::sendAssistantMessage,
                     onStop = aiViewModel::stopChat,
                     onRetry = aiViewModel::retryLastChat,
-                    onClearChat = aiViewModel::clearChatHistory
+                    onClearChat = aiViewModel::clearChatHistory,
                 )
                 2 -> ExtensionAuthorTab(
                     authoredState = authoredState,
                     onGenerate = aiViewModel::generateExtensionManifest,
                     onStop = aiViewModel::stopAuthoring,
                     onRetry = aiViewModel::retryAuthoring,
-                    onReviewAndInstall = onSubmitAuthoredExtension
+                    onReviewAndInstall = onSubmitAuthoredExtension,
                 )
                 3 -> ProvidersWorkspaceTab(
                     providers = providers,
@@ -198,7 +198,7 @@ fun AiWorkspaceScreen(
                     onTest = aiViewModel::testProvider,
                     onAddCustom = aiViewModel::addCustomProvider,
                     onUpdateProvider = aiViewModel::updateProviderConfig,
-                    onDeleteCustom = aiViewModel::deleteCustomProvider
+                    onDeleteCustom = aiViewModel::deleteCustomProvider,
                 )
             }
         }
@@ -220,7 +220,7 @@ private fun TranslateWorkspaceTab(
     translationMemoryCount: Int,
     onClearTranslationMemory: () -> Unit,
     onAddGlossary: (String, String, String, String) -> Unit,
-    onDeleteGlossary: (Long) -> Unit
+    onDeleteGlossary: (Long) -> Unit,
 ) {
     var gSource by remember { mutableStateOf("") }
     var gTarget by remember { mutableStateOf("") }
@@ -229,7 +229,7 @@ private fun TranslateWorkspaceTab(
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
     ) {
         item {
             Text("Target Language", style = MaterialTheme.typography.titleMedium)
@@ -238,7 +238,7 @@ private fun TranslateWorkspaceTab(
                     FilterChip(
                         selected = targetLang == code,
                         onClick = { onUpdateSettings(code, style) },
-                        label = { Text(label) }
+                        label = { Text(label) },
                     )
                 }
             }
@@ -248,13 +248,13 @@ private fun TranslateWorkspaceTab(
             Text("Translation Style", style = MaterialTheme.typography.titleMedium)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
                 TranslationStyle.entries.forEach { st ->
                     FilterChip(
                         selected = style == st,
                         onClick = { onUpdateSettings(targetLang, st) },
-                        label = { Text(st.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                        label = { Text(st.name.lowercase().replaceFirstChar { it.uppercase() }) },
                     )
                 }
             }
@@ -269,14 +269,14 @@ private fun TranslateWorkspaceTab(
                 maxLines = 6,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("ai_translate_input")
+                    .testTag("ai_translate_input"),
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = onTranslate,
                     enabled = input.isNotBlank() && !isBusy,
-                    modifier = Modifier.testTag("ai_translate_button")
+                    modifier = Modifier.testTag("ai_translate_button"),
                 ) {
                     Icon(Icons.Filled.Translate, contentDescription = null)
                     Spacer(modifier = Modifier.size(6.dp))
@@ -306,7 +306,7 @@ private fun TranslateWorkspaceTab(
                 is AiUiState.Error -> ErrorCard(
                     message = translationState.message,
                     canRetry = translationState.canRetry,
-                    onRetry = onRetry
+                    onRetry = onRetry,
                 )
                 AiUiState.Idle -> Unit
             }
@@ -319,14 +319,14 @@ private fun TranslateWorkspaceTab(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Translation Memory ($translationMemoryCount cached)", style = MaterialTheme.typography.titleMedium)
                         Text(
                             text = "Reuses identical translations locally.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (translationMemoryCount > 0) {
@@ -342,7 +342,7 @@ private fun TranslateWorkspaceTab(
             AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(14.dp)
+                    modifier = Modifier.padding(14.dp),
                 ) {
                     Text("Glossary (${glossary.size})", style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -351,14 +351,14 @@ private fun TranslateWorkspaceTab(
                             onValueChange = { gSource = it },
                             label = { Text("Source Term") },
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                         OutlinedTextField(
                             value = gTarget,
                             onValueChange = { gTarget = it },
                             label = { Text("Target Term") },
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                     }
                     Button(
@@ -367,7 +367,7 @@ private fun TranslateWorkspaceTab(
                             gSource = ""
                             gTarget = ""
                         },
-                        enabled = gSource.isNotBlank() && gTarget.isNotBlank()
+                        enabled = gSource.isNotBlank() && gTarget.isNotBlank(),
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null)
                         Spacer(modifier = Modifier.size(4.dp))
@@ -384,7 +384,7 @@ private fun TranslateWorkspaceTab(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${entry.sourceTerm} → ${entry.targetTerm}", style = MaterialTheme.typography.titleMedium)
@@ -409,14 +409,14 @@ private fun AssistantWorkspaceTab(
     onSend: (String) -> Unit,
     onStop: () -> Unit,
     onRetry: () -> Unit,
-    onClearChat: () -> Unit
+    onClearChat: () -> Unit,
 ) {
     var draft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val isBusy = chatState is AiUiState.Loading || chatState is AiUiState.Streaming
 
     val attachmentPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
+        contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         uri?.let(onAttachFile)
     }
@@ -430,7 +430,7 @@ private fun AssistantWorkspaceTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(16.dp),
     ) {
         if (messages.isNotEmpty()) {
             Row(
@@ -438,12 +438,12 @@ private fun AssistantWorkspaceTab(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 8.dp)
+                    .padding(bottom = 8.dp),
             ) {
                 Text(
                     text = "${messages.size} turn(s) saved",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 TextButton(onClick = onClearChat, modifier = Modifier.testTag("ai_clear_chat_button")) {
                     Icon(Icons.Filled.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -458,20 +458,20 @@ private fun AssistantWorkspaceTab(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
+                .fillMaxWidth(),
         ) {
             if (messages.isEmpty()) {
                 item {
                     AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(16.dp)
+                            modifier = Modifier.padding(16.dp),
                         ) {
                             Text("AKARI Assistant", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 text = "Ask about honorifics, idioms, plot recaps, or attach a text/image file for analysis.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -482,17 +482,17 @@ private fun AssistantWorkspaceTab(
                 AkariSquareCard(
                     containerColor = if (turn.isUser) tokens.colors.highlightColor else tokens.colors.cardBackground,
                     borderColor = if (turn.isUser) tokens.colors.primaryAccent else tokens.colors.borderColor,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(14.dp)
+                        modifier = Modifier.padding(14.dp),
                     ) {
                         if (!turn.attachmentName.isNullOrBlank()) {
                             AssistChip(
                                 onClick = {},
                                 leadingIcon = { Icon(Icons.Filled.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                label = { Text(turn.attachmentName) }
+                                label = { Text(turn.attachmentName) },
                             )
                         }
                         Text(
@@ -502,13 +502,13 @@ private fun AssistantWorkspaceTab(
                                 MaterialTheme.colorScheme.onPrimaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurface
-                            }
+                            },
                         )
                         if (!turn.isUser && turn.providerLabel.isNotBlank()) {
                             Text(
                                 text = turn.providerLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -521,7 +521,7 @@ private fun AssistantWorkspaceTab(
                     is AiUiState.Error -> ErrorCard(
                         message = chatState.message,
                         canRetry = chatState.canRetry,
-                        onRetry = onRetry
+                        onRetry = onRetry,
                     )
                     else -> Unit
                 }
@@ -538,7 +538,7 @@ private fun AssistantWorkspaceTab(
                     IconButton(onClick = onClearAttachment, modifier = Modifier.size(18.dp)) {
                         Icon(Icons.Filled.Close, contentDescription = "Remove attachment")
                     }
-                }
+                },
             )
         }
 
@@ -547,12 +547,12 @@ private fun AssistantWorkspaceTab(
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             IconButton(
                 onClick = { attachmentPicker.launch(arrayOf("text/*", "image/*", "application/json")) },
                 enabled = !isBusy,
-                modifier = Modifier.testTag("ai_attach_file_button")
+                modifier = Modifier.testTag("ai_attach_file_button"),
             ) {
                 Icon(Icons.Filled.AttachFile, contentDescription = "Attach user-selected file")
             }
@@ -563,12 +563,12 @@ private fun AssistantWorkspaceTab(
                 singleLine = true,
                 modifier = Modifier
                     .weight(1f)
-                    .testTag("ai_chat_input")
+                    .testTag("ai_chat_input"),
             )
             if (isBusy) {
                 Button(
                     onClick = onStop,
-                    modifier = Modifier.testTag("ai_chat_stop_button")
+                    modifier = Modifier.testTag("ai_chat_stop_button"),
                 ) {
                     Icon(Icons.Filled.Stop, contentDescription = "Stop generation")
                 }
@@ -579,7 +579,7 @@ private fun AssistantWorkspaceTab(
                         draft = ""
                     },
                     enabled = draft.isNotBlank() || pendingAttachment != null,
-                    modifier = Modifier.testTag("ai_chat_send_button")
+                    modifier = Modifier.testTag("ai_chat_send_button"),
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
                 }
@@ -594,7 +594,7 @@ private fun ExtensionAuthorTab(
     onGenerate: (String) -> Unit,
     onStop: () -> Unit,
     onRetry: () -> Unit,
-    onReviewAndInstall: (String) -> Unit
+    onReviewAndInstall: (String) -> Unit,
 ) {
     var goal by remember { mutableStateOf("") }
     val isBusy = authoredState is AiUiState.Loading || authoredState is AiUiState.Streaming
@@ -602,21 +602,21 @@ private fun ExtensionAuthorTab(
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
     ) {
         item {
             AkariSquareCard(
                 containerColor = LocalAkariDesignTokens.current.colors.secondarySurface,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(14.dp)
+                    modifier = Modifier.padding(14.dp),
                 ) {
                     Text("Guided Extension Authoring", style = MaterialTheme.typography.titleMedium)
                     Text(
                         text = "Creates a declarative HTTPS JSON manifest for explicit permission review.",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
@@ -630,14 +630,14 @@ private fun ExtensionAuthorTab(
                 minLines = 3,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("ai_author_input")
+                    .testTag("ai_author_input"),
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { onGenerate(goal) },
                     enabled = goal.isNotBlank() && !isBusy,
-                    modifier = Modifier.testTag("ai_author_generate_button")
+                    modifier = Modifier.testTag("ai_author_generate_button"),
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null)
                     Spacer(modifier = Modifier.size(6.dp))
@@ -660,13 +660,13 @@ private fun ExtensionAuthorTab(
                     AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(14.dp)
+                            modifier = Modifier.padding(14.dp),
                         ) {
                             Text("Generated Manifest Preview", style = MaterialTheme.typography.titleMedium)
                             Text(authoredState.text, style = MaterialTheme.typography.bodyMedium)
                             Button(
                                 onClick = { onReviewAndInstall(authoredState.text) },
-                                modifier = Modifier.testTag("review_authored_extension_button")
+                                modifier = Modifier.testTag("review_authored_extension_button"),
                             ) {
                                 Icon(Icons.Filled.Security, contentDescription = null)
                                 Spacer(modifier = Modifier.size(6.dp))
@@ -678,7 +678,7 @@ private fun ExtensionAuthorTab(
                 is AiUiState.Error -> ErrorCard(
                     message = authoredState.message,
                     canRetry = authoredState.canRetry,
-                    onRetry = onRetry
+                    onRetry = onRetry,
                 )
                 else -> Unit
             }
@@ -697,7 +697,7 @@ private fun ProvidersWorkspaceTab(
     onTest: (AiProviderEntity) -> Unit,
     onAddCustom: (String, AiProviderType, String, String, String, Int) -> Unit,
     onUpdateProvider: (AiProviderEntity, String, String, String, Int, String?) -> Unit,
-    onDeleteCustom: (String) -> Unit
+    onDeleteCustom: (String) -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var editingProvider by remember { mutableStateOf<AiProviderEntity?>(null) }
@@ -705,25 +705,25 @@ private fun ProvidersWorkspaceTab(
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
     ) {
         item {
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("AI Providers", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
                         text = if (isEncryptionReady) "Keystore AES-256 storage active" else "Session-only key storage",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Button(
                     onClick = { showAddDialog = true },
-                    modifier = Modifier.testTag("add_custom_ai_provider_button")
+                    modifier = Modifier.testTag("add_custom_ai_provider_button"),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null)
                     Spacer(modifier = Modifier.size(4.dp))
@@ -736,12 +736,12 @@ private fun ProvidersWorkspaceTab(
             item {
                 AkariSquareCard(
                     containerColor = LocalAkariDesignTokens.current.colors.secondarySurface,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = testMessage,
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(12.dp)
+                        modifier = Modifier.padding(12.dp),
                     )
                 }
             }
@@ -752,26 +752,26 @@ private fun ProvidersWorkspaceTab(
             AkariSquareCard(
                 containerColor = if (provider.isActive) tokens.colors.highlightColor else tokens.colors.cardBackground,
                 borderColor = if (provider.isActive) tokens.colors.primaryAccent else tokens.colors.borderColor,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(14.dp)
+                    modifier = Modifier.padding(14.dp),
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = provider.displayName,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
                             )
                             Text(
                                 text = "${provider.providerType.name} • ${provider.modelName} • ${provider.timeoutSeconds}s timeout",
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                             Text(
                                 text = if (provider.isBuiltIn) {
@@ -779,7 +779,7 @@ private fun ProvidersWorkspaceTab(
                                 } else {
                                     "${provider.baseUrl} • Key: ${if (hasSavedKey(provider.id)) "Encrypted" else "Missing"}"
                                 },
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         }
                         if (provider.isActive) {
@@ -818,7 +818,7 @@ private fun ProvidersWorkspaceTab(
             onSave = { name, type, model, url, key, timeout ->
                 onAddCustom(name, type, model, url, key, timeout)
                 showAddDialog = false
-            }
+            },
         )
     }
 
@@ -830,7 +830,7 @@ private fun ProvidersWorkspaceTab(
             onSave = { name, _, model, url, key, timeout ->
                 onUpdateProvider(target, name, model, url, timeout, key.takeIf { it.isNotBlank() })
                 editingProvider = null
-            }
+            },
         )
     }
 }
@@ -840,7 +840,7 @@ private fun AddOrEditProviderDialog(
     existing: AiProviderEntity?,
     recommendedModelsFor: (AiProviderType) -> List<String>,
     onDismiss: () -> Unit,
-    onSave: (String, AiProviderType, String, String, String, Int) -> Unit
+    onSave: (String, AiProviderType, String, String, String, Int) -> Unit,
 ) {
     var name by remember { mutableStateOf(existing?.displayName ?: "") }
     var type by remember { mutableStateOf(existing?.providerType ?: AiProviderType.CUSTOM_GEMINI) }
@@ -861,7 +861,7 @@ private fun AddOrEditProviderDialog(
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState())
+                modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 if (existing == null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -872,7 +872,7 @@ private fun AddOrEditProviderDialog(
                                 baseUrl = "https://generativelanguage.googleapis.com/v1beta"
                                 model = recommendedModelsFor(type).firstOrNull() ?: "gemini-3-flash"
                             },
-                            label = { Text("Custom Gemini") }
+                            label = { Text("Custom Gemini") },
                         )
                         FilterChip(
                             selected = type == AiProviderType.CUSTOM_OPENAI,
@@ -881,7 +881,7 @@ private fun AddOrEditProviderDialog(
                                 baseUrl = "https://api.openai.com/v1"
                                 model = recommendedModelsFor(type).firstOrNull() ?: "gpt-4o-mini"
                             },
-                            label = { Text("OpenAI-Compat") }
+                            label = { Text("OpenAI-Compat") },
                         )
                     }
                 }
@@ -890,18 +890,18 @@ private fun AddOrEditProviderDialog(
                     onValueChange = { name = it },
                     label = { Text("Display Name") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Text("Recommended Models", style = MaterialTheme.typography.labelMedium)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
                     recommendedModelsFor(type).forEach { candidate ->
                         FilterChip(
                             selected = model == candidate,
                             onClick = { model = candidate },
-                            label = { Text(candidate) }
+                            label = { Text(candidate) },
                         )
                     }
                 }
@@ -910,7 +910,7 @@ private fun AddOrEditProviderDialog(
                     onValueChange = { model = it },
                     label = { Text("Model ID") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 if (existing?.isBuiltIn != true) {
                     OutlinedTextField(
@@ -918,7 +918,7 @@ private fun AddOrEditProviderDialog(
                         onValueChange = { baseUrl = it },
                         label = { Text("HTTPS Base URL") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
                         value = apiKey,
@@ -926,14 +926,14 @@ private fun AddOrEditProviderDialog(
                         label = { Text(if (existing == null) "API Key (Encrypted)" else "New API Key (leave blank to keep)") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 Text("Request Timeout: ${timeoutSeconds}s", style = MaterialTheme.typography.labelLarge)
                 Slider(
                     value = timeoutSeconds.toFloat(),
                     onValueChange = { timeoutSeconds = it.toInt() },
-                    valueRange = 15f..180f
+                    valueRange = 15f..180f,
                 )
             }
         },
@@ -941,7 +941,7 @@ private fun AddOrEditProviderDialog(
             Button(
                 onClick = { onSave(name, type, model, baseUrl, apiKey, timeoutSeconds) },
                 enabled = name.isNotBlank() && model.isNotBlank() &&
-                    (existing?.isBuiltIn == true || baseUrl.startsWith("https://"))
+                    (existing?.isBuiltIn == true || baseUrl.startsWith("https://")),
             ) {
                 Text("Save")
             }
@@ -950,7 +950,7 @@ private fun AddOrEditProviderDialog(
             OutlinedButton(onClick = onDismiss) {
                 Text("Cancel")
             }
-        }
+        },
     )
 }
 
@@ -959,7 +959,7 @@ private fun ResultCard(title: String, body: String) {
     AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(14.dp)
+            modifier = Modifier.padding(14.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Text(body, style = MaterialTheme.typography.bodyLarge)
@@ -971,23 +971,23 @@ private fun ResultCard(title: String, body: String) {
 private fun ErrorCard(
     message: String,
     canRetry: Boolean = false,
-    onRetry: (() -> Unit)? = null
+    onRetry: (() -> Unit)? = null,
 ) {
     Card(
         shape = AkariDesignContract.SquareContainerShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
         border = akariCardBorder(MaterialTheme.colorScheme.error),
         elevation = akariFlatElevation(),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(14.dp)
+            modifier = Modifier.padding(14.dp),
         ) {
             Text(
                 text = message,
                 color = MaterialTheme.colorScheme.onErrorContainer,
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge,
             )
             if (canRetry && onRetry != null) {
                 OutlinedButton(onClick = onRetry) {

@@ -1,5 +1,22 @@
 package eu.kanade.tachiyomi.ui.screens
 
+import akari.core.common.KeystoreCryptoVault
+import akari.core.database.BookmarkRepository
+import akari.core.database.HistoryRepository
+import akari.core.database.LibraryRepository
+import akari.core.database.SettingsRepository
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactTextButton
+import akari.core.designsystem.AkariCompactTonalButton
+import akari.core.designsystem.AkariCompactUi
+import akari.core.designsystem.AkariEmptyState
+import akari.core.designsystem.AkariStatusPill
+import akari.core.media.AkariThemePreset
+import akari.core.media.MediaType
+import akari.core.media.ThemeMode
+import akari.feature.aicore.AIExecutionEngine
+import akari.feature.aicore.AIProviderHealth
+import akari.feature.aicore.OpenAiCompatibleAIProvider
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -61,23 +78,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import akari.core.common.KeystoreCryptoVault
-import akari.core.database.BookmarkRepository
-import akari.core.database.HistoryRepository
-import akari.core.database.LibraryRepository
-import akari.core.database.SettingsRepository
-import akari.core.designsystem.AkariCompactButton
-import akari.core.designsystem.AkariCompactTextButton
-import akari.core.designsystem.AkariCompactTonalButton
-import akari.core.designsystem.AkariCompactUi
-import akari.core.designsystem.AkariEmptyState
-import akari.core.designsystem.AkariStatusPill
-import akari.core.media.AkariThemePreset
-import akari.core.media.MediaType
-import akari.core.media.ThemeMode
-import akari.feature.aicore.AIExecutionEngine
-import akari.feature.aicore.AIProviderHealth
-import akari.feature.aicore.OpenAiCompatibleAIProvider
 import kotlinx.coroutines.launch
 
 @Composable
@@ -191,8 +191,11 @@ fun MoreTab(
                             selected = (settings?.appLanguageTag ?: "system") == tag,
                             onClick = {
                                 scope.launch { settingsRepository.setLanguageTag(tag) }
-                                val locales = if (tag == "system") LocaleListCompat.getEmptyLocaleList()
-                                else LocaleListCompat.forLanguageTags(tag)
+                                val locales = if (tag == "system") {
+                                    LocaleListCompat.getEmptyLocaleList()
+                                } else {
+                                    LocaleListCompat.forLanguageTags(tag)
+                                }
                                 AppCompatDelegate.setApplicationLocales(locales)
                             },
                             label = { Text(label, style = MaterialTheme.typography.labelSmall) },
@@ -330,7 +333,12 @@ fun AISettingsScreen(
                     OutlinedTextField(
                         value = byokApiKey,
                         onValueChange = { byokApiKey = it },
-                        label = { Text(if (hasStoredKey) "Key Stored in Keystore (Enter to replace)" else "API Key (Encrypted in Keystore)", style = MaterialTheme.typography.labelSmall) },
+                        label = {
+                            Text(
+                                if (hasStoredKey) "Key Stored in Keystore (Enter to replace)" else "API Key (Encrypted in Keystore)",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        },
                         textStyle = MaterialTheme.typography.bodySmall,
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,

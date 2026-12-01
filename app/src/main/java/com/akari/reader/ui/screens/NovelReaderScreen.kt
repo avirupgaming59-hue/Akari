@@ -117,7 +117,7 @@ import java.util.Locale
 
 private data class NovelPageSlice(
     val startParagraphIdx: Int,
-    val paragraphs: List<Pair<Int, String>>
+    val paragraphs: List<Pair<Int, String>>,
 )
 
 @kotlin.OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
@@ -132,7 +132,7 @@ fun NovelReaderScreen(
     readerViewModel: ReaderViewModel,
     aiViewModel: AiWorkspaceViewModel,
     onBack: () -> Unit,
-    onNavigateChapter: (String) -> Unit
+    onNavigateChapter: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -159,7 +159,7 @@ fun NovelReaderScreen(
                 justifyText = ov.novelJustify,
                 surfaceTheme = runCatching { NovelSurfaceTheme.valueOf(ov.novelSurface) }.getOrDefault(globalNovelPrefs.surfaceTheme),
                 customBgArgb = ov.novelCustomBgArgb,
-                customTextArgb = ov.novelCustomTextArgb
+                customTextArgb = ov.novelCustomTextArgb,
             )
         } else {
             globalNovelPrefs
@@ -293,8 +293,9 @@ fun NovelReaderScreen(
 
     val progressFraction by remember(paragraphs.size, effectivePrefs.readingLayout, novelPages.size) {
         derivedStateOf {
-            if (paragraphs.isEmpty()) 0f
-            else if (effectivePrefs.readingLayout == NovelReadingLayout.CONTINUOUS_SCROLL) {
+            if (paragraphs.isEmpty()) {
+                0f
+            } else if (effectivePrefs.readingLayout == NovelReadingLayout.CONTINUOUS_SCROLL) {
                 ((listState.firstVisibleItemIndex + 1).toFloat() / paragraphs.size.toFloat()).coerceIn(0f, 1f)
             } else {
                 ((pagerState.currentPage + 1).toFloat() / pagerState.pageCount.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
@@ -335,8 +336,8 @@ fun NovelReaderScreen(
                     novelJustify = next.justifyText,
                     novelSurface = next.surfaceTheme.name,
                     novelCustomBgArgb = next.customBgArgb,
-                    novelCustomTextArgb = next.customTextArgb
-                )
+                    novelCustomTextArgb = next.customTextArgb,
+                ),
             )
         } else {
             readerViewModel.updateNovelPreferences(update)
@@ -351,7 +352,7 @@ fun NovelReaderScreen(
                     containerColor = surfaceColor,
                     titleContentColor = textColor,
                     navigationIconContentColor = textColor,
-                    actionIconContentColor = textColor
+                    actionIconContentColor = textColor,
                 ),
                 title = {
                     Column {
@@ -359,7 +360,7 @@ fun NovelReaderScreen(
                             text = media?.title ?: "Novel Reader",
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                         val subtitle = buildString {
                             append(currentChapter?.title.orEmpty())
@@ -372,7 +373,7 @@ fun NovelReaderScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = textColor.copy(alpha = 0.7f),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 },
@@ -385,29 +386,29 @@ fun NovelReaderScreen(
                     if (effectivePrefs.readingLayout == NovelReadingLayout.CONTINUOUS_SCROLL) {
                         IconButton(
                             onClick = { autoScrollRunning = !autoScrollRunning },
-                            modifier = Modifier.testTag("novel_autoscroll_toggle")
+                            modifier = Modifier.testTag("novel_autoscroll_toggle"),
                         ) {
                             Icon(
                                 if (autoScrollRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (autoScrollRunning) "Pause auto-scroll" else "Start auto-scroll"
+                                contentDescription = if (autoScrollRunning) "Pause auto-scroll" else "Start auto-scroll",
                             )
                         }
                     }
                     IconButton(
                         onClick = { showChaptersSheet = true },
-                        modifier = Modifier.testTag("novel_chapters_button")
+                        modifier = Modifier.testTag("novel_chapters_button"),
                     ) {
                         Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Chapters")
                     }
                     IconButton(
                         onClick = { showBookmarksSheet = true },
-                        modifier = Modifier.testTag("novel_bookmarks_button")
+                        modifier = Modifier.testTag("novel_bookmarks_button"),
                     ) {
                         Icon(Icons.Filled.Bookmarks, contentDescription = "Bookmarks (${bookmarks.size})")
                     }
                     IconButton(
                         onClick = { showTypographySheet = true },
-                        modifier = Modifier.testTag("novel_typography_button")
+                        modifier = Modifier.testTag("novel_typography_button"),
                     ) {
                         Icon(Icons.Filled.FormatSize, contentDescription = "Typography & Reading Surface")
                     }
@@ -425,37 +426,37 @@ fun NovelReaderScreen(
                                 aiViewModel.runTextTranslation(excerpt, forReaderOverlay = true)
                             }
                         },
-                        modifier = Modifier.testTag("novel_translate_chapter_button")
+                        modifier = Modifier.testTag("novel_translate_chapter_button"),
                     ) {
                         Icon(Icons.Filled.Translate, contentDescription = "AI Translate Section")
                     }
-                }
+                },
             )
         },
         bottomBar = {
             Surface(
                 color = surfaceColor,
-                tonalElevation = 2.dp
+                tonalElevation = 2.dp,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
+                        .navigationBarsPadding(),
                 ) {
                     LinearProgressIndicator(
                         progress = { progressFraction },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Row(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         IconButton(
                             enabled = currentIndex > 0,
-                            onClick = { chapters.getOrNull(currentIndex - 1)?.let { onNavigateChapter(it.id) } }
+                            onClick = { chapters.getOrNull(currentIndex - 1)?.let { onNavigateChapter(it.id) } },
                         ) {
                             Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Previous chapter", tint = textColor)
                         }
@@ -471,18 +472,18 @@ fun NovelReaderScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = textColor.copy(alpha = 0.72f),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                         IconButton(
                             enabled = currentIndex in 0 until chapters.lastIndex,
-                            onClick = { chapters.getOrNull(currentIndex + 1)?.let { onNavigateChapter(it.id) } }
+                            onClick = { chapters.getOrNull(currentIndex + 1)?.let { onNavigateChapter(it.id) } },
                         ) {
                             Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Next chapter", tint = textColor)
                         }
                     }
                 }
             }
-        }
+        },
     ) { padding ->
         if (currentChapter == null || paragraphs.isEmpty()) {
             Box(
@@ -491,12 +492,12 @@ fun NovelReaderScreen(
                     .fillMaxSize()
                     .background(surfaceColor)
                     .padding(padding)
-                    .padding(24.dp)
+                    .padding(24.dp),
             ) {
                 Text(
                     text = if (chapters.isEmpty()) "Loading novel chapters…" else "This chapter has no text content.",
                     color = textColor,
-                    style = MaterialTheme.typography.bodyLarge
+                    style = MaterialTheme.typography.bodyLarge,
                 )
             }
         } else if (effectivePrefs.readingLayout == NovelReadingLayout.CONTINUOUS_SCROLL) {
@@ -506,12 +507,12 @@ fun NovelReaderScreen(
                     start = effectivePrefs.horizontalMarginDp.dp,
                     end = effectivePrefs.horizontalMarginDp.dp,
                     top = padding.calculateTopPadding() + 14.dp,
-                    bottom = padding.calculateBottomPadding() + 28.dp
+                    bottom = padding.calculateBottomPadding() + 28.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(effectivePrefs.paragraphSpacingDp.dp),
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(surfaceColor)
+                    .background(surfaceColor),
             ) {
                 item {
                     Text(
@@ -520,9 +521,9 @@ fun NovelReaderScreen(
                         style = TextStyle(
                             fontFamily = activeFontFamily,
                             fontSize = (effectivePrefs.fontSizeSp + 4f).sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         ),
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
                 itemsIndexed(paragraphs) { idx, paragraph ->
@@ -537,7 +538,7 @@ fun NovelReaderScreen(
                             selectedParagraphIndex = idx
                             selectedParagraphText = paragraph
                             aiViewModel.runTextTranslation(paragraph, forReaderOverlay = true)
-                        }
+                        },
                     )
                 }
             }
@@ -546,11 +547,11 @@ fun NovelReaderScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(surfaceColor)
-                    .padding(padding)
+                    .padding(padding),
             ) {
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
                 ) { pagerPage ->
                     val isDouble = effectivePrefs.readingLayout == NovelReadingLayout.DOUBLE_PAGE && maxWidth >= 560.dp
                     if (isDouble) {
@@ -560,7 +561,7 @@ fun NovelReaderScreen(
                             horizontalArrangement = Arrangement.spacedBy(20.dp),
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = effectivePrefs.horizontalMarginDp.dp, vertical = 14.dp)
+                                .padding(horizontal = effectivePrefs.horizontalMarginDp.dp, vertical = 14.dp),
                         ) {
                             NovelSliceColumn(
                                 slice = leftSlice,
@@ -578,7 +579,7 @@ fun NovelReaderScreen(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight()
+                                    .fillMaxHeight(),
                             )
                             NovelSliceColumn(
                                 slice = rightSlice,
@@ -596,7 +597,7 @@ fun NovelReaderScreen(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight()
+                                    .fillMaxHeight(),
                             )
                         }
                     } else {
@@ -622,7 +623,7 @@ fun NovelReaderScreen(
                             },
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = effectivePrefs.horizontalMarginDp.dp, vertical = 14.dp)
+                                .padding(horizontal = effectivePrefs.horizontalMarginDp.dp, vertical = 14.dp),
                         )
                     }
                 }
@@ -636,7 +637,7 @@ fun NovelReaderScreen(
                             .clickable {
                                 val prev = (pagerState.currentPage - 1).coerceAtLeast(0)
                                 scope.launch { pagerState.animateScrollToPage(prev) }
-                            }
+                            },
                     )
                     Box(
                         modifier = Modifier
@@ -646,7 +647,7 @@ fun NovelReaderScreen(
                             .clickable {
                                 val next = (pagerState.currentPage + 1).coerceAtMost(pagerState.pageCount - 1)
                                 scope.launch { pagerState.animateScrollToPage(next) }
-                            }
+                            },
                     )
                 }
             }
@@ -658,14 +659,14 @@ fun NovelReaderScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 20.dp),
             ) {
                 Text("Chapters (${chapters.size})", style = MaterialTheme.typography.titleLarge)
                 Spacer(modifier = Modifier.height(10.dp))
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 28.dp),
-                    modifier = Modifier.height(380.dp)
+                    modifier = Modifier.height(380.dp),
                 ) {
                     items(chapters, key = { it.id }) { ch ->
                         val isCurrent = ch.id == chapterId
@@ -675,33 +676,39 @@ fun NovelReaderScreen(
                                     MaterialTheme.colorScheme.primaryContainer
                                 } else {
                                     MaterialTheme.colorScheme.surfaceContainerLow
-                                }
+                                },
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
                                     showChaptersSheet = false
                                     if (!isCurrent) onNavigateChapter(ch.id)
-                                }
+                                },
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(14.dp)
+                                    .padding(14.dp),
                             ) {
                                 Text(
                                     text = ch.title,
                                     style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
                                 )
                                 Text(
-                                    text = if (isCurrent) "Reading" else if (ch.isRead) "Read" else "",
+                                    text = if (isCurrent) {
+                                        "Reading"
+                                    } else if (ch.isRead) {
+                                        "Read"
+                                    } else {
+                                        ""
+                                    },
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
@@ -717,12 +724,12 @@ fun NovelReaderScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 20.dp),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Bookmarks (${bookmarks.size})", style = MaterialTheme.typography.titleLarge)
                     val curCh = currentChapter
@@ -739,10 +746,10 @@ fun NovelReaderScreen(
                                     chapterId = curCh.id,
                                     chapterTitle = curCh.title,
                                     paragraphIndex = curPara,
-                                    excerpt = paragraphs.getOrNull(curPara).orEmpty()
+                                    excerpt = paragraphs.getOrNull(curPara).orEmpty(),
                                 )
                             },
-                            modifier = Modifier.testTag("novel_quick_bookmark_button")
+                            modifier = Modifier.testTag("novel_quick_bookmark_button"),
                         ) {
                             Icon(Icons.Filled.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(6.dp))
@@ -755,13 +762,13 @@ fun NovelReaderScreen(
                         text = "No bookmarks yet.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 28.dp)
+                        modifier = Modifier.padding(bottom = 28.dp),
                     )
                 } else {
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(bottom = 28.dp),
-                        modifier = Modifier.height(340.dp)
+                        modifier = Modifier.height(340.dp),
                     ) {
                         items(bookmarks, key = { it.id }) { bm ->
                             Card(
@@ -777,26 +784,26 @@ fun NovelReaderScreen(
                                             restoredForChapterId = null
                                             if (bm.chapterId != chapterId) onNavigateChapter(bm.chapterId)
                                         }
-                                    }
+                                    },
                             ) {
                                 Row(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(12.dp)
+                                        .padding(12.dp),
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = "${bm.chapterTitle} • ¶${bm.paragraphIndex + 1}",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = MaterialTheme.colorScheme.primary,
                                         )
                                         Text(
                                             text = bm.excerpt,
                                             style = MaterialTheme.typography.bodyMedium,
                                             maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                     IconButton(onClick = { readerViewModel.deleteBookmark(bm.id) }) {
@@ -824,7 +831,7 @@ fun NovelReaderScreen(
             novelLayout = effectivePrefs.readingLayout.name,
             novelSurface = effectivePrefs.surfaceTheme.name,
             novelCustomBgArgb = effectivePrefs.customBgArgb,
-            novelCustomTextArgb = effectivePrefs.customTextArgb
+            novelCustomTextArgb = effectivePrefs.customTextArgb,
         )
         ModalBottomSheet(onDismissRequest = { showTypographySheet = false }) {
             Column(
@@ -832,12 +839,12 @@ fun NovelReaderScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Novel Display & Typography", style = MaterialTheme.typography.titleLarge)
                     TextButton(
@@ -847,7 +854,7 @@ fun NovelReaderScreen(
                             } else {
                                 readerViewModel.resetNovelPreferences()
                             }
-                        }
+                        },
                     ) {
                         Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.size(4.dp))
@@ -858,7 +865,7 @@ fun NovelReaderScreen(
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Custom settings for this novel", style = MaterialTheme.typography.titleMedium)
                     Switch(
@@ -869,20 +876,20 @@ fun NovelReaderScreen(
                             } else {
                                 readerViewModel.deleteTitleOverride(mediaId)
                             }
-                        }
+                        },
                     )
                 }
 
                 Text("Reading Layout", style = MaterialTheme.typography.titleMedium)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
                     NovelReadingLayout.entries.forEach { layout ->
                         FilterChip(
                             selected = effectivePrefs.readingLayout == layout,
                             onClick = { applyNovelSetting { it.copy(readingLayout = layout) } },
-                            label = { Text(layout.label) }
+                            label = { Text(layout.label) },
                         )
                     }
                 }
@@ -902,7 +909,7 @@ fun NovelReaderScreen(
                                 applyNovelSetting { it.copy(fontFamily = ff) }
                                 onUpdateLayoutAndFont(effectivePrefs.horizontalMarginDp, ff, effectivePrefs.justifyText)
                             },
-                            label = { Text(label) }
+                            label = { Text(label) },
                         )
                     }
                 }
@@ -914,7 +921,7 @@ fun NovelReaderScreen(
                         applyNovelSetting { it.copy(fontSizeSp = sz) }
                         onUpdateTypography(sz, effectivePrefs.lineHeightMultiplier)
                     },
-                    valueRange = 13f..28f
+                    valueRange = 13f..28f,
                 )
 
                 Text("Line Spacing: ${String.format(Locale.getDefault(), "%.1f", effectivePrefs.lineHeightMultiplier)}x")
@@ -924,21 +931,21 @@ fun NovelReaderScreen(
                         applyNovelSetting { it.copy(lineHeightMultiplier = lh) }
                         onUpdateTypography(effectivePrefs.fontSizeSp, lh)
                     },
-                    valueRange = 1.2f..2.2f
+                    valueRange = 1.2f..2.2f,
                 )
 
                 Text("Paragraph Spacing: ${effectivePrefs.paragraphSpacingDp}dp")
                 Slider(
                     value = effectivePrefs.paragraphSpacingDp.toFloat(),
                     onValueChange = { ps -> applyNovelSetting { it.copy(paragraphSpacingDp = ps.toInt()) } },
-                    valueRange = 4f..32f
+                    valueRange = 4f..32f,
                 )
 
                 Text("First-Line Indent: ${effectivePrefs.firstLineIndentDp}dp")
                 Slider(
                     value = effectivePrefs.firstLineIndentDp.toFloat(),
                     onValueChange = { ind -> applyNovelSetting { it.copy(firstLineIndentDp = ind.toInt()) } },
-                    valueRange = 0f..32f
+                    valueRange = 0f..32f,
                 )
 
                 Text("Horizontal Margin: ${effectivePrefs.horizontalMarginDp}dp")
@@ -948,7 +955,7 @@ fun NovelReaderScreen(
                         applyNovelSetting { it.copy(horizontalMarginDp = mg.toInt()) }
                         onUpdateLayoutAndFont(mg.toInt(), effectivePrefs.fontFamily, effectivePrefs.justifyText)
                     },
-                    valueRange = 10f..44f
+                    valueRange = 10f..44f,
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -959,7 +966,7 @@ fun NovelReaderScreen(
                             onUpdateLayoutAndFont(effectivePrefs.horizontalMarginDp, effectivePrefs.fontFamily, false)
                         },
                         leadingIcon = { Icon(Icons.AutoMirrored.Filled.FormatAlignLeft, contentDescription = null) },
-                        label = { Text("Left Align") }
+                        label = { Text("Left Align") },
                     )
                     FilterChip(
                         selected = effectivePrefs.justifyText,
@@ -968,7 +975,7 @@ fun NovelReaderScreen(
                             onUpdateLayoutAndFont(effectivePrefs.horizontalMarginDp, effectivePrefs.fontFamily, true)
                         },
                         leadingIcon = { Icon(Icons.Filled.FormatAlignJustify, contentDescription = null) },
-                        label = { Text("Justify") }
+                        label = { Text("Justify") },
                     )
                 }
 
@@ -981,7 +988,7 @@ fun NovelReaderScreen(
                                 applyNovelSetting { it.copy(surfaceTheme = theme) }
                                 onUpdateSurface(theme)
                             },
-                            label = { Text(theme.name.replace('_', ' ')) }
+                            label = { Text(theme.name.replace('_', ' ')) },
                         )
                     }
                 }
@@ -994,7 +1001,7 @@ fun NovelReaderScreen(
                             0xFFEEE8D5L to 0xFF073642L,
                             0xFFE8F4EAL to 0xFF132A19L,
                             0xFF181A20L to 0xFFEAECEFL,
-                            0xFF0B0E14L to 0xFFD9E1F2L
+                            0xFF0B0E14L to 0xFFD9E1F2L,
                         ).forEach { (bgArgb, fgArgb) ->
                             Box(
                                 modifier = Modifier
@@ -1004,13 +1011,13 @@ fun NovelReaderScreen(
                                     .border(
                                         width = if (effectivePrefs.customBgArgb == bgArgb) 2.dp else 1.dp,
                                         color = MaterialTheme.colorScheme.primary,
-                                        shape = com.akari.reader.ui.theme.AkariDesignContract.SquareContainerShape
+                                        shape = com.akari.reader.ui.theme.AkariDesignContract.SquareContainerShape,
                                     )
                                     .clickable {
                                         applyNovelSetting {
                                             it.copy(customBgArgb = bgArgb, customTextArgb = fgArgb)
                                         }
-                                    }
+                                    },
                             )
                         }
                     }
@@ -1020,30 +1027,30 @@ fun NovelReaderScreen(
                 Slider(
                     value = effectivePrefs.autoScrollSpeedWpm.toFloat(),
                     onValueChange = { wpm -> readerViewModel.updateNovelPreferences { it.copy(autoScrollSpeedWpm = wpm.toInt()) } },
-                    valueRange = 100f..600f
+                    valueRange = 100f..600f,
                 )
 
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Tap Edges to Turn Pages")
                     Switch(
                         checked = effectivePrefs.tapToTurnPages,
-                        onCheckedChange = { v -> readerViewModel.updateNovelPreferences { it.copy(tapToTurnPages = v) } }
+                        onCheckedChange = { v -> readerViewModel.updateNovelPreferences { it.copy(tapToTurnPages = v) } },
                     )
                 }
 
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Keep Screen Awake")
                     Switch(
                         checked = effectivePrefs.keepScreenAwake,
-                        onCheckedChange = { v -> readerViewModel.updateNovelPreferences { it.copy(keepScreenAwake = v) } }
+                        onCheckedChange = { v -> readerViewModel.updateNovelPreferences { it.copy(keepScreenAwake = v) } },
                     )
                 }
 
@@ -1058,19 +1065,19 @@ fun NovelReaderScreen(
                 selectedParagraphText = null
                 selectedParagraphIndex = -1
                 aiViewModel.resetReaderOverlay()
-            }
+            },
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState()),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Paragraph Tools ($targetLang)", style = MaterialTheme.typography.titleLarge)
                     val curCh = currentChapter
@@ -1082,9 +1089,9 @@ fun NovelReaderScreen(
                                     chapterId = curCh.id,
                                     chapterTitle = curCh.title,
                                     paragraphIndex = selectedParagraphIndex,
-                                    excerpt = selectedParagraphText.orEmpty()
+                                    excerpt = selectedParagraphText.orEmpty(),
                                 )
-                            }
+                            },
                         ) {
                             Icon(Icons.Filled.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(4.dp))
@@ -1137,13 +1144,13 @@ fun NovelReaderScreen(
                         value = glossarySource,
                         onValueChange = { glossarySource = it },
                         label = { Text("Original term") },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
                         value = glossaryTarget,
                         onValueChange = { glossaryTarget = it },
                         label = { Text("Translation") },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     )
                 }
                 Button(
@@ -1152,7 +1159,7 @@ fun NovelReaderScreen(
                         glossarySource = ""
                         glossaryTarget = ""
                     },
-                    enabled = glossarySource.isNotBlank() && glossaryTarget.isNotBlank()
+                    enabled = glossarySource.isNotBlank() && glossaryTarget.isNotBlank(),
                 ) {
                     Icon(Icons.Filled.BookmarkAdd, contentDescription = null)
                     Spacer(modifier = Modifier.padding(4.dp))
@@ -1175,11 +1182,11 @@ private fun NovelSliceColumn(
     activeFontFamily: FontFamily,
     prefs: NovelPreferences,
     onSelectParagraph: (Int, String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(prefs.paragraphSpacingDp.dp),
-        modifier = modifier.verticalScroll(rememberScrollState())
+        modifier = modifier.verticalScroll(rememberScrollState()),
     ) {
         if (showChapterHeader) {
             Text(
@@ -1188,9 +1195,9 @@ private fun NovelSliceColumn(
                 style = TextStyle(
                     fontFamily = activeFontFamily,
                     fontSize = (prefs.fontSizeSp + 4f).sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
                 ),
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = 8.dp),
             )
         }
         slice?.paragraphs.orEmpty().forEach { (idx, paragraph) ->
@@ -1201,7 +1208,7 @@ private fun NovelSliceColumn(
                 textColor = textColor,
                 activeFontFamily = activeFontFamily,
                 prefs = prefs,
-                onSelect = { onSelectParagraph(idx, paragraph) }
+                onSelect = { onSelectParagraph(idx, paragraph) },
             )
         }
     }
@@ -1215,12 +1222,12 @@ private fun NovelParagraphRow(
     textColor: Color,
     activeFontFamily: FontFamily,
     prefs: NovelPreferences,
-    onSelect: () -> Unit
+    onSelect: () -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     ) {
         if (isBookmarked) {
             Icon(
@@ -1229,7 +1236,7 @@ private fun NovelParagraphRow(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .padding(top = 4.dp)
-                    .size(16.dp)
+                    .size(16.dp),
             )
         }
         Text(
@@ -1240,12 +1247,12 @@ private fun NovelParagraphRow(
                 fontFamily = activeFontFamily,
                 fontSize = prefs.fontSizeSp.sp,
                 lineHeight = (prefs.fontSizeSp * prefs.lineHeightMultiplier).sp,
-                textIndent = if (prefs.firstLineIndentDp > 0) TextIndent(firstLine = prefs.firstLineIndentDp.sp) else TextIndent.None
+                textIndent = if (prefs.firstLineIndentDp > 0) TextIndent(firstLine = prefs.firstLineIndentDp.sp) else TextIndent.None,
             ),
             modifier = Modifier
                 .weight(1f)
                 .clickable(onClick = onSelect)
-                .testTag("novel_paragraph_$paragraphIndex")
+                .testTag("novel_paragraph_$paragraphIndex"),
         )
     }
 }

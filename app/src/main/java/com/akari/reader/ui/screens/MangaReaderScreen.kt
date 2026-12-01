@@ -109,7 +109,7 @@ fun MangaReaderScreen(
     readerViewModel: ReaderViewModel,
     aiViewModel: AiWorkspaceViewModel,
     onBack: () -> Unit,
-    onNavigateChapter: (String) -> Unit
+    onNavigateChapter: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -193,7 +193,7 @@ fun MangaReaderScreen(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color.Black),
     ) {
         val isWide = maxWidth >= 600.dp
         val isSpreadMode = effectiveMode == ReaderMode.DOUBLE_PAGE ||
@@ -283,14 +283,20 @@ fun MangaReaderScreen(
                 if (isVerticalStream) {
                     val target = (currentPageIndex + delta).coerceIn(0, pages.lastIndex)
                     scope.launch {
-                        if (mangaPrefs.pageTransitionAnimated) listState.animateScrollToItem(target)
-                        else listState.scrollToItem(target)
+                        if (mangaPrefs.pageTransitionAnimated) {
+                            listState.animateScrollToItem(target)
+                        } else {
+                            listState.scrollToItem(target)
+                        }
                     }
                 } else {
                     val target = (pagerState.currentPage + delta).coerceIn(0, pagerState.pageCount - 1)
                     scope.launch {
-                        if (mangaPrefs.pageTransitionAnimated) pagerState.animateScrollToPage(target)
-                        else pagerState.scrollToPage(target)
+                        if (mangaPrefs.pageTransitionAnimated) {
+                            pagerState.animateScrollToPage(target)
+                        } else {
+                            pagerState.scrollToPage(target)
+                        }
                     }
                 }
             }
@@ -325,7 +331,7 @@ fun MangaReaderScreen(
             isLoading -> {
                 CircularProgressIndicator(
                     color = Color.White,
-                    modifier = Modifier.align(Alignment.Center)
+                    modifier = Modifier.align(Alignment.Center),
                 )
             }
             error != null -> {
@@ -334,14 +340,14 @@ fun MangaReaderScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .padding(24.dp)
+                        .padding(24.dp),
                 ) {
                     Text(
                         text = error ?: "Failed to load pages.",
-                        color = Color.White
+                        color = Color.White,
                     )
                     Button(
-                        onClick = { currentChapter?.let { readerViewModel.loadMangaPages(it) } }
+                        onClick = { currentChapter?.let { readerViewModel.loadMangaPages(it) } },
                     ) {
                         Icon(Icons.Filled.Refresh, contentDescription = null)
                         Spacer(modifier = Modifier.padding(4.dp))
@@ -354,9 +360,9 @@ fun MangaReaderScreen(
                     LazyColumn(
                         state = listState,
                         verticalArrangement = Arrangement.spacedBy(
-                            if (effectiveMode == ReaderMode.CONTINUOUS_VERTICAL) 8.dp else 0.dp
+                            if (effectiveMode == ReaderMode.CONTINUOUS_VERTICAL) 8.dp else 0.dp,
                         ),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
                     ) {
                         itemsIndexed(pages, key = { idx, url -> "${idx}_$url" }) { idx, pageUrl ->
                             ZoomableMangaPage(
@@ -367,7 +373,7 @@ fun MangaReaderScreen(
                                 rotationDeg = effectiveRotation,
                                 borderCrop = effectiveBorderCrop,
                                 fillMaxSize = false,
-                                onTapAt = handleTapZone
+                                onTapAt = handleTapZone,
                             )
                         }
                     }
@@ -375,20 +381,20 @@ fun MangaReaderScreen(
                     HorizontalPager(
                         state = pagerState,
                         reverseLayout = effectiveMode == ReaderMode.RIGHT_TO_LEFT,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
                     ) { pagerIdx ->
                         if (isSpreadMode) {
                             val pair = spreadPages[pagerIdx]
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize(),
                             ) {
                                 val firstIdx = if (effectiveMode == ReaderMode.RIGHT_TO_LEFT && pair.second != null) pair.second!! else pair.first
                                 val secondIdx = if (effectiveMode == ReaderMode.RIGHT_TO_LEFT && pair.second != null) pair.first else pair.second
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .fillMaxHeight()
+                                        .fillMaxHeight(),
                                 ) {
                                     ZoomableMangaPage(
                                         pageUrl = pages[firstIdx],
@@ -398,14 +404,14 @@ fun MangaReaderScreen(
                                         rotationDeg = effectiveRotation,
                                         borderCrop = effectiveBorderCrop,
                                         fillMaxSize = true,
-                                        onTapAt = handleTapZone
+                                        onTapAt = handleTapZone,
                                     )
                                 }
                                 if (secondIdx != null) {
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .fillMaxHeight()
+                                            .fillMaxHeight(),
                                     ) {
                                         ZoomableMangaPage(
                                             pageUrl = pages[secondIdx],
@@ -415,7 +421,7 @@ fun MangaReaderScreen(
                                             rotationDeg = effectiveRotation,
                                             borderCrop = effectiveBorderCrop,
                                             fillMaxSize = true,
-                                            onTapAt = handleTapZone
+                                            onTapAt = handleTapZone,
                                         )
                                     }
                                 }
@@ -429,7 +435,7 @@ fun MangaReaderScreen(
                                 rotationDeg = effectiveRotation,
                                 borderCrop = effectiveBorderCrop,
                                 fillMaxSize = true,
-                                onTapAt = handleTapZone
+                                onTapAt = handleTapZone,
                             )
                         }
                     }
@@ -439,24 +445,24 @@ fun MangaReaderScreen(
 
         AnimatedVisibility(
             visible = showChrome,
-            modifier = Modifier.align(Alignment.TopCenter)
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             Surface(
                 color = Color.Black.copy(alpha = 0.84f),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                 ) {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("manga_reader_back")) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = Color.White
+                            tint = Color.White,
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -464,17 +470,17 @@ fun MangaReaderScreen(
                             text = media?.title ?: "Manga Reader",
                             color = Color.White,
                             style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1
+                            maxLines = 1,
                         )
                         Text(
                             text = "${currentChapter?.title.orEmpty()} • ${currentPageIndex + 1}/${pages.size.coerceAtLeast(1)}",
                             color = Color.White.copy(alpha = 0.78f),
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                     IconButton(
                         onClick = { showSettingsSheet = true },
-                        modifier = Modifier.testTag("manga_display_settings_button")
+                        modifier = Modifier.testTag("manga_display_settings_button"),
                     ) {
                         Icon(Icons.Filled.Tune, contentDescription = "Manga reader display settings", tint = Color.White)
                     }
@@ -491,12 +497,12 @@ fun MangaReaderScreen(
                                 aiViewModel.runMangaPageOcrTranslation(bmp)
                             }
                         },
-                        modifier = Modifier.testTag("manga_ai_ocr_button")
+                        modifier = Modifier.testTag("manga_ai_ocr_button"),
                     ) {
                         Icon(
                             Icons.Filled.Translate,
                             contentDescription = "AI Manga OCR & Translate",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
@@ -505,16 +511,16 @@ fun MangaReaderScreen(
 
         AnimatedVisibility(
             visible = showChrome,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             Surface(
                 color = Color.Black.copy(alpha = 0.86f),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
                         .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     if (pages.size > 1) {
                         Slider(
@@ -535,14 +541,14 @@ fun MangaReaderScreen(
                             valueRange = 0f..pages.lastIndex.toFloat(),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("manga_page_slider")
+                                .testTag("manga_page_slider"),
                         )
                     }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
+                            .horizontalScroll(rememberScrollState()),
                     ) {
                         listOf(
                             ReaderMode.VERTICAL_WEBTOON to "Webtoon",
@@ -550,7 +556,7 @@ fun MangaReaderScreen(
                             ReaderMode.LEFT_TO_RIGHT to "LTR",
                             ReaderMode.RIGHT_TO_LEFT to "RTL",
                             ReaderMode.DOUBLE_PAGE to "Double",
-                            ReaderMode.AUTO_SPREAD to "Auto Spread"
+                            ReaderMode.AUTO_SPREAD to "Auto Spread",
                         ).forEach { (mode, label) ->
                             FilterChip(
                                 selected = effectiveMode == mode,
@@ -558,42 +564,42 @@ fun MangaReaderScreen(
                                     onChangeReaderMode(mode)
                                     if (titleOverride?.useCustom == true) {
                                         readerViewModel.saveTitleOverride(
-                                            titleOverride!!.copy(mangaMode = mode.name)
+                                            titleOverride!!.copy(mangaMode = mode.name),
                                         )
                                     }
                                 },
-                                label = { Text(label) }
+                                label = { Text(label) },
                             )
                         }
                     }
                     Row(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         IconButton(
                             enabled = currentIndex > 0,
-                            onClick = { chapters.getOrNull(currentIndex - 1)?.let { onNavigateChapter(it.id) } }
+                            onClick = { chapters.getOrNull(currentIndex - 1)?.let { onNavigateChapter(it.id) } },
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Filled.NavigateBefore,
                                 contentDescription = "Previous chapter",
-                                tint = if (currentIndex > 0) Color.White else Color.Gray
+                                tint = if (currentIndex > 0) Color.White else Color.Gray,
                             )
                         }
                         Text(
                             text = "Page ${currentPageIndex + 1} / ${pages.size.coerceAtLeast(1)}",
                             color = Color.White,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                         IconButton(
                             enabled = currentIndex in 0 until chapters.lastIndex,
-                            onClick = { chapters.getOrNull(currentIndex + 1)?.let { onNavigateChapter(it.id) } }
+                            onClick = { chapters.getOrNull(currentIndex + 1)?.let { onNavigateChapter(it.id) } },
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Filled.NavigateNext,
                                 contentDescription = "Next chapter",
-                                tint = if (currentIndex in 0 until chapters.lastIndex) Color.White else Color.Gray
+                                tint = if (currentIndex in 0 until chapters.lastIndex) Color.White else Color.Gray,
                             )
                         }
                     }
@@ -609,7 +615,7 @@ fun MangaReaderScreen(
             mangaScaleMode = mangaPrefs.scaleMode.name,
             mangaCustomScale = mangaPrefs.customScaleFactor,
             mangaBorderCrop = mangaPrefs.borderCropEnabled,
-            mangaRotationDeg = mangaPrefs.rotationDegrees
+            mangaRotationDeg = mangaPrefs.rotationDegrees,
         )
         ModalBottomSheet(onDismissRequest = { showSettingsSheet = false }) {
             Column(
@@ -617,14 +623,14 @@ fun MangaReaderScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
                 Text("Manga Display & Controls", style = MaterialTheme.typography.titleLarge)
 
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Custom settings for this title", style = MaterialTheme.typography.titleMedium)
                     Switch(
@@ -635,14 +641,14 @@ fun MangaReaderScreen(
                             } else {
                                 readerViewModel.deleteTitleOverride(mediaId)
                             }
-                        }
+                        },
                     )
                 }
 
                 Text("Scale Mode", style = MaterialTheme.typography.titleMedium)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
                     MangaScaleMode.entries.forEach { sm ->
                         FilterChip(
@@ -654,7 +660,7 @@ fun MangaReaderScreen(
                                     readerViewModel.updateMangaPreferences { it.copy(scaleMode = sm) }
                                 }
                             },
-                            label = { Text(sm.label) }
+                            label = { Text(sm.label) },
                         )
                     }
                 }
@@ -670,7 +676,7 @@ fun MangaReaderScreen(
                                 readerViewModel.updateMangaPreferences { it.copy(customScaleFactor = f) }
                             }
                         },
-                        valueRange = 0.6f..2.5f
+                        valueRange = 0.6f..2.5f,
                     )
                 }
 
@@ -680,7 +686,7 @@ fun MangaReaderScreen(
                         FilterChip(
                             selected = mangaPrefs.orientation == ori,
                             onClick = { readerViewModel.updateMangaPreferences { it.copy(orientation = ori) } },
-                            label = { Text(ori.label) }
+                            label = { Text(ori.label) },
                         )
                     }
                 }
@@ -688,13 +694,13 @@ fun MangaReaderScreen(
                 Text("Tap Zones", style = MaterialTheme.typography.titleMedium)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
                     MangaTapZonePreset.entries.forEach { tz ->
                         FilterChip(
                             selected = mangaPrefs.tapZonePreset == tz,
                             onClick = { readerViewModel.updateMangaPreferences { it.copy(tapZonePreset = tz) } },
-                            label = { Text(tz.label) }
+                            label = { Text(tz.label) },
                         )
                     }
                 }
@@ -711,7 +717,7 @@ fun MangaReaderScreen(
                             }
                         },
                         leadingIcon = { Icon(Icons.Filled.Crop, contentDescription = null) },
-                        label = { Text("Crop Borders") }
+                        label = { Text("Crop Borders") },
                     )
                     FilterChip(
                         selected = effectiveRotation != 0,
@@ -724,31 +730,31 @@ fun MangaReaderScreen(
                             }
                         },
                         leadingIcon = { Icon(Icons.Filled.Rotate90DegreesCw, contentDescription = null) },
-                        label = { Text("Rotate ${effectiveRotation}°") }
+                        label = { Text("Rotate $effectiveRotation°") },
                     )
                 }
 
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Animated Page Transitions")
                     Switch(
                         checked = mangaPrefs.pageTransitionAnimated,
-                        onCheckedChange = { v -> readerViewModel.updateMangaPreferences { it.copy(pageTransitionAnimated = v) } }
+                        onCheckedChange = { v -> readerViewModel.updateMangaPreferences { it.copy(pageTransitionAnimated = v) } },
                     )
                 }
 
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Keep Screen Awake")
                     Switch(
                         checked = mangaPrefs.keepScreenAwake,
-                        onCheckedChange = { v -> readerViewModel.updateMangaPreferences { it.copy(keepScreenAwake = v) } }
+                        onCheckedChange = { v -> readerViewModel.updateMangaPreferences { it.copy(keepScreenAwake = v) } },
                     )
                 }
 
@@ -762,23 +768,23 @@ fun MangaReaderScreen(
             onDismissRequest = {
                 showOcrSheet = false
                 aiViewModel.resetReaderOverlay()
-            }
+            },
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState()),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = "AI Manga OCR (Page ${currentPageIndex + 1})",
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleLarge,
                     )
                     if (ocrState is AiUiState.Loading || ocrState is AiUiState.Streaming) {
                         OutlinedButton(onClick = { aiViewModel.resetReaderOverlay() }) {
@@ -807,7 +813,7 @@ fun MangaReaderScreen(
                                     }
                                     aiViewModel.runMangaPageOcrTranslation(bmp)
                                 }
-                            }
+                            },
                         ) {
                             Icon(Icons.Filled.Refresh, contentDescription = null)
                             Spacer(modifier = Modifier.size(4.dp))
@@ -818,7 +824,7 @@ fun MangaReaderScreen(
                         Text(
                             text = state.message,
                             color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyLarge
+                            style = MaterialTheme.typography.bodyLarge,
                         )
                         Button(
                             onClick = {
@@ -831,7 +837,7 @@ fun MangaReaderScreen(
                                     }
                                     aiViewModel.runMangaPageOcrTranslation(bmp)
                                 }
-                            }
+                            },
                         ) {
                             Icon(Icons.Filled.Refresh, contentDescription = null)
                             Spacer(modifier = Modifier.size(4.dp))
@@ -855,7 +861,7 @@ private fun ZoomableMangaPage(
     rotationDeg: Int,
     borderCrop: Boolean,
     fillMaxSize: Boolean,
-    onTapAt: (Offset, IntSize) -> Unit
+    onTapAt: (Offset, IntSize) -> Unit,
 ) {
     val context = LocalContext.current
     var retryTick by remember(pageUrl) { mutableIntStateOf(0) }
@@ -879,7 +885,7 @@ private fun ZoomableMangaPage(
                         } else {
                             scale = (baseScale * 2.1f).coerceAtMost(3.5f)
                         }
-                    }
+                    },
                 )
             }
             .pointerInput(pageUrl, containerSize) {
@@ -898,7 +904,7 @@ private fun ZoomableMangaPage(
                                 val maxY = (containerSize.height * (newScale - 1f)) / 2f
                                 offset = Offset(
                                     x = (offset.x + panChange.x).coerceIn(-maxX, maxX),
-                                    y = (offset.y + panChange.y).coerceIn(-maxY, maxY)
+                                    y = (offset.y + panChange.y).coerceIn(-maxY, maxY),
                                 )
                             } else {
                                 offset = Offset.Zero
@@ -909,7 +915,7 @@ private fun ZoomableMangaPage(
                         }
                     } while (event.changes.any { it.pressed })
                 }
-            }
+            },
     ) {
         val imageRequest = remember(pageUrl, retryTick, borderCrop) {
             ImageRequest.Builder(context)
@@ -938,7 +944,7 @@ private fun ZoomableMangaPage(
             loading = {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = if (fillMaxSize) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(320.dp)
+                    modifier = if (fillMaxSize) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(320.dp),
                 ) {
                     CircularProgressIndicator(color = Color.White)
                 }
@@ -947,12 +953,12 @@ private fun ZoomableMangaPage(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(24.dp)
+                    modifier = Modifier.padding(24.dp),
                 ) {
                     Text(
                         text = "Page $pageNumber failed to load.",
                         color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                     OutlinedButton(onClick = { retryTick++ }) {
                         Icon(Icons.Filled.Refresh, contentDescription = null, tint = Color.White)
@@ -963,7 +969,7 @@ private fun ZoomableMangaPage(
             },
             success = {
                 SubcomposeAsyncImageContent()
-            }
+            },
         )
     }
 }

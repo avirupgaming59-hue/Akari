@@ -75,7 +75,7 @@ fun ExtensionDetailScreen(
     onInstallAndVerify: (String) -> Unit,
     onTestExecute: (String) -> Unit,
     onOpenInBrowse: (UniversalExtensionEntity) -> Unit,
-    onUninstall: (String) -> Unit
+    onUninstall: (String) -> Unit,
 ) {
     val strings = LocalAkariStrings.current
     val tokens = LocalAkariDesignTokens.current
@@ -95,13 +95,13 @@ fun ExtensionDetailScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = onBack,
-                        modifier = Modifier.testTag("extension_detail_back")
+                        modifier = Modifier.testTag("extension_detail_back"),
                     ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         val ext = extension
         if (ext == null) {
@@ -111,7 +111,7 @@ fun ExtensionDetailScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(24.dp)
+                    .padding(24.dp),
             ) {
                 Text("Extension record unavailable.", style = MaterialTheme.typography.bodyLarge)
             }
@@ -133,39 +133,39 @@ fun ExtensionDetailScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 12.dp,
-                bottom = 48.dp
+                bottom = 48.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
         ) {
             item {
                 AkariSquareCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 600.dp)
+                        .widthIn(max = 600.dp),
                 ) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(16.dp),
                     ) {
                         Text(
                             text = ext.name,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.testTag("extension_detail_title")
+                            modifier = Modifier.testTag("extension_detail_title"),
                         )
                         Text(
                             text = "Source: ${ecosystem?.name ?: ext.ecosystemId} • ${ext.repoUrl}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AssistChip(
                                 onClick = { onCheckCompatibility(ext.id) },
-                                label = { Text("v${ext.availableVersion}") }
+                                label = { Text("v${ext.availableVersion}") },
                             )
                             AssistChip(
                                 onClick = { },
@@ -177,10 +177,10 @@ fun ExtensionDetailScreen(
                                             else -> Icons.Filled.VerifiedUser
                                         },
                                         contentDescription = lifecycle.label,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 },
-                                label = { Text(lifecycle.label) }
+                                label = { Text(lifecycle.label) },
                             )
                         }
                     }
@@ -192,19 +192,19 @@ fun ExtensionDetailScreen(
                     AkariSquareCard(
                         containerColor = tokens.colors.highlightColor,
                         borderColor = tokens.colors.primaryAccent,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(14.dp)
+                            modifier = Modifier.padding(14.dp),
                         ) {
                             Text(
                                 text = installProgress?.message ?: "Working…",
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                             LinearProgressIndicator(
                                 progress = { ((installProgress?.progressPercent ?: 0) / 100f).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
@@ -215,34 +215,34 @@ fun ExtensionDetailScreen(
                 AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(16.dp),
                     ) {
                         Text(
                             text = "Runtime & Compatibility",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
                         )
                         Text(
                             text = "Runtime: ${runtime.label}",
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
                             text = "Format: ${ext.formatType} • Min Android API: ${ext.minSdk} (Device: ${Build.VERSION.SDK_INT})",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (ext.requiredAbisCsv.isNotBlank()) {
                             Text(
                                 text = "Required ABI: ${ext.requiredAbisCsv} • Device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         if (ext.compatibilityNote.isNotBlank()) {
                             Text(
                                 text = ext.compatibilityNote,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = if (isUnsupported) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                color = if (isUnsupported) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
@@ -258,22 +258,22 @@ fun ExtensionDetailScreen(
                         elevation = akariFlatElevation(),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("extension_detail_error")
+                            .testTag("extension_detail_error"),
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(14.dp)
+                            modifier = Modifier.padding(14.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.ErrorOutline,
                                 contentDescription = "Error",
-                                tint = MaterialTheme.colorScheme.onErrorContainer
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
                             )
                             Text(
                                 text = ext.lastError,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer
+                                color = MaterialTheme.colorScheme.onErrorContainer,
                             )
                         }
                     }
@@ -283,19 +283,19 @@ fun ExtensionDetailScreen(
             item {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Button(
                         onClick = { onInstallAndVerify(ext.id) },
                         enabled = !isBusy && !isUnsupported,
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("extension_install_button")
+                            .testTag("extension_install_button"),
                     ) {
                         Icon(
                             imageVector = if (ext.installedAt > 0L) Icons.Filled.Refresh else Icons.Filled.Download,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.size(6.dp))
                         Text(
@@ -303,7 +303,7 @@ fun ExtensionDetailScreen(
                                 ext.verifiedExecutable -> strings.verifyExecution
                                 ext.installedAt > 0L -> strings.updateExtension
                                 else -> strings.installExtension
-                            }
+                            },
                         )
                     }
 
@@ -312,7 +312,7 @@ fun ExtensionDetailScreen(
                             onClick = { onOpenInBrowse(ext) },
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("extension_open_browse_button")
+                                .testTag("extension_open_browse_button"),
                         ) {
                             Icon(Icons.Filled.Explore, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(6.dp))
@@ -325,12 +325,12 @@ fun ExtensionDetailScreen(
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (ext.verifiedExecutable) {
                         OutlinedButton(
                             onClick = { onTestExecute(ext.id) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         ) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(6.dp))
@@ -340,7 +340,7 @@ fun ExtensionDetailScreen(
                     if (ext.installedAt > 0L) {
                         OutlinedButton(
                             onClick = { onUninstall(ext.id) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         ) {
                             Icon(Icons.Filled.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(6.dp))
@@ -355,28 +355,28 @@ fun ExtensionDetailScreen(
                     Text(
                         text = "Verified Dependencies (${dependencies.size})",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
                 items(dependencies, key = { it.id }) { dep ->
                     AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(12.dp)
+                            modifier = Modifier.padding(12.dp),
                         ) {
                             Text(
                                 text = "${dep.packageName} v${dep.version}",
-                                style = MaterialTheme.typography.bodyLarge
+                                style = MaterialTheme.typography.bodyLarge,
                             )
                             Text(
                                 text = "Mirror: ${dep.mirrorOrigin} • License: ${dep.license}",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
                                 text = "SHA-256: ${dep.sha256.take(24)}… (${if (dep.verified) "Verified" else "Unverified"})",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }

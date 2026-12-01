@@ -136,7 +136,7 @@ private data class MediaTrackOption(
     val group: Tracks.Group,
     val trackIndex: Int,
     val label: String,
-    val selected: Boolean
+    val selected: Boolean,
 )
 
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
@@ -150,7 +150,7 @@ fun AnimePlayerScreen(
     onRequestPiP: () -> Boolean = { false },
     onOpenGoogleDrive: () -> Unit = {},
     onBack: () -> Unit,
-    onNavigateEpisode: (String) -> Unit
+    onNavigateEpisode: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -168,15 +168,19 @@ fun AnimePlayerScreen(
     val streamCandidates = remember(currentChapter?.streamCandidatesJson, currentChapter?.videoStreamUrl) {
         val decoded = EcosystemBridgeClient.decodeStreamCandidates(currentChapter?.streamCandidatesJson.orEmpty())
         val baseUrl = currentChapter?.videoStreamUrl.orEmpty()
-        if (decoded.isNotEmpty()) decoded
-        else if (baseUrl.isNotBlank()) listOf(StreamCandidate(baseUrl, "Primary Stream", "Auto"))
-        else emptyList()
+        if (decoded.isNotEmpty()) {
+            decoded
+        } else if (baseUrl.isNotBlank()) {
+            listOf(StreamCandidate(baseUrl, "Primary Stream", "Auto"))
+        } else {
+            emptyList()
+        }
     }
 
     var activeCandidate by remember(chapterId, streamCandidates) {
         mutableStateOf(
             streamCandidates.firstOrNull()
-                ?: currentChapter?.videoStreamUrl?.takeIf { it.isNotBlank() }?.let { StreamCandidate(it, "Primary", "Auto") }
+                ?: currentChapter?.videoStreamUrl?.takeIf { it.isNotBlank() }?.let { StreamCandidate(it, "Primary", "Auto") },
         )
     }
     var urlInput by remember(chapterId, currentChapter?.videoStreamUrl) {
@@ -204,13 +208,13 @@ fun AnimePlayerScreen(
     var restoredChapterId by remember { mutableStateOf<String?>(null) }
 
     val videoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
+        contract = ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         if (uri != null) {
             try {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
             } catch (_: SecurityException) {
             }
@@ -223,7 +227,7 @@ fun AnimePlayerScreen(
     }
 
     val subtitlePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
+        contract = ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         if (uri != null) {
             externalSubtitleUri = uri
@@ -478,14 +482,14 @@ fun AnimePlayerScreen(
                             Text(
                                 text = media?.title ?: "Anime Player",
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = currentChapter?.title ?: "Episode",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     },
@@ -498,22 +502,25 @@ fun AnimePlayerScreen(
                         IconButton(onClick = { showEpisodesSheet = true }) {
                             Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Episodes")
                         }
-                    }
+                    },
                 )
             }
-        }
+        },
     ) { padding ->
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (effectiveFullscreen) Modifier
-                    else Modifier
-                        .padding(padding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp)
-                )
+                    if (effectiveFullscreen) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .padding(padding)
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp)
+                    },
+                ),
         ) {
             var playerBoxSize by remember { mutableStateOf(IntSize.Zero) }
             Box(
@@ -541,7 +548,7 @@ fun AnimePlayerScreen(
                                             } else {
                                                 if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
                                             }
-                                        }
+                                        },
                                     )
                                 }
                                 .pointerInput(animePrefs.gestureSensitivity, playerBoxSize) {
@@ -587,11 +594,13 @@ fun AnimePlayerScreen(
                                                 val sign = if (previewSec >= 0) "+" else ""
                                                 gestureFeedback = "Seek $sign${previewSec}s"
                                             }
-                                        }
+                                        },
                                     )
                                 }
-                        } else Modifier
-                    )
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
                 if (activeStreamUrl.isNotBlank()) {
                     AndroidView(
@@ -605,7 +614,7 @@ fun AnimePlayerScreen(
                             pv.player = exoPlayer
                             pv.useController = !isScreenLocked && !isInPictureInPictureMode
                         },
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
                     )
 
                     if (activeSubtitleText.isNotBlank()) {
@@ -619,9 +628,9 @@ fun AnimePlayerScreen(
                                 .padding(horizontal = 24.dp, vertical = animePrefs.subtitleBottomPaddingDp.dp)
                                 .background(
                                     Color.Black.copy(alpha = animePrefs.subtitleBgOpacity.coerceIn(0f, 0.95f)),
-                                    com.akari.reader.ui.theme.AkariDesignContract.SquareContainerShape
+                                    com.akari.reader.ui.theme.AkariDesignContract.SquareContainerShape,
                                 )
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
 
@@ -630,13 +639,13 @@ fun AnimePlayerScreen(
                             color = Color.Black.copy(alpha = 0.78f),
                             shape = com.akari.reader.ui.theme.AkariDesignContract.SquareContainerShape,
                             border = androidx.compose.foundation.BorderStroke(1.dp, tokens.colors.borderColor),
-                            modifier = Modifier.align(Alignment.Center)
+                            modifier = Modifier.align(Alignment.Center),
                         ) {
                             Text(
                                 text = gestureFeedback.orEmpty(),
                                 color = Color.White,
                                 style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }
                     }
@@ -646,12 +655,12 @@ fun AnimePlayerScreen(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .padding(16.dp)
+                                .padding(16.dp),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             ) {
                                 Text("Next episode in ${nextEpisodeCountdown}s")
                                 TextButton(onClick = { nextEpisodeCountdown = -1 }) {
@@ -661,7 +670,7 @@ fun AnimePlayerScreen(
                                     onClick = {
                                         nextEpisodeCountdown = -1
                                         chapters.getOrNull(currentIndex + 1)?.let { onNavigateEpisode(it.id) }
-                                    }
+                                    },
                                 ) {
                                     Text("Play Now")
                                 }
@@ -676,7 +685,7 @@ fun AnimePlayerScreen(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .padding(16.dp)
-                                    .testTag("anime_unlock_button")
+                                    .testTag("anime_unlock_button"),
                             ) {
                                 Icon(Icons.Filled.LockOpen, contentDescription = null, tint = Color.White)
                                 Spacer(modifier = Modifier.size(6.dp))
@@ -687,7 +696,7 @@ fun AnimePlayerScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .padding(8.dp)
+                                    .padding(8.dp),
                             ) {
                                 OutlinedButton(
                                     onClick = {
@@ -695,7 +704,7 @@ fun AnimePlayerScreen(
                                         exoPlayer.seekTo(exoPlayer.currentPosition + jump)
                                         gestureFeedback = "+${animePrefs.skipIntroSeconds}s"
                                     },
-                                    modifier = Modifier.testTag("anime_skip_intro_button")
+                                    modifier = Modifier.testTag("anime_skip_intro_button"),
                                 ) {
                                     Icon(Icons.Filled.FastForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.size(4.dp))
@@ -706,7 +715,7 @@ fun AnimePlayerScreen(
                                         onClick = { onRequestPiP() },
                                         modifier = Modifier
                                             .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-                                            .testTag("anime_pip_button")
+                                            .testTag("anime_pip_button"),
                                     ) {
                                         Icon(Icons.Filled.PictureInPictureAlt, contentDescription = "Picture in Picture", tint = Color.White)
                                     }
@@ -715,7 +724,7 @@ fun AnimePlayerScreen(
                                     onClick = { isScreenLocked = true },
                                     modifier = Modifier
                                         .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-                                        .testTag("anime_lock_button")
+                                        .testTag("anime_lock_button"),
                                 ) {
                                     Icon(Icons.Filled.Lock, contentDescription = "Lock Screen Controls", tint = Color.White)
                                 }
@@ -723,12 +732,12 @@ fun AnimePlayerScreen(
                                     onClick = { isFullscreen = !isFullscreen },
                                     modifier = Modifier
                                         .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-                                        .testTag("anime_fullscreen_button")
+                                        .testTag("anime_fullscreen_button"),
                                 ) {
                                     Icon(
                                         imageVector = if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
                                         contentDescription = if (isFullscreen) "Exit Fullscreen" else "Fullscreen",
-                                        tint = Color.White
+                                        tint = Color.White,
                                     )
                                 }
                             }
@@ -740,24 +749,24 @@ fun AnimePlayerScreen(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .padding(16.dp)
+                                .padding(16.dp),
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(14.dp)
+                                modifier = Modifier.padding(14.dp),
                             ) {
                                 Text(
                                     text = playerError.orEmpty(),
                                     color = MaterialTheme.colorScheme.onErrorContainer,
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
                                 Button(
                                     onClick = {
                                         playerError = null
                                         exoPlayer.prepare()
                                         exoPlayer.playWhenReady = true
-                                    }
+                                    },
                                 ) {
                                     Text("Retry Stream")
                                 }
@@ -768,7 +777,7 @@ fun AnimePlayerScreen(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(16.dp),
                     ) {
                         val isAniList = media?.sourceId?.contains("anilist", ignoreCase = true) == true
                         Text(
@@ -779,12 +788,12 @@ fun AnimePlayerScreen(
                             },
                             color = Color.White,
                             textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = { videoPickerLauncher.launch(arrayOf("video/*")) },
-                                modifier = Modifier.testTag("anime_pick_local_video")
+                                modifier = Modifier.testTag("anime_pick_local_video"),
                             ) {
                                 Icon(Icons.Filled.FileOpen, contentDescription = null)
                                 Spacer(modifier = Modifier.size(4.dp))
@@ -804,12 +813,12 @@ fun AnimePlayerScreen(
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(
                             onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)) },
-                            modifier = Modifier.testTag("anime_replay_10s")
+                            modifier = Modifier.testTag("anime_replay_10s"),
                         ) {
                             Icon(Icons.Filled.Replay10, contentDescription = "Back 10s", modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(4.dp))
@@ -817,7 +826,7 @@ fun AnimePlayerScreen(
                         }
                         OutlinedButton(
                             onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L) },
-                            modifier = Modifier.testTag("anime_forward_10s")
+                            modifier = Modifier.testTag("anime_forward_10s"),
                         ) {
                             Icon(Icons.Filled.Forward10, contentDescription = "Forward 10s", modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(4.dp))
@@ -828,7 +837,7 @@ fun AnimePlayerScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(
                             onClick = { showServersSheet = true },
-                            modifier = Modifier.testTag("anime_servers_button")
+                            modifier = Modifier.testTag("anime_servers_button"),
                         ) {
                             Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(4.dp))
@@ -836,7 +845,7 @@ fun AnimePlayerScreen(
                         }
                         OutlinedButton(
                             onClick = { showAudioSheet = true },
-                            modifier = Modifier.testTag("anime_audio_track_button")
+                            modifier = Modifier.testTag("anime_audio_track_button"),
                         ) {
                             Icon(Icons.Filled.AudioFile, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(4.dp))
@@ -844,7 +853,7 @@ fun AnimePlayerScreen(
                         }
                         OutlinedButton(
                             onClick = { showSubtitleSheet = true },
-                            modifier = Modifier.testTag("anime_subtitle_button")
+                            modifier = Modifier.testTag("anime_subtitle_button"),
                         ) {
                             Icon(Icons.Filled.ClosedCaption, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(4.dp))
@@ -856,22 +865,22 @@ fun AnimePlayerScreen(
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     OutlinedButton(
                         enabled = currentIndex > 0,
-                        onClick = { chapters.getOrNull(currentIndex - 1)?.let { onNavigateEpisode(it.id) } }
+                        onClick = { chapters.getOrNull(currentIndex - 1)?.let { onNavigateEpisode(it.id) } },
                     ) {
                         Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = null)
                         Text("Prev Ep")
                     }
                     Text(
                         text = "Episode ${currentIndex + 1} / ${chapters.size.coerceAtLeast(1)}",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
                     )
                     OutlinedButton(
                         enabled = currentIndex in 0 until chapters.lastIndex,
-                        onClick = { chapters.getOrNull(currentIndex + 1)?.let { onNavigateEpisode(it.id) } }
+                        onClick = { chapters.getOrNull(currentIndex + 1)?.let { onNavigateEpisode(it.id) } },
                     ) {
                         Text("Next Ep")
                         Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = null)
@@ -880,25 +889,25 @@ fun AnimePlayerScreen(
 
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     item { Icon(Icons.Filled.Speed, contentDescription = "Playback speed") }
                     items(listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)) { spd ->
                         FilterChip(
                             selected = playbackSpeed == spd,
                             onClick = { playbackSpeed = spd },
-                            label = { Text("${spd}x") }
+                            label = { Text("${spd}x") },
                         )
                     }
                 }
 
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(14.dp)
+                        modifier = Modifier.padding(14.dp),
                     ) {
                         Text("Stream Source (HTTPS MP4/HLS/DASH, Drive, or SAF)", style = MaterialTheme.typography.titleMedium)
                         OutlinedTextField(
@@ -908,7 +917,7 @@ fun AnimePlayerScreen(
                             label = { Text("Stream URL or content:// URI") },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("anime_stream_url_input")
+                                .testTag("anime_stream_url_input"),
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
@@ -924,7 +933,7 @@ fun AnimePlayerScreen(
                                         }
                                     }
                                 },
-                                modifier = Modifier.testTag("anime_play_url_button")
+                                modifier = Modifier.testTag("anime_play_url_button"),
                             ) {
                                 Icon(Icons.Filled.PlayArrow, contentDescription = null)
                                 Spacer(modifier = Modifier.padding(4.dp))
@@ -948,22 +957,25 @@ fun AnimePlayerScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
                 Text("Stream Sources & Player Options", style = MaterialTheme.typography.titleLarge)
                 if (streamCandidates.isEmpty()) {
                     Text(
                         text = "No extra server/quality streams attached to this episode yet.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
                     streamCandidates.forEach { cand ->
                         val isSelected = activeCandidate?.url == cand.url
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerLow
+                                containerColor = if (isSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -971,14 +983,14 @@ fun AnimePlayerScreen(
                                     activeCandidate = cand
                                     urlInput = cand.url
                                     showServersSheet = false
-                                }
+                                },
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(14.dp)
+                                    .padding(14.dp),
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(cand.label, style = MaterialTheme.typography.titleMedium)
@@ -993,30 +1005,30 @@ fun AnimePlayerScreen(
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Auto-Play Next Episode")
                     Switch(
                         checked = animePrefs.autoPlayNextEpisode,
-                        onCheckedChange = { v -> readerViewModel.updateAnimePreferences { it.copy(autoPlayNextEpisode = v) } }
+                        onCheckedChange = { v -> readerViewModel.updateAnimePreferences { it.copy(autoPlayNextEpisode = v) } },
                     )
                 }
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Touch Gestures (Brightness/Volume/Seek)")
                     Switch(
                         checked = animePrefs.gesturesEnabled,
-                        onCheckedChange = { v -> readerViewModel.updateAnimePreferences { it.copy(gesturesEnabled = v) } }
+                        onCheckedChange = { v -> readerViewModel.updateAnimePreferences { it.copy(gesturesEnabled = v) } },
                     )
                 }
                 Text("Skip Intro Jump: +${animePrefs.skipIntroSeconds}s")
                 Slider(
                     value = animePrefs.skipIntroSeconds.toFloat(),
                     onValueChange = { s -> readerViewModel.updateAnimePreferences { it.copy(skipIntroSeconds = s.toInt()) } },
-                    valueRange = 15f..150f
+                    valueRange = 15f..150f,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
             }
@@ -1029,21 +1041,24 @@ fun AnimePlayerScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
                 Text("Audio Tracks (${audioTracks.size})", style = MaterialTheme.typography.titleLarge)
                 if (audioTracks.isEmpty()) {
                     Text(
                         text = "Current container exposes only one default audio track.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
                     audioTracks.forEach { track ->
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = if (track.selected) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerLow
+                                containerColor = if (track.selected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1053,12 +1068,12 @@ fun AnimePlayerScreen(
                                         .setOverrideForType(TrackSelectionOverride(track.group.mediaTrackGroup, track.trackIndex))
                                         .build()
                                     showAudioSheet = false
-                                }
+                                },
                         ) {
                             Text(
                                 text = if (track.selected) "✓ ${track.label}" else track.label,
                                 style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(14.dp)
+                                modifier = Modifier.padding(14.dp),
                             )
                         }
                     }
@@ -1075,7 +1090,7 @@ fun AnimePlayerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
                 Text("Subtitles, Encoding & Style", style = MaterialTheme.typography.titleLarge)
 
@@ -1083,7 +1098,7 @@ fun AnimePlayerScreen(
                     onClick = {
                         subtitlePickerLauncher.launch(arrayOf("text/*", "application/x-subrip", "application/octet-stream"))
                     },
-                    modifier = Modifier.testTag("anime_load_external_subtitle")
+                    modifier = Modifier.testTag("anime_load_external_subtitle"),
                 ) {
                     Icon(Icons.Filled.FileOpen, contentDescription = null)
                     Spacer(modifier = Modifier.size(6.dp))
@@ -1093,7 +1108,7 @@ fun AnimePlayerScreen(
                 Text("Subtitle Charset", style = MaterialTheme.typography.labelLarge)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
                     SubtitleParser.SUPPORTED_CHARSETS.forEach { cs ->
                         FilterChip(
@@ -1109,7 +1124,7 @@ fun AnimePlayerScreen(
                                     }
                                 }
                             },
-                            label = { Text(cs) }
+                            label = { Text(cs) },
                         )
                     }
                 }
@@ -1118,13 +1133,13 @@ fun AnimePlayerScreen(
                     Text(
                         text = "Loaded: $externalSubtitleName (${externalCues.size} cues)",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
                     )
                     Text("Sync Offset: ${subtitleOffsetMs}ms")
                     Slider(
                         value = subtitleOffsetMs.toFloat(),
                         onValueChange = { subtitleOffsetMs = (it / 250f).toLong() * 250L },
-                        valueRange = -5000f..5000f
+                        valueRange = -5000f..5000f,
                     )
                     OutlinedButton(
                         onClick = {
@@ -1133,7 +1148,7 @@ fun AnimePlayerScreen(
                             externalSubtitleName = null
                             activeSubtitleText = ""
                             subtitleOffsetMs = 0L
-                        }
+                        },
                     ) {
                         Text("Clear External Subtitles")
                     }
@@ -1143,21 +1158,21 @@ fun AnimePlayerScreen(
                 Slider(
                     value = animePrefs.subtitleFontSizeSp,
                     onValueChange = { s -> readerViewModel.updateAnimePreferences { it.copy(subtitleFontSizeSp = s) } },
-                    valueRange = 12f..28f
+                    valueRange = 12f..28f,
                 )
 
                 Text("Background Opacity: ${(animePrefs.subtitleBgOpacity * 100).toInt()}%")
                 Slider(
                     value = animePrefs.subtitleBgOpacity,
                     onValueChange = { op -> readerViewModel.updateAnimePreferences { it.copy(subtitleBgOpacity = op) } },
-                    valueRange = 0f..0.95f
+                    valueRange = 0f..0.95f,
                 )
 
                 Text("Bottom Padding: ${animePrefs.subtitleBottomPaddingDp}dp")
                 Slider(
                     value = animePrefs.subtitleBottomPaddingDp.toFloat(),
                     onValueChange = { bp -> readerViewModel.updateAnimePreferences { it.copy(subtitleBottomPaddingDp = bp.toInt()) } },
-                    valueRange = 16f..96f
+                    valueRange = 16f..96f,
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1176,11 +1191,11 @@ fun AnimePlayerScreen(
                                 .border(
                                     width = if (animePrefs.subtitleTextArgb == colorArgb) 3.dp else 1.dp,
                                     color = MaterialTheme.colorScheme.primary,
-                                    shape = CircleShape
+                                    shape = CircleShape,
                                 )
                                 .clickable {
                                     readerViewModel.updateAnimePreferences { it.copy(subtitleTextArgb = colorArgb) }
-                                }
+                                },
                         )
                     }
                 }
@@ -1193,15 +1208,18 @@ fun AnimePlayerScreen(
                             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                             .build()
                         showSubtitleSheet = false
-                    }
+                    },
                 ) {
                     Text("Disable Embedded Subtitles")
                 }
                 subtitleTracks.forEach { track ->
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = if (track.selected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerLow
+                            containerColor = if (track.selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1212,12 +1230,12 @@ fun AnimePlayerScreen(
                                     .setOverrideForType(TrackSelectionOverride(track.group.mediaTrackGroup, track.trackIndex))
                                     .build()
                                 showSubtitleSheet = false
-                            }
+                            },
                     ) {
                         Text(
                             text = if (track.selected) "✓ ${track.label}" else track.label,
                             style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(14.dp)
+                            modifier = Modifier.padding(14.dp),
                         )
                     }
                 }
@@ -1231,35 +1249,38 @@ fun AnimePlayerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 20.dp),
             ) {
                 Text("Episodes (${chapters.size})", style = MaterialTheme.typography.titleLarge)
                 Spacer(modifier = Modifier.height(8.dp))
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 28.dp),
-                    modifier = Modifier.height(340.dp)
+                    modifier = Modifier.height(340.dp),
                 ) {
                     items(chapters, key = { it.id }) { ep ->
                         val isCurrent = ep.id == chapterId
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = if (isCurrent) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerLow
+                                containerColor = if (isCurrent) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
                                     showEpisodesSheet = false
                                     if (!isCurrent) onNavigateEpisode(ep.id)
-                                }
+                                },
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(14.dp)
+                                    .padding(14.dp),
                             ) {
                                 Text(ep.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                                 if (isCurrent) {

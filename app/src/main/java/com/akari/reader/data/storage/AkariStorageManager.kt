@@ -20,14 +20,14 @@ import java.util.UUID
 data class FolderUsageStat(
     val folderName: String,
     val byteCount: Long,
-    val fileCount: Int
+    val fileCount: Int,
 )
 
 data class DuplicateFileGroup(
     val sha256: String,
     val displayName: String,
     val fileLocations: List<String>,
-    val wastedBytes: Long
+    val wastedBytes: Long,
 )
 
 data class StorageInspectionReport(
@@ -40,7 +40,7 @@ data class StorageInspectionReport(
     val totalAkariBytes: Long,
     val imageCacheBytes: Long,
     val folderStats: List<FolderUsageStat>,
-    val duplicates: List<DuplicateFileGroup>
+    val duplicates: List<DuplicateFileGroup>,
 )
 
 data class MigrationResult(
@@ -48,12 +48,12 @@ data class MigrationResult(
     val copiedBytes: Long,
     val skippedExisting: Int,
     val failedCount: Int,
-    val message: String
+    val message: String,
 )
 
 class AkariStorageManager(
     private val context: Context,
-    private val dao: AkariDao? = null
+    private val dao: AkariDao? = null,
 ) {
     companion object {
         const val ROOT_DIR_NAME = "AKARI"
@@ -66,7 +66,7 @@ class AkariStorageManager(
             "Backups",
             "Covers",
             "Metadata",
-            "Cache"
+            "Cache",
         )
         private const val MAX_HASH_BYTES = 64L * 1024L * 1024L
     }
@@ -130,7 +130,7 @@ class AkariStorageManager(
         relativeSegments: List<String>,
         fileName: String,
         mimeType: String,
-        bytes: ByteArray
+        bytes: ByteArray,
     ): String = withContext(Dispatchers.IO) {
         val safeName = sanitizeFileName(fileName)
         if (prefs.activeBackend == StorageBackend.EXTERNAL_SAF && prefs.safTreeUri.isNotBlank()) {
@@ -166,7 +166,7 @@ class AkariStorageManager(
         relativeSegments: List<String>,
         fileName: String,
         mimeType: String,
-        streamWriter: (java.io.OutputStream) -> Unit
+        streamWriter: (java.io.OutputStream) -> Unit,
     ): String = withContext(Dispatchers.IO) {
         val safeName = sanitizeFileName(fileName)
         if (prefs.activeBackend == StorageBackend.EXTERNAL_SAF && prefs.safTreeUri.isNotBlank()) {
@@ -211,14 +211,16 @@ class AkariStorageManager(
                 count++
                 val sha = if (size in 1..MAX_HASH_BYTES && folder != "Cache") {
                     runCatching { file.inputStream().use(::sha256Hex) }.getOrDefault("")
-                } else ""
+                } else {
+                    ""
+                }
                 entriesForDb += StorageEntryEntity(
                     id = "${folder}_${file.absolutePath.hashCode()}",
                     relativePath = file.relativeTo(internal).path,
                     displayName = file.name,
                     category = folder,
                     sizeBytes = size,
-                    sha256 = sha
+                    sha256 = sha,
                 )
             }
             stats += FolderUsageStat(folder, bytes, count)
@@ -241,13 +243,13 @@ class AkariStorageManager(
                                 displayName = doc.name ?: "file",
                                 category = folder,
                                 sizeBytes = sz,
-                                sha256 = ""
+                                sha256 = "",
                             )
                         }
                         val prev = stats[idx]
                         stats[idx] = prev.copy(
                             byteCount = prev.byteCount + extraBytes,
-                            fileCount = prev.fileCount + extraCount
+                            fileCount = prev.fileCount + extraCount,
                         )
                     }
                 }
@@ -267,7 +269,7 @@ class AkariStorageManager(
                     sha256 = group.first().sha256,
                     displayName = group.first().displayName,
                     fileLocations = group.map { it.relativePath },
-                    wastedBytes = group.drop(1).sumOf { it.sizeBytes }
+                    wastedBytes = group.drop(1).sumOf { it.sizeBytes },
                 )
             }
 
@@ -296,7 +298,7 @@ class AkariStorageManager(
             totalAkariBytes = totalManaged,
             imageCacheBytes = imgCacheBytes,
             folderStats = stats,
-            duplicates = duplicates
+            duplicates = duplicates,
         )
     }
 
@@ -316,7 +318,7 @@ class AkariStorageManager(
                 copiedBytes = 0L,
                 skippedExisting = 0,
                 failedCount = 1,
-                message = "Target SAF folder is unreachable or not writable."
+                message = "Target SAF folder is unreachable or not writable.",
             )
         val internal = ensureInternalStructure()
         var copied = 0
@@ -372,7 +374,7 @@ class AkariStorageManager(
             copiedBytes = copiedBytes,
             skippedExisting = skipped,
             failedCount = failed,
-            message = "Copied $copied file(s) ($skipped already synced, $failed failed). Original internal files were preserved safely."
+            message = "Copied $copied file(s) ($skipped already synced, $failed failed). Original internal files were preserved safely.",
         )
     }
 

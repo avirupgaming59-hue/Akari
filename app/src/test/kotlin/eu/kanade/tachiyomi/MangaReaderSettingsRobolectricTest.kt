@@ -1,14 +1,5 @@
 package eu.kanade.tachiyomi
 
-import android.content.ComponentCallbacks2
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.net.Uri
-import androidx.sqlite.db.SupportSQLiteDatabase
-import androidx.sqlite.db.SupportSQLiteOpenHelper
-import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
-import androidx.test.core.app.ApplicationProvider
 import akari.core.database.AkariDatabase
 import akari.core.database.LibraryRepository
 import akari.core.database.MangaReaderSettingsRepository
@@ -40,6 +31,15 @@ import akari.feature.readers.MangaPageActions
 import akari.feature.readers.MangaPageCacheManager
 import akari.feature.readers.MangaPageSource
 import akari.feature.readers.MangaTapZoneEngine
+import android.content.ComponentCallbacks2
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After

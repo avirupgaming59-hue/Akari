@@ -100,7 +100,7 @@ class SubtitleAndNovelParserTest {
                 </navMap></ncx>
             """.toByteArray(),
             "OEBPS/ch1.xhtml" to "<html><body><p>${"Chapter one text ".repeat(5)}</p></body></html>".toByteArray(),
-            "OEBPS/ch2.xhtml" to "<html><body><p>${"Chapter two text ".repeat(5)}</p></body></html>".toByteArray()
+            "OEBPS/ch2.xhtml" to "<html><body><p>${"Chapter two text ".repeat(5)}</p></body></html>".toByteArray(),
         )
         val parsedEpub = NovelParser.parseEpubMetadataAndOrder(epubEntries)
         assertNotNull(parsedEpub)

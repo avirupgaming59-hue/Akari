@@ -12,7 +12,7 @@ data class ProtoSchemaDescriptor(
     val rootRequiredFields: Set<Int>,
     val entryMessageFieldTag: Int,
     val entryRequiredFields: Set<Int>,
-    val magicSignature: String? = null
+    val magicSignature: String? = null,
 )
 
 data class ProtoDecodedExtensionEntry(
@@ -25,7 +25,7 @@ data class ProtoDecodedExtensionEntry(
     val endpointUrl: String,
     val sha256: String,
     val abis: List<String> = emptyList(),
-    val minSdk: Int = 30
+    val minSdk: Int = 30,
 )
 
 data class ProtoRepoParseResult(
@@ -34,7 +34,7 @@ data class ProtoRepoParseResult(
     val schemaVersion: String? = null,
     val repoName: String = "",
     val entries: List<ProtoDecodedExtensionEntry> = emptyList(),
-    val statusBanner: String
+    val statusBanner: String,
 )
 
 /**
@@ -57,9 +57,9 @@ object ProtobufRepoParser {
             ecosystemId = "akari_universal",
             officialSchemaUrl = "https://raw.githubusercontent.com/akari-reader/schemas/main/akari_extension_repo_v1.proto",
             rootRequiredFields = setOf(1, 2), // 1 = magicHeader, 2 = repoName
-            entryMessageFieldTag = 4,         // 4 = repeated ExtensionEntry
+            entryMessageFieldTag = 4, // 4 = repeated ExtensionEntry
             entryRequiredFields = setOf(1, 2), // 1 = id, 2 = name
-            magicSignature = "AKARI_PB_REPO_V1"
+            magicSignature = "AKARI_PB_REPO_V1",
         ),
         ProtoSchemaDescriptor(
             schemaId = "mihon.tachiyomi.repo.v1",
@@ -67,10 +67,10 @@ object ProtobufRepoParser {
             ecosystemId = "mihon",
             officialSchemaUrl = "https://raw.githubusercontent.com/mihonapp/mihon/main/schema/repo_v1.proto",
             rootRequiredFields = setOf(1, 2), // 1 = schemaTag, 2 = repoTitle
-            entryMessageFieldTag = 3,         // 3 = repeated MihonExtensionEntry
+            entryMessageFieldTag = 3, // 3 = repeated MihonExtensionEntry
             entryRequiredFields = setOf(1, 2, 3), // 1 = pkg, 2 = name, 3 = apk/url
-            magicSignature = "MIHON_PB_V1"
-        )
+            magicSignature = "MIHON_PB_V1",
+        ),
     )
 
     fun findOfficialSchemaByHeader(schemaHeader: String?): ProtoSchemaDescriptor? {
@@ -84,12 +84,12 @@ object ProtobufRepoParser {
 
     fun parseStrict(
         bytes: ByteArray,
-        declaredSchemaHeader: String? = null
+        declaredSchemaHeader: String? = null,
     ): ProtoRepoParseResult {
         if (bytes.isEmpty()) {
             return ProtoRepoParseResult(
                 isSupported = false,
-                statusBanner = "$STATUS_SCHEMA_MISSING (empty binary payload)"
+                statusBanner = "$STATUS_SCHEMA_MISSING (empty binary payload)",
             )
         }
 
@@ -98,14 +98,14 @@ object ProtobufRepoParser {
         if (headText.startsWith("<") || headText.startsWith("{") || headText.startsWith("[")) {
             return ProtoRepoParseResult(
                 isSupported = false,
-                statusBanner = "$STATUS_SCHEMA_MISSING (payload is text/HTML/JSON, not valid protobuf binary)"
+                statusBanner = "$STATUS_SCHEMA_MISSING (payload is text/HTML/JSON, not valid protobuf binary)",
             )
         }
 
         val rootFields = decodeMessageFields(bytes)
             ?: return ProtoRepoParseResult(
                 isSupported = false,
-                statusBanner = "$STATUS_SCHEMA_MISSING (invalid protobuf wire framing)"
+                statusBanner = "$STATUS_SCHEMA_MISSING (invalid protobuf wire framing)",
             )
 
         val candidates = declaredSchemaHeader?.let { hdr ->
@@ -115,7 +115,7 @@ object ProtobufRepoParser {
         if (declaredSchemaHeader != null && candidates.isEmpty()) {
             return ProtoRepoParseResult(
                 isSupported = false,
-                statusBanner = "$STATUS_SCHEMA_MISSING (declared schema '$declaredSchemaHeader' not verified)"
+                statusBanner = "$STATUS_SCHEMA_MISSING (declared schema '$declaredSchemaHeader' not verified)",
             )
         }
 
@@ -128,13 +128,13 @@ object ProtobufRepoParser {
 
         return ProtoRepoParseResult(
             isSupported = false,
-            statusBanner = STATUS_SCHEMA_MISSING
+            statusBanner = STATUS_SCHEMA_MISSING,
         )
     }
 
     private fun tryDecodeWithSchema(
         rootFields: List<WireField>,
-        schema: ProtoSchemaDescriptor
+        schema: ProtoSchemaDescriptor,
     ): ProtoRepoParseResult? {
         val fieldNumbers = rootFields.map { it.fieldNumber }.toSet()
         if (!schema.rootRequiredFields.all { it in fieldNumbers }) return null
@@ -178,7 +178,7 @@ object ProtobufRepoParser {
             schemaVersion = schema.version,
             repoName = repoName,
             entries = parsedEntries,
-            statusBanner = "Decoded ${parsedEntries.size} extension(s) via verified ${schema.schemaId}"
+            statusBanner = "Decoded ${parsedEntries.size} extension(s) via verified ${schema.schemaId}",
         )
     }
 
@@ -204,7 +204,7 @@ object ProtobufRepoParser {
             endpointUrl = endpointUrl,
             sha256 = sha256,
             abis = abisRaw.split(",").map { it.trim() }.filter { it.isNotBlank() },
-            minSdk = minSdk
+            minSdk = minSdk,
         )
     }
 
@@ -228,7 +228,7 @@ object ProtobufRepoParser {
             },
             packageUrl = apkOrUrl,
             endpointUrl = apkOrUrl,
-            sha256 = sha256
+            sha256 = sha256,
         )
     }
 
@@ -238,7 +238,7 @@ object ProtobufRepoParser {
      */
     fun encodeAkariRepoV1(
         repoName: String,
-        entries: List<ProtoDecodedExtensionEntry>
+        entries: List<ProtoDecodedExtensionEntry>,
     ): ByteArray {
         val out = ByteArrayOutputStream()
         writeLengthDelimited(out, 1, "AKARI_PB_REPO_V1".encodeToByteArray())
@@ -265,7 +265,7 @@ object ProtobufRepoParser {
         val fieldNumber: Int,
         val wireType: Int,
         val varintValue: Long = 0L,
-        val bytesValue: ByteArray? = null
+        val bytesValue: ByteArray? = null,
     )
 
     private fun List<WireField>.stringField(number: Int): String? {

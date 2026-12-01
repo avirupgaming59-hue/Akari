@@ -65,7 +65,7 @@ fun BrowseScreen(
     onMediaClick: (String) -> Unit,
     onImportLocalFile: () -> Unit,
     onOpenExtensions: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val strings = LocalAkariStrings.current
     val tokens = LocalAkariDesignTokens.current
@@ -82,23 +82,23 @@ fun BrowseScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 16.dp),
     ) {
         Spacer(modifier = Modifier.height(12.dp))
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
                 text = strings.navBrowse,
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = onImportLocalFile,
-                    modifier = Modifier.testTag("browse_import_button")
+                    modifier = Modifier.testTag("browse_import_button"),
                 ) {
                     Icon(Icons.Filled.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.size(4.dp))
@@ -106,7 +106,7 @@ fun BrowseScreen(
                 }
                 IconButton(
                     onClick = onOpenExtensions,
-                    modifier = Modifier.testTag("browse_extensions_button")
+                    modifier = Modifier.testTag("browse_extensions_button"),
                 ) {
                     Icon(Icons.Filled.Extension, contentDescription = strings.extensions)
                 }
@@ -121,7 +121,7 @@ fun BrowseScreen(
                     selected = state.selectedEcosystemSourceId == null && state.selectedType == MediaType.MANGA,
                     onClick = { onSelectType(MediaType.MANGA) },
                     label = { Text("${strings.manga} • MangaDex") },
-                    modifier = Modifier.testTag("browse_tab_manga")
+                    modifier = Modifier.testTag("browse_tab_manga"),
                 )
             }
             item {
@@ -129,7 +129,7 @@ fun BrowseScreen(
                     selected = state.selectedEcosystemSourceId == null && state.selectedType == MediaType.NOVEL,
                     onClick = { onSelectType(MediaType.NOVEL) },
                     label = { Text("${strings.novels} • Gutendex") },
-                    modifier = Modifier.testTag("browse_tab_novels")
+                    modifier = Modifier.testTag("browse_tab_novels"),
                 )
             }
             item {
@@ -137,14 +137,14 @@ fun BrowseScreen(
                     selected = state.selectedEcosystemSourceId == null && state.selectedType == MediaType.ANIME,
                     onClick = { onSelectType(MediaType.ANIME) },
                     label = { Text("${strings.anime} • AniList") },
-                    modifier = Modifier.testTag("browse_tab_anime")
+                    modifier = Modifier.testTag("browse_tab_anime"),
                 )
             }
             items(liveSearchableSources, key = { it.id }) { ecoSrc ->
                 FilterChip(
                     selected = state.selectedEcosystemSourceId == ecoSrc.id,
                     onClick = { onSelectEcosystemSource(ecoSrc) },
-                    label = { Text("${ecoSrc.ecosystemId.replaceFirstChar { it.uppercase() }} • ${ecoSrc.name}") }
+                    label = { Text("${ecoSrc.ecosystemId.replaceFirstChar { it.uppercase() }} • ${ecoSrc.name}") },
                 )
             }
         }
@@ -154,7 +154,7 @@ fun BrowseScreen(
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             OutlinedTextField(
                 value = state.query,
@@ -166,13 +166,13 @@ fun BrowseScreen(
                 shape = AkariDesignContract.SquareContainerShape,
                 modifier = Modifier
                     .weight(1f)
-                    .testTag("browse_search_input")
+                    .testTag("browse_search_input"),
             )
             Button(
                 onClick = onSearch,
                 colors = akariButtonColors(),
                 shape = AkariDesignContract.SquareContainerShape,
-                modifier = Modifier.testTag("browse_search_button")
+                modifier = Modifier.testTag("browse_search_button"),
             ) {
                 Icon(Icons.Filled.Search, contentDescription = "Search")
             }
@@ -182,14 +182,14 @@ fun BrowseScreen(
             text = "${installedExtensions.size} built-in/manifest + ${ecosystemSources.size} ecosystem source(s) active",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 6.dp)
+            modifier = Modifier.padding(vertical = 6.dp),
         )
 
         when {
             state.isLoading -> {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
                 ) {
                     CircularProgressIndicator()
                 }
@@ -198,20 +198,20 @@ fun BrowseScreen(
                 Card(
                     shape = AkariDesignContract.SquareContainerShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
                     ),
                     border = akariCardBorder(MaterialTheme.colorScheme.error),
                     elevation = akariFlatElevation(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(16.dp),
                     ) {
                         Text(
                             text = state.errorMessage,
                             color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodyLarge
+                            style = MaterialTheme.typography.bodyLarge,
                         )
                         Button(onClick = onSearch) {
                             Text("Retry")
@@ -225,12 +225,12 @@ fun BrowseScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = 100.dp),
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
                 ) {
                     items(state.results, key = { it.id }) { item ->
                         MediaGridCard(
                             item = item,
-                            onClick = { onMediaClick(item.id) }
+                            onClick = { onMediaClick(item.id) },
                         )
                     }
                 }

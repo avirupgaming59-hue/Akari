@@ -33,12 +33,12 @@ data class DriveFileItem(
     val mimeType: String,
     val sizeBytes: Long,
     val modifiedTime: String,
-    val isFolder: Boolean
+    val isFolder: Boolean,
 )
 
 data class DriveListingPage(
     val files: List<DriveFileItem>,
-    val nextPageToken: String? = null
+    val nextPageToken: String? = null,
 )
 
 sealed interface DriveAuthOutcome {
@@ -49,7 +49,7 @@ sealed interface DriveAuthOutcome {
 
 data class AuthenticatedDriveStream(
     val streamUrl: String,
-    val headers: Map<String, String>
+    val headers: Map<String, String>,
 )
 
 class GoogleDriveManager(
@@ -58,7 +58,7 @@ class GoogleDriveManager(
     private val storageManager: AkariStorageManager,
     private val driveApiBaseUrl: String = "https://www.googleapis.com/drive/v3",
     private val driveUploadBaseUrl: String = "https://www.googleapis.com/upload/drive/v3",
-    injectedClient: OkHttpClient? = null
+    injectedClient: OkHttpClient? = null,
 ) {
     private val httpClient = injectedClient ?: OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -81,7 +81,7 @@ class GoogleDriveManager(
     }
 
     suspend fun requestDriveAuthorization(
-        includeReadonlyBrowse: Boolean = true
+        includeReadonlyBrowse: Boolean = true,
     ): DriveAuthOutcome = withContext(Dispatchers.Main) {
         runCatching {
             val scopes = buildList {
@@ -92,7 +92,7 @@ class GoogleDriveManager(
                 .setRequestedScopes(scopes)
                 .build()
             val result = awaitPlayServicesTask(
-                Identity.getAuthorizationClient(context).authorize(request)
+                Identity.getAuthorizationClient(context).authorize(request),
             )
             if (result.hasResolution()) {
                 val sender = result.pendingIntent?.intentSender
@@ -107,7 +107,7 @@ class GoogleDriveManager(
                     credentialStore.saveDriveSession(
                         accessToken = token,
                         expiresAtEpochMs = System.currentTimeMillis() + (55 * 60 * 1000L),
-                        scopesCsv = grantedCsv
+                        scopesCsv = grantedCsv,
                     )
                     DriveAuthOutcome.Authorized(token)
                 }
@@ -119,7 +119,7 @@ class GoogleDriveManager(
                     "Google Drive OAuth requires registering this app's package (com.akari.reader) and SHA-1 in Google Cloud Console (see docs/GOOGLE_DRIVE_SETUP.md)."
                 } else {
                     msg
-                }
+                },
             )
         }
     }
@@ -138,7 +138,7 @@ class GoogleDriveManager(
                 credentialStore.saveDriveSession(
                     accessToken = token,
                     expiresAtEpochMs = System.currentTimeMillis() + (55 * 60 * 1000L),
-                    scopesCsv = grantedCsv
+                    scopesCsv = grantedCsv,
                 )
                 DriveAuthOutcome.Authorized(token)
             }
@@ -150,7 +150,7 @@ class GoogleDriveManager(
     suspend fun listFiles(
         folderId: String = "root",
         searchQuery: String = "",
-        pageToken: String? = null
+        pageToken: String? = null,
     ): Result<DriveListingPage> = withContext(Dispatchers.IO) {
         runCatching {
             val token = requireAccessToken()
@@ -164,7 +164,7 @@ class GoogleDriveManager(
             val encodedQ = URLEncoder.encode(qBuilder.joinToString(" and "), "UTF-8")
             val encodedFields = URLEncoder.encode(
                 "nextPageToken,files(id,name,mimeType,size,modifiedTime)",
-                "UTF-8"
+                "UTF-8",
             )
             val urlBuilder = StringBuilder("$driveApiBaseUrl/files?q=$encodedQ&fields=$encodedFields&pageSize=50&orderBy=folder,name")
             if (!pageToken.isNullOrBlank()) {
@@ -192,14 +192,14 @@ class GoogleDriveManager(
                                 mimeType = mime,
                                 sizeBytes = f.optString("size", "0").toLongOrNull() ?: 0L,
                                 modifiedTime = f.optString("modifiedTime", ""),
-                                isFolder = mime == FOLDER_MIME
-                            )
+                                isFolder = mime == FOLDER_MIME,
+                            ),
                         )
                     }
                 }
                 DriveListingPage(
                     files = files,
-                    nextPageToken = obj.optString("nextPageToken", "").takeIf { it.isNotBlank() }
+                    nextPageToken = obj.optString("nextPageToken", "").takeIf { it.isNotBlank() },
                 )
             }
         }
@@ -209,7 +209,7 @@ class GoogleDriveManager(
         file: DriveFileItem,
         prefs: StoragePreferences,
         destSubFolder: String = "Imports",
-        onProgress: (Int) -> Unit = {}
+        onProgress: (Int) -> Unit = {},
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val token = requireAccessToken()
@@ -230,7 +230,7 @@ class GoogleDriveManager(
                     subFolder = destSubFolder,
                     relativeSegments = listOf("GoogleDrive"),
                     fileName = file.name,
-                    mimeType = file.mimeType.ifBlank { "application/octet-stream" }
+                    mimeType = file.mimeType.ifBlank { "application/octet-stream" },
                 ) { out ->
                     val buffer = ByteArray(16 * 1024)
                     var copied = 0L
@@ -266,12 +266,12 @@ class GoogleDriveManager(
                     .addFormDataPart(
                         "metadata",
                         null,
-                        metadataJson.toRequestBody("application/json; charset=UTF-8".toMediaType())
+                        metadataJson.toRequestBody("application/json; charset=UTF-8".toMediaType()),
                     )
                     .addFormDataPart(
                         "file",
                         displayName,
-                        fileBytes.toRequestBody("application/octet-stream".toMediaType())
+                        fileBytes.toRequestBody("application/octet-stream".toMediaType()),
                     )
                     .build()
 
@@ -291,7 +291,7 @@ class GoogleDriveManager(
                         mimeType = obj.optString("mimeType", "application/octet-stream"),
                         sizeBytes = obj.optString("size", fileBytes.size.toString()).toLongOrNull() ?: fileBytes.size.toLong(),
                         modifiedTime = obj.optString("modifiedTime", ""),
-                        isFolder = false
+                        isFolder = false,
                     )
                 }
             }
@@ -303,8 +303,8 @@ class GoogleDriveManager(
         return Result.success(
             AuthenticatedDriveStream(
                 streamUrl = "$driveApiBaseUrl/files/$fileId?alt=media",
-                headers = mapOf("Authorization" to "Bearer $token")
-            )
+                headers = mapOf("Authorization" to "Bearer $token"),
+            ),
         )
     }
 

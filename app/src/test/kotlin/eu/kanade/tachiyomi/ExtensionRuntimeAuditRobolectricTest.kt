@@ -1,11 +1,5 @@
 package eu.kanade.tachiyomi
 
-import android.content.Context
-import android.webkit.WebView
-import androidx.sqlite.db.SupportSQLiteDatabase
-import androidx.sqlite.db.SupportSQLiteOpenHelper
-import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
-import androidx.test.core.app.ApplicationProvider
 import akari.core.common.KeystoreCryptoVault
 import akari.core.common.NetworkSecurityUtils
 import akari.core.common.UrlValidationResult
@@ -40,6 +34,12 @@ import akari.feature.extensionbuilder.QuickJsRuntimeAdapter
 import akari.feature.extensionbuilder.RepoJsonRuntimeAdapter
 import akari.feature.extensionbuilder.RuntimeStateMachine
 import akari.feature.extensionbuilder.WasmSandboxRuntimeAdapter
+import android.content.Context
+import android.webkit.WebView
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import okhttp3.Interceptor
@@ -343,7 +343,13 @@ class ExtensionRuntimeAuditRobolectricTest {
         """.trimIndent()
         val mockClient = buildMockClient { req ->
             when {
-                req.url.toString().contains("xxe") -> okResponse(req, "<!DOCTYPE foo [<!ENTITY xxe SYSTEM 'file:///etc/passwd'>]><feed><title>&xxe;</title></feed>", mime = "application/atom+xml")
+                req.url.toString().contains(
+                    "xxe",
+                ) -> okResponse(
+                    req,
+                    "<!DOCTYPE foo [<!ENTITY xxe SYSTEM 'file:///etc/passwd'>]><feed><title>&xxe;</title></feed>",
+                    mime = "application/atom+xml",
+                )
                 else -> okResponse(req, atomXml, mime = "application/atom+xml")
             }
         }
@@ -483,7 +489,11 @@ class ExtensionRuntimeAuditRobolectricTest {
         assertTrue(apkInfo.isValidZip)
         assertTrue(apkInfo.hasAndroidManifest)
         assertTrue(apkInfo.hasDexBytecode)
-        assertTrue(runCatching { apkAdapter.search(aidokuStub.copy(ecosystem = "MIHON_APK"), "", MediaType.MANGA) }.exceptionOrNull() is UnsupportedOperationException)
+        assertTrue(
+            runCatching {
+                apkAdapter.search(aidokuStub.copy(ecosystem = "MIHON_APK"), "", MediaType.MANGA)
+            }.exceptionOrNull() is UnsupportedOperationException,
+        )
 
         // Repo JSON parses multiple schemas and drops SSRF links
         val repoAdapter = manager.runtimeFactory.getAdapter("repo_json_adapter") as RepoJsonRuntimeAdapter
@@ -640,7 +650,10 @@ class ExtensionRuntimeAuditRobolectricTest {
                 assertFalse("${eco.name} must never be marked directly runnable", compat.isRunnable)
             }
             if (eco.compatibilityLevel == EcosystemCompatibilityLevel.FULLY_COMPATIBLE) {
-                assertTrue("${eco.name} should only be FULLY_COMPATIBLE if execution capability exists", runtime.capabilityLevel == RuntimeCapabilityLevel.FULL_EXECUTION || runtime.capabilityLevel == RuntimeCapabilityLevel.LIMITED_BRIDGE)
+                assertTrue(
+                    "${eco.name} should only be FULLY_COMPATIBLE if execution capability exists",
+                    runtime.capabilityLevel == RuntimeCapabilityLevel.FULL_EXECUTION || runtime.capabilityLevel == RuntimeCapabilityLevel.LIMITED_BRIDGE,
+                )
             }
         }
     }
@@ -730,12 +743,28 @@ class ExtensionRuntimeAuditRobolectricTest {
         assertTrue(NetworkSecurityUtils.validatePublicHttpsUrl("https://0.0.0.0/") is UrlValidationResult.Rejected)
 
         // Redirect SSRF attempts blocked
-        assertTrue(runCatching { manager.sandbox.fetchBoundedText(probe, "https://example.org/redirect-metadata", retries = 0) }.exceptionOrNull() is SecurityException)
-        assertTrue(runCatching { manager.sandbox.fetchBoundedText(probe, "https://example.org/redirect-http", retries = 0) }.exceptionOrNull() is SecurityException)
-        assertTrue(runCatching { manager.sandbox.fetchBoundedText(probe, "https://example.org/redirect-cgnat", retries = 0) }.exceptionOrNull() is SecurityException)
+        assertTrue(
+            runCatching {
+                manager.sandbox.fetchBoundedText(probe, "https://example.org/redirect-metadata", retries = 0)
+            }.exceptionOrNull() is SecurityException,
+        )
+        assertTrue(
+            runCatching {
+                manager.sandbox.fetchBoundedText(probe, "https://example.org/redirect-http", retries = 0)
+            }.exceptionOrNull() is SecurityException,
+        )
+        assertTrue(
+            runCatching {
+                manager.sandbox.fetchBoundedText(probe, "https://example.org/redirect-cgnat", retries = 0)
+            }.exceptionOrNull() is SecurityException,
+        )
 
         // Infinite redirect loop blocked (>3 hops)
-        assertTrue(runCatching { manager.sandbox.fetchBoundedText(probe, "https://example.org/redirect-loop", retries = 0) }.exceptionOrNull() is SecurityException)
+        assertTrue(
+            runCatching {
+                manager.sandbox.fetchBoundedText(probe, "https://example.org/redirect-loop", retries = 0)
+            }.exceptionOrNull() is SecurityException,
+        )
         assertTrue(hopCount <= 4)
 
         // Cross-host HTTPS redirect strips Authorization & Cookie headers
@@ -749,7 +778,11 @@ class ExtensionRuntimeAuditRobolectricTest {
         assertNull(sawAuthOnCrossHostRedirect)
 
         // Binary APK mime type rejected for text fetches
-        assertTrue(runCatching { manager.sandbox.fetchBoundedText(probe, "https://example.org/binary-apk", retries = 0) }.exceptionOrNull() is SecurityException)
+        assertTrue(
+            runCatching {
+                manager.sandbox.fetchBoundedText(probe, "https://example.org/binary-apk", retries = 0)
+            }.exceptionOrNull() is SecurityException,
+        )
 
         // DNS rebinding guard blocks localhost loop while companion LAN DNS allows localhost if opted in
         val dnsPublic = runCatching { NetworkSecurityUtils.ssrfSafeDns(false).lookup("localhost") }

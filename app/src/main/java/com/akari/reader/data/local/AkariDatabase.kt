@@ -52,10 +52,10 @@ class AkariTypeConverters {
         StorageEntryEntity::class,
         UniversalExtensionEntity::class,
         DependencyCacheEntity::class,
-        PreservedRepoArtifactEntity::class
+        PreservedRepoArtifactEntity::class,
     ],
     version = 5,
-    exportSchema = false
+    exportSchema = false,
 )
 @TypeConverters(AkariTypeConverters::class)
 abstract class AkariDatabase : RoomDatabase() {
@@ -76,13 +76,13 @@ abstract class AkariDatabase : RoomDatabase() {
                         `providerId` TEXT NOT NULL,
                         `createdAt` INTEGER NOT NULL
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
                 db.execSQL(
                     """
                     CREATE INDEX IF NOT EXISTS `index_translation_memory_lookup`
                     ON `translation_memory` (`sourceHash`, `targetLanguage`, `style`)
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
             }
         }
@@ -126,7 +126,7 @@ abstract class AkariDatabase : RoomDatabase() {
                         `mangaBorderCrop` INTEGER NOT NULL DEFAULT 0,
                         `mangaRotationDeg` INTEGER NOT NULL DEFAULT 0
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
 
                 db.execSQL(
@@ -140,7 +140,7 @@ abstract class AkariDatabase : RoomDatabase() {
                         `providerLabel` TEXT NOT NULL DEFAULT '',
                         `createdAt` INTEGER NOT NULL DEFAULT 0
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
 
                 db.execSQL(
@@ -150,7 +150,7 @@ abstract class AkariDatabase : RoomDatabase() {
                         `sortOrder` INTEGER NOT NULL DEFAULT 0,
                         `createdAt` INTEGER NOT NULL DEFAULT 0
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
 
                 db.execSQL(
@@ -165,7 +165,7 @@ abstract class AkariDatabase : RoomDatabase() {
                         `mediaId` TEXT NOT NULL DEFAULT '',
                         `updatedAt` INTEGER NOT NULL DEFAULT 0
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
             }
         }
@@ -196,7 +196,7 @@ abstract class AkariDatabase : RoomDatabase() {
                         `installedAt` INTEGER NOT NULL DEFAULT 0,
                         `updatedAt` INTEGER NOT NULL DEFAULT 0
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
                 db.execSQL(
                     """
@@ -214,7 +214,7 @@ abstract class AkariDatabase : RoomDatabase() {
                         `verified` INTEGER NOT NULL DEFAULT 0,
                         `updatedAt` INTEGER NOT NULL DEFAULT 0
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
                 db.execSQL(
                     """
@@ -229,7 +229,7 @@ abstract class AkariDatabase : RoomDatabase() {
                         `statusMessage` TEXT NOT NULL,
                         `createdAt` INTEGER NOT NULL DEFAULT 0
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
             }
         }
@@ -242,7 +242,7 @@ abstract class AkariDatabase : RoomDatabase() {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AkariDatabase::class.java,
-                    "akari_database.db"
+                    "akari_database.db",
                 )
                     .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()

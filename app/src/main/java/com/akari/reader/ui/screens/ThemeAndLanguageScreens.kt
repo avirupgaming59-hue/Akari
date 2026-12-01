@@ -85,7 +85,7 @@ private val quickSlotSwatches = listOf(
     0xFF2E7D5BL,
     0xFFD97706L,
     0xFFD6457FL,
-    0xFFF2F4F8L
+    0xFFF2F4F8L,
 )
 
 private fun formatHexRgb(argb: Long): String {
@@ -109,7 +109,7 @@ fun ThemeStudioScreen(
     onSetColors: (accentArgb: Long, secondaryArgb: Long) -> Unit,
     onUpdateCustomPalette: (AkariColorPalette) -> Unit,
     onResetToDefault: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     val strings = LocalAkariStrings.current
     val tokens = LocalAkariDesignTokens.current
@@ -135,47 +135,47 @@ fun ThemeStudioScreen(
                     IconButton(onClick = onBack, modifier = Modifier.testTag("theme_studio_back")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 12.dp,
-                bottom = 96.dp
+                bottom = 96.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
         ) {
             item {
                 AkariSquareCard(
                     containerColor = tokens.colors.highlightColor,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(12.dp)
+                        modifier = Modifier.padding(12.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Lock,
                             contentDescription = "Locked UI Geometry",
                             tint = tokens.colors.primaryAccent,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(20.dp),
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "E-Book Rectangular Design Lock (${AkariDesignContract.ContainerCornerDp.value.toInt()}dp)",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = tokens.colors.onHighlight
+                                color = tokens.colors.onHighlight,
                             )
                             Text(
                                 text = "Corner geometry, 1dp hairlines, spacing, and navigation structure stay permanently locked across all themes.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = tokens.colors.onHighlight.copy(alpha = 0.85f)
+                                color = tokens.colors.onHighlight.copy(alpha = 0.85f),
                             )
                         }
                     }
@@ -186,7 +186,7 @@ fun ThemeStudioScreen(
                 Text(
                     text = strings.themeModeLabel,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -196,7 +196,7 @@ fun ThemeStudioScreen(
                             onClick = { onSetThemeMode(ThemeMode.AMOLED) },
                             label = { Text("Black E-Book") },
                             shape = AkariDesignContract.SquareContainerShape,
-                            modifier = Modifier.testTag("theme_mode_amoled")
+                            modifier = Modifier.testTag("theme_mode_amoled"),
                         )
                     }
                     item {
@@ -205,7 +205,7 @@ fun ThemeStudioScreen(
                             onClick = { onSetThemeMode(ThemeMode.DARK) },
                             label = { Text(strings.darkMode) },
                             shape = AkariDesignContract.SquareContainerShape,
-                            modifier = Modifier.testTag("theme_mode_dark")
+                            modifier = Modifier.testTag("theme_mode_dark"),
                         )
                     }
                     item {
@@ -214,7 +214,7 @@ fun ThemeStudioScreen(
                             onClick = { onSetThemeMode(ThemeMode.LIGHT) },
                             label = { Text(strings.lightMode) },
                             shape = AkariDesignContract.SquareContainerShape,
-                            modifier = Modifier.testTag("theme_mode_light")
+                            modifier = Modifier.testTag("theme_mode_light"),
                         )
                     }
                     item {
@@ -223,7 +223,7 @@ fun ThemeStudioScreen(
                             onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
                             label = { Text(strings.systemDefault) },
                             shape = AkariDesignContract.SquareContainerShape,
-                            modifier = Modifier.testTag("theme_mode_system")
+                            modifier = Modifier.testTag("theme_mode_system"),
                         )
                     }
                 }
@@ -233,7 +233,7 @@ fun ThemeStudioScreen(
                 Text(
                     text = "E-Book Preset Themes",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -245,22 +245,22 @@ fun ThemeStudioScreen(
                             onClick = { onSelectPreset(preset) },
                             modifier = Modifier
                                 .width(156.dp)
-                                .testTag("theme_preset_${preset.id}")
+                                .testTag("theme_preset_${preset.id}"),
                         ) {
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(10.dp)
+                                modifier = Modifier.padding(10.dp),
                             ) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     listOf(
                                         preset.palette.appBackgroundArgb,
                                         preset.palette.mainSurfaceArgb,
                                         preset.palette.primaryAccentArgb,
-                                        preset.palette.secondaryAccentArgb
+                                        preset.palette.secondaryAccentArgb,
                                     ).forEach { argb ->
                                         Box(
                                             modifier = Modifier
@@ -269,8 +269,8 @@ fun ThemeStudioScreen(
                                                 .border(
                                                     1.dp,
                                                     Color(preset.palette.borderColorArgb),
-                                                    AkariDesignContract.BadgeShape
-                                                )
+                                                    AkariDesignContract.BadgeShape,
+                                                ),
                                         )
                                     }
                                     Spacer(modifier = Modifier.weight(1f))
@@ -279,7 +279,7 @@ fun ThemeStudioScreen(
                                             imageVector = Icons.Filled.Check,
                                             contentDescription = "Selected preset",
                                             tint = Color(preset.palette.primaryAccentArgb),
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     }
                                 }
@@ -289,14 +289,14 @@ fun ThemeStudioScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color(preset.palette.textColorArgb),
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = preset.subtitle,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color(preset.palette.textColorArgb).copy(alpha = 0.72f),
                                     maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -308,23 +308,23 @@ fun ThemeStudioScreen(
                 AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(14.dp)
+                        modifier = Modifier.padding(14.dp),
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "14-Slot Theme Color Editor",
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
                                     text = "Customize every surface, border, button, icon & selection slot independently.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = tokens.colors.mutedText
+                                    color = tokens.colors.mutedText,
                                 )
                             }
                             OutlinedButton(
@@ -332,7 +332,7 @@ fun ThemeStudioScreen(
                                 shape = AkariDesignContract.SquareContainerShape,
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 40.dp)
-                                    .testTag("reset_theme_default_button")
+                                    .testTag("reset_theme_default_button"),
                             ) {
                                 Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.size(4.dp))
@@ -343,7 +343,7 @@ fun ThemeStudioScreen(
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             AkariColorSlot.entries.forEach { slot ->
                                 val slotSelected = selectedSlot == slot
@@ -354,27 +354,27 @@ fun ThemeStudioScreen(
                                     modifier = Modifier
                                         .clip(AkariDesignContract.SquareContainerShape)
                                         .background(
-                                            if (slotSelected) tokens.colors.selectionColor else tokens.colors.secondarySurface
+                                            if (slotSelected) tokens.colors.selectionColor else tokens.colors.secondarySurface,
                                         )
                                         .border(
                                             width = 1.dp,
                                             color = if (slotSelected) tokens.colors.primaryAccent else tokens.colors.borderColor,
-                                            shape = AkariDesignContract.SquareContainerShape
+                                            shape = AkariDesignContract.SquareContainerShape,
                                         )
                                         .clickable { selectedSlot = slot }
                                         .padding(horizontal = 8.dp, vertical = 7.dp)
-                                        .testTag("theme_slot_${slot.key}")
+                                        .testTag("theme_slot_${slot.key}"),
                                 ) {
                                     Box(
                                         modifier = Modifier
                                             .size(14.dp)
                                             .background(Color(slotArgb), AkariDesignContract.BadgeShape)
-                                            .border(1.dp, tokens.colors.borderColor, AkariDesignContract.BadgeShape)
+                                            .border(1.dp, tokens.colors.borderColor, AkariDesignContract.BadgeShape),
                                     )
                                     Text(
                                         text = slot.label,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = if (slotSelected) tokens.colors.onSelection else tokens.colors.textColor
+                                        color = if (slotSelected) tokens.colors.onSelection else tokens.colors.textColor,
                                     )
                                 }
                             }
@@ -383,41 +383,41 @@ fun ThemeStudioScreen(
                         val previewColor = Color(red, green, blue, 1f)
                         AkariSquareCard(
                             containerColor = tokens.colors.secondarySurface,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(12.dp)
+                                modifier = Modifier.padding(12.dp),
                             ) {
                                 Row(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = "Editing: ${selectedSlot.label}",
                                             style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold
+                                            fontWeight = FontWeight.SemiBold,
                                         )
                                         Text(
                                             text = selectedSlot.description,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = tokens.colors.mutedText
+                                            color = tokens.colors.mutedText,
                                         )
                                     }
                                     Box(
                                         modifier = Modifier
                                             .size(32.dp)
                                             .background(previewColor, AkariDesignContract.SquareContainerShape)
-                                            .border(1.dp, tokens.colors.borderColor, AkariDesignContract.SquareContainerShape)
+                                            .border(1.dp, tokens.colors.borderColor, AkariDesignContract.SquareContainerShape),
                                     )
                                 }
 
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     OutlinedTextField(
                                         value = hexInput,
@@ -437,7 +437,7 @@ fun ThemeStudioScreen(
                                         shape = AkariDesignContract.SquareContainerShape,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .testTag("theme_slot_hex_input")
+                                            .testTag("theme_slot_hex_input"),
                                     )
                                     Button(
                                         onClick = {
@@ -453,7 +453,7 @@ fun ThemeStudioScreen(
                                         shape = AkariDesignContract.SquareContainerShape,
                                         modifier = Modifier
                                             .defaultMinSize(minHeight = 48.dp)
-                                            .testTag("theme_slot_apply_hex")
+                                            .testTag("theme_slot_apply_hex"),
                                     ) {
                                         Text("Apply Hex")
                                     }
@@ -462,13 +462,13 @@ fun ThemeStudioScreen(
                                     Text(
                                         text = hexError.orEmpty(),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error
+                                        color = MaterialTheme.colorScheme.error,
                                     )
                                 }
 
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     quickSlotSwatches.forEachIndexed { idx, swatchArgb ->
                                         Box(
@@ -478,7 +478,7 @@ fun ThemeStudioScreen(
                                                 .border(
                                                     width = if (activeSlotArgb == swatchArgb) 2.dp else 1.dp,
                                                     color = if (activeSlotArgb == swatchArgb) tokens.colors.primaryAccent else tokens.colors.borderColor,
-                                                    shape = AkariDesignContract.BadgeShape
+                                                    shape = AkariDesignContract.BadgeShape,
                                                 )
                                                 .clickable {
                                                     val c = Color(swatchArgb)
@@ -488,32 +488,35 @@ fun ThemeStudioScreen(
                                                     hexInput = formatHexRgb(swatchArgb)
                                                     onUpdateCustomPalette(currentPalette.withSlot(selectedSlot, swatchArgb))
                                                 }
-                                                .testTag("theme_quick_swatch_$idx")
+                                                .testTag("theme_quick_swatch_$idx"),
                                         )
                                     }
                                 }
 
-                                Text("R ${(red * 255).toInt()} • G ${(green * 255).toInt()} • B ${(blue * 255).toInt()}", style = MaterialTheme.typography.labelMedium)
+                                Text(
+                                    "R ${(red * 255).toInt()} • G ${(green * 255).toInt()} • B ${(blue * 255).toInt()}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
                                 Slider(
                                     value = red,
                                     onValueChange = {
                                         red = it
                                         hexInput = formatHexRgb(Color(red, green, blue, 1f).toArgb().toLong() and 0xFFFFFFFFL)
-                                    }
+                                    },
                                 )
                                 Slider(
                                     value = green,
                                     onValueChange = {
                                         green = it
                                         hexInput = formatHexRgb(Color(red, green, blue, 1f).toArgb().toLong() and 0xFFFFFFFFL)
-                                    }
+                                    },
                                 )
                                 Slider(
                                     value = blue,
                                     onValueChange = {
                                         blue = it
                                         hexInput = formatHexRgb(Color(red, green, blue, 1f).toArgb().toLong() and 0xFFFFFFFFL)
-                                    }
+                                    },
                                 )
 
                                 Button(
@@ -530,7 +533,7 @@ fun ThemeStudioScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .defaultMinSize(minHeight = 48.dp)
-                                        .testTag("apply_custom_colors_button")
+                                        .testTag("apply_custom_colors_button"),
                                 ) {
                                     Text("Apply to ${selectedSlot.label}")
                                 }
@@ -551,7 +554,7 @@ fun LanguageManagerScreen(
     onSelectLanguage: (String) -> Unit,
     onSaveCustomPack: (code: String, displayName: String, nativeName: String, json: String) -> Unit,
     onDeleteCustomPack: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     val strings = LocalAkariStrings.current
     val tokens = LocalAkariDesignTokens.current
@@ -563,7 +566,7 @@ fun LanguageManagerScreen(
     val builtIn = listOf(
         Triple("en", "English", "English"),
         Triple("bn", "Bengali", "বাংলা"),
-        Triple("ja", "Japanese", "日本語")
+        Triple("ja", "Japanese", "日本語"),
     )
 
     Scaffold(
@@ -576,19 +579,19 @@ fun LanguageManagerScreen(
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 12.dp,
-                bottom = 90.dp
+                bottom = 90.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
         ) {
             item {
                 Text("Built-in Languages", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -602,14 +605,14 @@ fun LanguageManagerScreen(
                     onClick = { onSelectLanguage(code) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("lang_option_$code")
+                        .testTag("lang_option_$code"),
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp)
+                            .padding(16.dp),
                     ) {
                         Column {
                             Text("$nativeName ($name)", style = MaterialTheme.typography.titleMedium)
@@ -632,14 +635,14 @@ fun LanguageManagerScreen(
                         containerColor = if (selected) tokens.colors.selectionColor else tokens.colors.cardBackground,
                         borderColor = if (selected) tokens.colors.primaryAccent else tokens.colors.borderColor,
                         onClick = { onSelectLanguage(pack.code) },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp)
+                                .padding(14.dp),
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("${pack.nativeName} (${pack.displayName})", style = MaterialTheme.typography.titleMedium)
@@ -660,7 +663,7 @@ fun LanguageManagerScreen(
                 AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(16.dp),
                     ) {
                         Text("Add New Language Pack", style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -670,7 +673,7 @@ fun LanguageManagerScreen(
                                 label = { Text("Code (e.g. ko)") },
                                 singleLine = true,
                                 shape = AkariDesignContract.SquareContainerShape,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                             OutlinedTextField(
                                 value = newDisplay,
@@ -678,7 +681,7 @@ fun LanguageManagerScreen(
                                 label = { Text("English Name") },
                                 singleLine = true,
                                 shape = AkariDesignContract.SquareContainerShape,
-                                modifier = Modifier.weight(1.4f)
+                                modifier = Modifier.weight(1.4f),
                             )
                         }
                         OutlinedTextField(
@@ -687,7 +690,7 @@ fun LanguageManagerScreen(
                             label = { Text("Native Display Name (e.g. 한국어)") },
                             singleLine = true,
                             shape = AkariDesignContract.SquareContainerShape,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         OutlinedTextField(
                             value = newJson,
@@ -696,7 +699,7 @@ fun LanguageManagerScreen(
                             minLines = 5,
                             maxLines = 9,
                             shape = AkariDesignContract.SquareContainerShape,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         Button(
                             onClick = {
@@ -708,7 +711,7 @@ fun LanguageManagerScreen(
                             enabled = newCode.isNotBlank() && newDisplay.isNotBlank(),
                             colors = akariButtonColors(),
                             shape = AkariDesignContract.SquareContainerShape,
-                            modifier = Modifier.testTag("save_language_pack_button")
+                            modifier = Modifier.testTag("save_language_pack_button"),
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = null)
                             Spacer(modifier = Modifier.size(6.dp))

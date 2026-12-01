@@ -98,11 +98,11 @@ interface AiProvider {
         userPrompt: String,
         attachment: AiChatAttachment?,
         systemInstruction: String,
-        timeoutMs: Long
+        timeoutMs: Long,
     ): Flow<String> = streamText(
         provider = provider,
         prompt = buildFallbackConversationPrompt(systemInstruction, history, userPrompt, attachment),
-        timeoutMs = timeoutMs
+        timeoutMs = timeoutMs,
     )
     suspend fun generateVisionText(provider: AiProviderEntity, bitmap: Bitmap, prompt: String, timeoutMs: Long): String
     suspend fun generateExtensionJson(provider: AiProviderEntity, goalPrompt: String, timeoutMs: Long): String
@@ -113,7 +113,7 @@ private fun buildFallbackConversationPrompt(
     systemInstruction: String,
     history: List<AiConversationTurn>,
     userPrompt: String,
-    attachment: AiChatAttachment?
+    attachment: AiChatAttachment?,
 ): String = buildString {
     if (systemInstruction.isNotBlank()) {
         append(systemInstruction).append("\n\n")
@@ -135,7 +135,10 @@ private fun buildFallbackConversationPrompt(
 class FirebaseAiProvider : AiProvider {
     override val type: AiProviderType = AiProviderType.FIREBASE_AI_BUILTIN
 
-    private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+    }
     private val modelCache = ConcurrentHashMap<String, GenerativeModel>()
 
     private val extensionSchema by lazy {
@@ -148,17 +151,17 @@ class FirebaseAiProvider : AiProvider {
                 "description" to Schema.string(description = "Short description of what catalog this source accesses"),
                 "mediaTypes" to Schema.array(
                     items = Schema.enumeration(listOf("MANGA", "NOVEL", "ANIME")),
-                    description = "Supported media categories"
+                    description = "Supported media categories",
                 ),
                 "baseUrl" to Schema.string(description = "HTTPS base URL for the source"),
                 "searchPath" to Schema.string(description = "Search path template with {query}"),
                 "permissions" to Schema.array(
                     items = Schema.enumeration(
-                        listOf("NETWORK_HTTPS", "READ_LOCAL_DOCUMENT", "AI_TRANSLATION_BRIDGE")
+                        listOf("NETWORK_HTTPS", "READ_LOCAL_DOCUMENT", "AI_TRANSLATION_BRIDGE"),
                     ),
-                    description = "Minimal required permissions"
-                )
-            )
+                    description = "Minimal required permissions",
+                ),
+            ),
         )
     }
 
@@ -181,7 +184,7 @@ class FirebaseAiProvider : AiProvider {
             generationConfig = generationConfig {
                 responseMimeType = "application/json"
                 responseSchema = extensionSchema
-            }
+            },
         )
     }
 
@@ -209,7 +212,7 @@ class FirebaseAiProvider : AiProvider {
         userPrompt: String,
         attachment: AiChatAttachment?,
         systemInstruction: String,
-        timeoutMs: Long
+        timeoutMs: Long,
     ): Flow<String> = flow {
         val model = modelFor(provider)
         val bounded = AiConversationContextLimiter.boundedTurns(history)
@@ -258,13 +261,13 @@ class FirebaseAiProvider : AiProvider {
         provider: AiProviderEntity,
         bitmap: Bitmap,
         prompt: String,
-        timeoutMs: Long
+        timeoutMs: Long,
     ): String = withTimeout(timeoutMs) {
         val response = modelFor(provider).generateContent(
             content {
                 image(bitmap)
                 text(prompt)
-            }
+            },
         )
         response.text?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Empty OCR response from ${resolveModelName(provider)}.")
@@ -273,10 +276,10 @@ class FirebaseAiProvider : AiProvider {
     override suspend fun generateExtensionJson(
         provider: AiProviderEntity,
         goalPrompt: String,
-        timeoutMs: Long
+        timeoutMs: Long,
     ): String = withTimeout(timeoutMs) {
         val response = extensionAuthorModelFor(provider).generateContent(
-            "Create a safe, read-only declarative AKARI extension manifest (HTTPS only, no scripts or dynamic code) for: $goalPrompt"
+            "Create a safe, read-only declarative AKARI extension manifest (HTTPS only, no scripts or dynamic code) for: $goalPrompt",
         )
         val raw = response.text ?: throw IllegalStateException("Model returned empty schema JSON.")
         normalizeExtensionJson(raw, goalPrompt, json)
@@ -290,7 +293,7 @@ class FirebaseAiProvider : AiProvider {
 
 class GeminiProvider(
     private val httpClient: OkHttpClient,
-    private val credentialStore: SecureCredentialStore
+    private val credentialStore: SecureCredentialStore,
 ) : AiProvider {
     override val type: AiProviderType = AiProviderType.CUSTOM_GEMINI
 
@@ -301,7 +304,7 @@ class GeminiProvider(
             userPrompt = prompt,
             attachment = null,
             systemInstruction = "",
-            timeoutMs = timeoutMs
+            timeoutMs = timeoutMs,
         )
 
     override fun streamConversation(
@@ -310,7 +313,7 @@ class GeminiProvider(
         userPrompt: String,
         attachment: AiChatAttachment?,
         systemInstruction: String,
-        timeoutMs: Long
+        timeoutMs: Long,
     ): Flow<String> = flow {
         val apiKey = credentialStore.getApiKey(provider.id)
             ?: throw IllegalStateException("No API key saved in secure storage for ${provider.displayName}.")
@@ -382,7 +385,7 @@ class GeminiProvider(
         provider: AiProviderEntity,
         bitmap: Bitmap,
         prompt: String,
-        timeoutMs: Long
+        timeoutMs: Long,
     ): String = withTimeout(timeoutMs) {
         withContext(Dispatchers.IO) {
             val apiKey = credentialStore.getApiKey(provider.id)
@@ -398,8 +401,8 @@ class GeminiProvider(
                         JSONObject().apply {
                             put("mimeType", "image/jpeg")
                             put("data", b64)
-                        }
-                    )
+                        },
+                    ),
                 )
             val bodyJson = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", parts)))
             executeUnaryGemini(clientWithTimeout(httpClient, timeoutMs), base, model, apiKey, bodyJson)
@@ -435,7 +438,7 @@ class GeminiProvider(
         base: String,
         model: String,
         apiKey: String,
-        bodyJson: JSONObject
+        bodyJson: JSONObject,
     ): String {
         val req = Request.Builder()
             .url("$base/models/$model:generateContent")
@@ -457,7 +460,7 @@ class GeminiProvider(
         history: List<AiConversationTurn>,
         userPrompt: String,
         attachment: AiChatAttachment?,
-        systemInstruction: String
+        systemInstruction: String,
     ): JSONObject {
         val contents = JSONArray()
         AiConversationContextLimiter.boundedTurns(history).forEach { turn ->
@@ -470,7 +473,7 @@ class GeminiProvider(
             contents.put(
                 JSONObject()
                     .put("role", role)
-                    .put("parts", JSONArray().put(JSONObject().put("text", text)))
+                    .put("parts", JSONArray().put(JSONObject().put("text", text))),
             )
         }
         val currentParts = JSONArray()
@@ -488,20 +491,20 @@ class GeminiProvider(
                     "inlineData",
                     JSONObject()
                         .put("mimeType", attachment?.mimeType?.ifBlank { "image/jpeg" } ?: "image/jpeg")
-                        .put("data", attachment?.imageBase64)
-                )
+                        .put("data", attachment?.imageBase64),
+                ),
             )
         }
         contents.put(
             JSONObject()
                 .put("role", "user")
-                .put("parts", currentParts)
+                .put("parts", currentParts),
         )
         return JSONObject().apply {
             if (systemInstruction.isNotBlank()) {
                 put(
                     "systemInstruction",
-                    JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemInstruction)))
+                    JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemInstruction))),
                 )
             }
             put("contents", contents)
@@ -526,7 +529,7 @@ class GeminiProvider(
 
 class CustomApiProvider(
     private val httpClient: OkHttpClient,
-    private val credentialStore: SecureCredentialStore
+    private val credentialStore: SecureCredentialStore,
 ) : AiProvider {
     override val type: AiProviderType = AiProviderType.CUSTOM_OPENAI
 
@@ -537,7 +540,7 @@ class CustomApiProvider(
             userPrompt = prompt,
             attachment = null,
             systemInstruction = "",
-            timeoutMs = timeoutMs
+            timeoutMs = timeoutMs,
         )
 
     override fun streamConversation(
@@ -546,7 +549,7 @@ class CustomApiProvider(
         userPrompt: String,
         attachment: AiChatAttachment?,
         systemInstruction: String,
-        timeoutMs: Long
+        timeoutMs: Long,
     ): Flow<String> = flow {
         val apiKey = credentialStore.getApiKey(provider.id)
             ?: throw IllegalStateException("No API key saved in secure storage for ${provider.displayName}.")
@@ -619,7 +622,7 @@ class CustomApiProvider(
         provider: AiProviderEntity,
         bitmap: Bitmap,
         prompt: String,
-        timeoutMs: Long
+        timeoutMs: Long,
     ): String = withTimeout(timeoutMs) {
         withContext(Dispatchers.IO) {
             val apiKey = credentialStore.getApiKey(provider.id)
@@ -632,15 +635,20 @@ class CustomApiProvider(
                 .put(
                     JSONObject().put("type", "image_url").put(
                         "image_url",
-                        JSONObject().put("url", "data:image/jpeg;base64,$b64")
-                    )
+                        JSONObject().put("url", "data:image/jpeg;base64,$b64"),
+                    ),
                 )
             val bodyJson = JSONObject().apply {
                 put("model", provider.modelName)
-                put("messages", JSONArray().put(JSONObject().apply {
-                    put("role", "user")
-                    put("content", contentArr)
-                }))
+                put(
+                    "messages",
+                    JSONArray().put(
+                        JSONObject().apply {
+                            put("role", "user")
+                            put("content", contentArr)
+                        },
+                    ),
+                )
             }
             executeUnaryOpenAi(clientWithTimeout(httpClient, timeoutMs), url, apiKey, bodyJson)
         }
@@ -677,7 +685,7 @@ class CustomApiProvider(
         client: OkHttpClient,
         url: String,
         apiKey: String,
-        bodyJson: JSONObject
+        bodyJson: JSONObject,
     ): String {
         val req = Request.Builder()
             .url(url)
@@ -699,7 +707,7 @@ class CustomApiProvider(
         history: List<AiConversationTurn>,
         userPrompt: String,
         attachment: AiChatAttachment?,
-        systemInstruction: String
+        systemInstruction: String,
     ): JSONArray {
         val messages = JSONArray()
         if (systemInstruction.isNotBlank()) {
@@ -714,7 +722,7 @@ class CustomApiProvider(
             messages.put(
                 JSONObject()
                     .put("role", if (turn.isUser) "user" else "assistant")
-                    .put("content", text)
+                    .put("content", text),
             )
         }
         val combinedText = buildString {
@@ -732,9 +740,9 @@ class CustomApiProvider(
                         "image_url",
                         JSONObject().put(
                             "url",
-                            "data:${attachment?.mimeType?.ifBlank { "image/jpeg" } ?: "image/jpeg"};base64,${attachment?.imageBase64}"
-                        )
-                    )
+                            "data:${attachment?.mimeType?.ifBlank { "image/jpeg" } ?: "image/jpeg"};base64,${attachment?.imageBase64}",
+                        ),
+                    ),
                 )
             messages.put(JSONObject().put("role", "user").put("content", contentArr))
         } else {
@@ -768,12 +776,12 @@ class CustomApiProvider(
 class AiProviderRegistry(
     firebaseProvider: FirebaseAiProvider,
     geminiProvider: GeminiProvider,
-    customApiProvider: CustomApiProvider
+    customApiProvider: CustomApiProvider,
 ) {
     private val map: Map<AiProviderType, AiProvider> = mapOf(
         AiProviderType.FIREBASE_AI_BUILTIN to firebaseProvider,
         AiProviderType.CUSTOM_GEMINI to geminiProvider,
-        AiProviderType.CUSTOM_OPENAI to customApiProvider
+        AiProviderType.CUSTOM_OPENAI to customApiProvider,
     )
 
     fun resolve(type: AiProviderType): AiProvider = map.getValue(type)
@@ -789,7 +797,7 @@ class AiModelRepository(private val dao: AkariDao) {
             baseUrl = "Firebase AI Logic (App Check)",
             timeoutSeconds = 60,
             isActive = true,
-            isBuiltIn = true
+            isBuiltIn = true,
         )
     }
 
@@ -803,7 +811,7 @@ class AiModelRepository(private val dao: AkariDao) {
 class TranslationService(
     private val dao: AkariDao,
     private val modelRepository: AiModelRepository,
-    private val registry: AiProviderRegistry
+    private val registry: AiProviderRegistry,
 ) : TranslationServiceContract {
 
     override fun translateText(
@@ -811,7 +819,7 @@ class TranslationService(
         targetLanguageCode: String,
         targetLanguageLabel: String,
         style: TranslationStyle,
-        forceRefresh: Boolean
+        forceRefresh: Boolean,
     ): Flow<String> = flow {
         val hash = hashText(sourceText)
         if (!forceRefresh) {
@@ -827,7 +835,7 @@ class TranslationService(
             sourceText = sourceText,
             targetLanguageLabel = targetLanguageLabel,
             style = style,
-            glossary = glossary
+            glossary = glossary,
         )
         val providerEntity = modelRepository.activeProvider()
         val timeoutMs = providerEntity.timeoutSeconds.coerceIn(15, 180) * 1000L
@@ -846,8 +854,8 @@ class TranslationService(
                     translatedText = finalOutput,
                     targetLanguage = targetLanguageCode,
                     style = style.name,
-                    providerId = providerEntity.id
-                )
+                    providerId = providerEntity.id,
+                ),
             )
         }
     }
@@ -855,7 +863,7 @@ class TranslationService(
     override suspend fun lookupCachedTranslation(
         sourceText: String,
         targetLanguageCode: String,
-        style: TranslationStyle
+        style: TranslationStyle,
     ): String? {
         return dao.findTranslationMemory(hashText(sourceText), targetLanguageCode, style.name)?.translatedText
     }
@@ -871,13 +879,13 @@ class TranslationService(
 class OcrService(
     private val dao: AkariDao,
     private val modelRepository: AiModelRepository,
-    private val registry: AiProviderRegistry
+    private val registry: AiProviderRegistry,
 ) : OcrServiceContract {
 
     override suspend fun recognizeAndTranslatePage(
         bitmap: Bitmap,
         targetLanguageLabel: String,
-        style: TranslationStyle
+        style: TranslationStyle,
     ): String {
         val provider = modelRepository.activeProvider()
         val timeoutMs = provider.timeoutSeconds.coerceIn(15, 180) * 1000L
@@ -886,7 +894,9 @@ class OcrService(
             "Apply these glossary terms when seen: " + glossary.take(15).joinToString("; ") {
                 "${it.sourceTerm}=${it.targetTerm}"
             }
-        } else ""
+        } else {
+            ""
+        }
         val promptText = """
             Read all speech bubbles, captions, and sound effects in this manga page in reading order.
             Translate them into $targetLanguageLabel using a ${style.promptDirective} style.
@@ -900,7 +910,7 @@ class OcrService(
 
 class AiAssistantService(
     private val modelRepository: AiModelRepository,
-    private val registry: AiProviderRegistry
+    private val registry: AiProviderRegistry,
 ) {
     fun ask(prompt: String): Flow<String> = flow {
         val provider = modelRepository.activeProvider()
@@ -914,7 +924,7 @@ class AiAssistantService(
         history: List<AiConversationTurn>,
         userPrompt: String,
         attachment: AiChatAttachment? = null,
-        systemInstruction: String = AKARI_ASSISTANT_SYSTEM_PROMPT
+        systemInstruction: String = AKARI_ASSISTANT_SYSTEM_PROMPT,
     ): Flow<String> = flow {
         val provider = modelRepository.activeProvider()
         val timeoutMs = provider.timeoutSeconds.coerceIn(15, 180) * 1000L
@@ -925,7 +935,7 @@ class AiAssistantService(
                 userPrompt = userPrompt,
                 attachment = attachment,
                 systemInstruction = systemInstruction,
-                timeoutMs = timeoutMs
+                timeoutMs = timeoutMs,
             )
             .collect { emit(it) }
     }
@@ -1000,7 +1010,7 @@ private fun normalizeExtensionJson(raw: String, goalPrompt: String, json: Json):
         baseUrl = obj.optString("baseUrl", "https://example.org"),
         searchPath = obj.optString("searchPath", "/search?q={query}"),
         permissions = perms,
-        isAiGenerated = true
+        isAiGenerated = true,
     )
     return json.encodeToString(manifest)
 }

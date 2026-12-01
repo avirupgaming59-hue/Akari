@@ -22,9 +22,12 @@ class AkariRepository(
     private val dao: AkariDao,
     private val discoveryClient: MediaDiscoveryClient,
     private val ecosystemBridge: EcosystemBridgeClient,
-    private val downloadManager: AkariDownloadManager? = null
+    private val downloadManager: AkariDownloadManager? = null,
 ) {
-    private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+    }
 
     val libraryItems: Flow<List<MediaItemEntity>> = dao.observeLibraryItems()
     val libraryUpdates: Flow<List<ChapterEntity>> = dao.observeLibraryUpdates()
@@ -50,7 +53,7 @@ class AkariRepository(
                 attachmentName = row.attachmentName,
                 attachmentMime = row.attachmentMime,
                 providerLabel = row.providerLabel,
-                createdAt = row.createdAt
+                createdAt = row.createdAt,
             )
         }
     }
@@ -77,8 +80,8 @@ class AkariRepository(
                     baseUrl = "Firebase AI Logic (App Check)",
                     timeoutSeconds = 60,
                     isActive = true,
-                    isBuiltIn = true
-                )
+                    isBuiltIn = true,
+                ),
             )
             dao.upsertAiProvider(
                 AiProviderEntity(
@@ -89,8 +92,8 @@ class AkariRepository(
                     baseUrl = "Firebase AI Logic (App Check)",
                     timeoutSeconds = 45,
                     isActive = false,
-                    isBuiltIn = true
-                )
+                    isBuiltIn = true,
+                ),
             )
         }
 
@@ -104,7 +107,7 @@ class AkariRepository(
                 mediaTypes = listOf(MediaType.MANGA),
                 baseUrl = "https://api.mangadex.org",
                 searchPath = "/manga?title={query}",
-                permissions = listOf(ExtensionPermission.NETWORK_HTTPS)
+                permissions = listOf(ExtensionPermission.NETWORK_HTTPS),
             ),
             ExtensionManifest(
                 id = "source.akari.gutendex",
@@ -115,7 +118,7 @@ class AkariRepository(
                 mediaTypes = listOf(MediaType.NOVEL),
                 baseUrl = "https://gutendex.com",
                 searchPath = "/books/?search={query}",
-                permissions = listOf(ExtensionPermission.NETWORK_HTTPS)
+                permissions = listOf(ExtensionPermission.NETWORK_HTTPS),
             ),
             ExtensionManifest(
                 id = "source.akari.anilist",
@@ -126,8 +129,8 @@ class AkariRepository(
                 mediaTypes = listOf(MediaType.ANIME),
                 baseUrl = "https://graphql.anilist.co",
                 searchPath = "/graphql",
-                permissions = listOf(ExtensionPermission.NETWORK_HTTPS)
-            )
+                permissions = listOf(ExtensionPermission.NETWORK_HTTPS),
+            ),
         )
 
         builtInSources.forEach { manifest ->
@@ -145,8 +148,8 @@ class AkariRepository(
                     manifestJson = json.encodeToString(manifest),
                     isInstalled = true,
                     isTrustedApproved = true,
-                    isAiGenerated = false
-                )
+                    isAiGenerated = false,
+                ),
             )
         }
     }
@@ -166,8 +169,8 @@ class AkariRepository(
                         isFavorite = existing.isFavorite,
                         lastReadAt = existing.lastReadAt,
                         addedAt = existing.addedAt,
-                        wordCount = if (item.wordCount > 0) item.wordCount else existing.wordCount
-                    )
+                        wordCount = if (item.wordCount > 0) item.wordCount else existing.wordCount,
+                    ),
                 )
             }
         }
@@ -235,9 +238,11 @@ class AkariRepository(
                                 lastPosition = prev.lastPosition,
                                 isDownloaded = prev.isDownloaded,
                                 localFilePath = prev.localFilePath,
-                                pageUrlsJson = if (prev.isDownloaded) prev.pageUrlsJson else ch.pageUrlsJson
+                                pageUrlsJson = if (prev.isDownloaded) prev.pageUrlsJson else ch.pageUrlsJson,
                             )
-                        } else ch
+                        } else {
+                            ch
+                        }
                     }
                     dao.upsertChapters(merged)
                 }
@@ -263,7 +268,7 @@ class AkariRepository(
                         mediaId = media.id,
                         chapterNumber = num.toFloat(),
                         title = "Episode $num",
-                        contentUrlOrPath = media.externalUrl
+                        contentUrlOrPath = media.externalUrl,
                     )
                 }
                 dao.upsertChapters(episodes)
@@ -303,7 +308,7 @@ class AkariRepository(
         media: MediaItemEntity,
         chapter: ChapterEntity,
         position: Long,
-        positionLabel: String
+        positionLabel: String,
     ) {
         val now = System.currentTimeMillis()
         dao.markChapterProgress(chapter.id, isRead = true, lastPosition = position)
@@ -318,8 +323,8 @@ class AkariRepository(
                 chapterId = chapter.id,
                 chapterTitle = chapter.title,
                 positionLabel = positionLabel,
-                accessedAt = now
-            )
+                accessedAt = now,
+            ),
         )
     }
 
@@ -345,7 +350,7 @@ class AkariRepository(
             mediaType = media.mediaType,
             status = DownloadStatus.QUEUED,
             progressPercent = 0,
-            priority = priority
+            priority = priority,
         )
         dao.upsertDownload(task)
     }
@@ -392,8 +397,8 @@ class AkariRepository(
                 attachmentName = turn.attachmentName,
                 attachmentMime = turn.attachmentMime,
                 providerLabel = turn.providerLabel,
-                createdAt = turn.createdAt
-            )
+                createdAt = turn.createdAt,
+            ),
         )
     }
 
@@ -414,8 +419,8 @@ class AkariRepository(
                 manifestJson = rawJson,
                 isInstalled = true,
                 isTrustedApproved = true,
-                isAiGenerated = manifest.isAiGenerated
-            )
+                isAiGenerated = manifest.isAiGenerated,
+            ),
         )
     }
 
@@ -438,7 +443,7 @@ class AkariRepository(
 
     suspend fun searchEcosystemSource(
         source: EcosystemSourceEntity,
-        query: String
+        query: String,
     ): Result<List<MediaItemEntity>> {
         return ecosystemBridge.searchEcosystemSource(source, query).map { (items, chapters) ->
             if (items.isNotEmpty()) {
@@ -478,15 +483,15 @@ class AkariRepository(
                     label = label,
                     url = clean,
                     quality = "Auto",
-                    isHls = clean.contains(".m3u8", ignoreCase = true)
-                )
+                    isHls = clean.contains(".m3u8", ignoreCase = true),
+                ),
             )
         }
         dao.upsertChapter(
             ch.copy(
                 videoStreamUrl = clean,
-                streamCandidatesJson = EcosystemBridgeClient.encodeStreamCandidates(existingCandidates)
-            )
+                streamCandidatesJson = EcosystemBridgeClient.encodeStreamCandidates(existingCandidates),
+            ),
         )
     }
 }

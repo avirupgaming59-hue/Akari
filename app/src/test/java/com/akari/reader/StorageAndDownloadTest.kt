@@ -72,7 +72,7 @@ class StorageAndDownloadTest {
             relativeSegments = listOf("A"),
             fileName = "book1.txt",
             mimeType = "text/plain",
-            bytes = duplicatePayload
+            bytes = duplicatePayload,
         )
         storage.writeBytesToManagedFolder(
             prefs = StoragePreferences(),
@@ -80,7 +80,7 @@ class StorageAndDownloadTest {
             relativeSegments = listOf("B"),
             fileName = "book1_copy.txt",
             mimeType = "text/plain",
-            bytes = duplicatePayload
+            bytes = duplicatePayload,
         )
         storage.writeBytesToManagedFolder(
             prefs = StoragePreferences(),
@@ -88,7 +88,7 @@ class StorageAndDownloadTest {
             relativeSegments = emptyList(),
             fileName = "temp_ocr.bin",
             mimeType = "application/octet-stream",
-            bytes = ByteArray(1024) { 7 }
+            bytes = ByteArray(1024) { 7 },
         )
 
         val report = storage.inspectStorage(StoragePreferences())
@@ -120,13 +120,13 @@ class StorageAndDownloadTest {
                 Result.success(
                     listOf(
                         server.url("/page1.jpg").toString(),
-                        server.url("/page2.jpg").toString()
-                    )
+                        server.url("/page2.jpg").toString(),
+                    ),
                 )
             },
             downloadPrefsProvider = { dlPrefs },
             storagePrefsProvider = { StoragePreferences(largeDownloadWarningMb = 1) },
-            injectedHttpClient = OkHttpClient()
+            injectedHttpClient = OkHttpClient(),
         )
 
         val media = MediaItemEntity(
@@ -138,13 +138,13 @@ class StorageAndDownloadTest {
             sourceId = "mangadex",
             sourceName = "MangaDex",
             coverUrl = "",
-            inLibrary = true
+            inLibrary = true,
         )
         val ch1 = ChapterEntity(
             id = "ch_dl_1",
             mediaId = media.id,
             chapterNumber = 1f,
-            title = "Chapter 1"
+            title = "Chapter 1",
         )
         dao.upsertMedia(media)
         dao.upsertChapters(listOf(ch1))
@@ -171,7 +171,7 @@ class StorageAndDownloadTest {
             mediaId = media.id,
             chapterNumber = 2f,
             title = "Chapter 2",
-            textContent = "Paragraph content for offline novel"
+            textContent = "Paragraph content for offline novel",
         )
         dao.upsertChapters(listOf(ch2))
         val dl2 = manager.enqueue(media.copy(id = "novel_dl_2", mediaType = MediaType.NOVEL), ch2.copy(mediaId = "novel_dl_2")).getOrThrow()

@@ -77,7 +77,7 @@ import com.akari.reader.ui.viewmodel.MainViewModel
 fun GoogleDriveScreen(
     mainViewModel: MainViewModel,
     onStreamDriveVideo: (fileId: String, title: String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val connected by mainViewModel.driveConnected.collectAsStateWithLifecycle()
@@ -96,7 +96,7 @@ fun GoogleDriveScreen(
     }
 
     val consentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartIntentSenderForResult()
+        contract = ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             mainViewModel.handleDriveAuthResult(result.data)
@@ -121,7 +121,7 @@ fun GoogleDriveScreen(
                         onClick = {
                             if (folderStack.size > 1) mainViewModel.navigateDriveUp() else onBack()
                         },
-                        modifier = Modifier.testTag("drive_back_button")
+                        modifier = Modifier.testTag("drive_back_button"),
                     ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
@@ -131,55 +131,55 @@ fun GoogleDriveScreen(
                         IconButton(
                             onClick = { showBackupPassphraseDialog = true },
                             enabled = !isBusy,
-                            modifier = Modifier.testTag("drive_upload_backup_button")
+                            modifier = Modifier.testTag("drive_upload_backup_button"),
                         ) {
                             Icon(Icons.Filled.CloudUpload, contentDescription = "Upload encrypted backup")
                         }
                         IconButton(
                             onClick = { mainViewModel.loadDriveFiles(searchQuery = searchQuery) },
-                            enabled = !isBusy
+                            enabled = !isBusy,
                         ) {
                             Icon(Icons.Filled.Refresh, contentDescription = "Refresh Drive listing")
                         }
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(padding),
         ) {
             item {
                 AkariSquareCard(
                     containerColor = if (connected) tokens.colors.highlightColor else tokens.colors.cardBackground,
                     borderColor = if (connected) tokens.colors.primaryAccent else tokens.colors.borderColor,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(14.dp)
+                        modifier = Modifier.padding(14.dp),
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
                                 imageVector = if (connected) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
-                                contentDescription = null
+                                contentDescription = null,
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (connected) "Google Drive Connected" else "Connect Google Drive",
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
                                     text = "Requests only drive.file and drive.readonly via official Play Services consent. Tokens remain encrypted on-device.",
-                                    style = MaterialTheme.typography.bodySmall
+                                    style = MaterialTheme.typography.bodySmall,
                                 )
                             }
                             if (isBusy) CircularProgressIndicator(modifier = Modifier.size(20.dp))
@@ -190,7 +190,7 @@ fun GoogleDriveScreen(
                                 Button(
                                     onClick = { mainViewModel.startDriveAuthorization() },
                                     enabled = !isBusy,
-                                    modifier = Modifier.testTag("drive_connect_button")
+                                    modifier = Modifier.testTag("drive_connect_button"),
                                 ) {
                                     Icon(Icons.Filled.Security, contentDescription = null)
                                     Spacer(modifier = Modifier.size(6.dp))
@@ -199,7 +199,7 @@ fun GoogleDriveScreen(
                             } else {
                                 OutlinedButton(
                                     onClick = { mainViewModel.disconnectDrive() },
-                                    modifier = Modifier.testTag("drive_disconnect_button")
+                                    modifier = Modifier.testTag("drive_disconnect_button"),
                                 ) {
                                     Text("Disconnect")
                                 }
@@ -208,7 +208,7 @@ fun GoogleDriveScreen(
                                 onClick = {
                                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(GoogleDriveManager.REVOCATION_SETTINGS_URL))
                                     runCatching { context.startActivity(intent) }
-                                }
+                                },
                             ) {
                                 Text("Revoke in Google")
                             }
@@ -221,12 +221,12 @@ fun GoogleDriveScreen(
                 item {
                     AkariSquareCard(
                         containerColor = tokens.colors.secondarySurface,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = statusMsg.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(12.dp)
+                            modifier = Modifier.padding(12.dp),
                         )
                     }
                 }
@@ -237,7 +237,7 @@ fun GoogleDriveScreen(
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         OutlinedTextField(
                             value = searchQuery,
@@ -246,12 +246,12 @@ fun GoogleDriveScreen(
                             singleLine = true,
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("drive_search_input")
+                                .testTag("drive_search_input"),
                         )
                         Button(
                             onClick = { mainViewModel.loadDriveFiles(searchQuery = searchQuery) },
                             enabled = !isBusy,
-                            modifier = Modifier.testTag("drive_search_button")
+                            modifier = Modifier.testTag("drive_search_button"),
                         ) {
                             Icon(Icons.Filled.Search, contentDescription = "Search")
                         }
@@ -263,7 +263,7 @@ fun GoogleDriveScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
+                            .horizontalScroll(rememberScrollState()),
                     ) {
                         folderStack.forEachIndexed { idx, crumb ->
                             TextButton(
@@ -271,7 +271,7 @@ fun GoogleDriveScreen(
                                     if (idx < folderStack.lastIndex) {
                                         mainViewModel.loadDriveFiles(folderId = crumb.id)
                                     }
-                                }
+                                },
                             ) {
                                 Text(if (idx == 0) crumb.name else "/ ${crumb.name}")
                             }
@@ -284,7 +284,7 @@ fun GoogleDriveScreen(
                         item = item,
                         onOpenFolder = { mainViewModel.openDriveFolder(item) },
                         onImport = { mainViewModel.importDriveFileToLibrary(item) },
-                        onStream = { onStreamDriveVideo(item.id, item.name) }
+                        onStream = { onStreamDriveVideo(item.id, item.name) },
                     )
                 }
 
@@ -293,7 +293,7 @@ fun GoogleDriveScreen(
                         OutlinedButton(
                             onClick = { mainViewModel.loadDriveFiles(appendPageToken = nextPageToken) },
                             enabled = !isBusy,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text("Load More Files")
                         }
@@ -312,14 +312,14 @@ fun GoogleDriveScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Creates an AES-256-GCM .akarienc archive (excluding API keys & OAuth tokens) in AKARI Backups.",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                     OutlinedTextField(
                         value = passphrase,
                         onValueChange = { passphrase = it },
                         label = { Text("Passphrase (min 8 chars)") },
                         visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true
+                        singleLine = true,
                     )
                 }
             },
@@ -329,7 +329,7 @@ fun GoogleDriveScreen(
                         mainViewModel.uploadEncryptedBackupToDrive(passphrase)
                         showBackupPassphraseDialog = false
                     },
-                    enabled = passphrase.length >= 8
+                    enabled = passphrase.length >= 8,
                 ) {
                     Text("Upload")
                 }
@@ -338,7 +338,7 @@ fun GoogleDriveScreen(
                 OutlinedButton(onClick = { showBackupPassphraseDialog = false }) {
                     Text("Cancel")
                 }
-            }
+            },
         )
     }
 }
@@ -348,7 +348,7 @@ private fun DriveFileRow(
     item: DriveFileItem,
     onOpenFolder: () -> Unit,
     onImport: () -> Unit,
-    onStream: () -> Unit
+    onStream: () -> Unit,
 ) {
     val context = LocalContext.current
     val isVideo = item.mimeType.startsWith("video/") ||
@@ -358,29 +358,35 @@ private fun DriveFileRow(
 
     AkariSquareCard(
         onClick = if (item.isFolder) onOpenFolder else null,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             ) {
                 Icon(
                     imageVector = if (item.isFolder) Icons.Filled.Folder else Icons.Filled.InsertDriveFile,
                     contentDescription = null,
-                    tint = if (item.isFolder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (item.isFolder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Column {
                     Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val meta = if (item.isFolder) "Folder" else "${Formatter.formatFileSize(context, item.sizeBytes)} • ${item.mimeType}"
-                    Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             if (!item.isFolder) {

@@ -32,7 +32,7 @@ data class EcosystemImportOutcome(
     val mediaItems: List<MediaItemEntity> = emptyList(),
     val chapters: List<ChapterEntity> = emptyList(),
     val importedGlossary: List<GlossaryEntryEntity> = emptyList(),
-    val summary: String
+    val summary: String,
 )
 
 class EcosystemBridgeClient {
@@ -44,7 +44,7 @@ class EcosystemBridgeClient {
 
     suspend fun importFromUrl(
         ecosystemId: String,
-        rawUrl: String
+        rawUrl: String,
     ): Result<EcosystemImportOutcome> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanUrl = rawUrl.trim().trimEnd('/')
@@ -72,7 +72,7 @@ class EcosystemBridgeClient {
                             return@runCatching EcosystemImportOutcome(
                                 ecosystemId = "cloudstream",
                                 sources = mergedSources,
-                                summary = "Resolved ${pluginListUrls.size} CloudStream pluginList(s) -> ${mergedSources.size} providers."
+                                summary = "Resolved ${pluginListUrls.size} CloudStream pluginList(s) -> ${mergedSources.size} providers.",
                             )
                         }
                     }
@@ -84,7 +84,7 @@ class EcosystemBridgeClient {
 
     suspend fun searchEcosystemSource(
         source: EcosystemSourceEntity,
-        query: String
+        query: String,
     ): Result<Pair<List<MediaItemEntity>, List<ChapterEntity>>> = withContext(Dispatchers.IO) {
         runCatching {
             when (source.ecosystemId) {
@@ -133,7 +133,7 @@ class EcosystemBridgeClient {
                             sourceId = source.id,
                             sourceName = source.name,
                             coverUrl = fullThumb,
-                            externalUrl = base
+                            externalUrl = base,
                         )
                     }
                     items to emptyList()
@@ -169,7 +169,7 @@ class EcosystemBridgeClient {
                         sourceId = source.id,
                         sourceName = "Legado • ${source.name}",
                         coverUrl = "",
-                        externalUrl = resolvedUrl
+                        externalUrl = resolvedUrl,
                     )
                     val chapters = NovelParser.splitTxtIntoChapters(plain, fallbackPrefix = "Result").mapIndexed { idx, ch ->
                         ChapterEntity(
@@ -179,12 +179,14 @@ class EcosystemBridgeClient {
                             title = ch.title,
                             contentUrlOrPath = resolvedUrl,
                             textContent = ch.content,
-                            isDownloaded = true
+                            isDownloaded = true,
                         )
                     }
                     listOf(item) to chapters
                 }
-                else -> error("Selected ecosystem source (${source.ecosystemId}) is cataloged; pick a Live Server, Legado, or TVBox channel source to browse directly.")
+                else -> error(
+                    "Selected ecosystem source (${source.ecosystemId}) is cataloged; pick a Live Server, Legado, or TVBox channel source to browse directly.",
+                )
             }
         }
     }
@@ -225,7 +227,7 @@ class EcosystemBridgeClient {
                     title = obj["name"]?.jsonPrimitive?.contentOrNull ?: "Chapter ${idx + 1}",
                     contentUrlOrPath = "$cleanBase/api/v1/chapter/$chId",
                     pageUrlsJson = json.encodeToString(kotlinx.serialization.serializer(), pages),
-                    isRead = obj["isRead"]?.jsonPrimitive?.contentOrNull == "true"
+                    isRead = obj["isRead"]?.jsonPrimitive?.contentOrNull == "true",
                 )
             }
         }
@@ -259,7 +261,7 @@ class EcosystemBridgeClient {
                         title = ch.title,
                         contentUrlOrPath = targetUrl,
                         textContent = ch.content,
-                        isDownloaded = true
+                        isDownloaded = true,
                     )
                 }
             } else {
@@ -271,7 +273,7 @@ class EcosystemBridgeClient {
                         title = ch.title,
                         contentUrlOrPath = targetUrl,
                         textContent = ch.content,
-                        isDownloaded = true
+                        isDownloaded = true,
                     )
                 }
             }
@@ -300,12 +302,12 @@ class EcosystemBridgeClient {
             mediaTypesCsv = MediaType.MANGA.name,
             endpointUrl = baseUrl,
             healthStatus = "HEALTHY",
-            lastMessage = "Live GraphQL handshake succeeded ($version)"
+            lastMessage = "Live GraphQL handshake succeeded ($version)",
         )
         return EcosystemImportOutcome(
             ecosystemId = "suwayomi",
             sources = listOf(src),
-            summary = "Connected to $serverName ($version)."
+            summary = "Connected to $serverName ($version).",
         )
     }
 
@@ -327,13 +329,13 @@ class EcosystemBridgeClient {
             mediaTypesCsv = mediaTypes,
             endpointUrl = endpointUrl,
             healthStatus = "HEALTHY",
-            lastMessage = "Connected (${items.size} catalog items discovered)"
+            lastMessage = "Connected (${items.size} catalog items discovered)",
         )
         return EcosystemImportOutcome(
             ecosystemId = ecosystemId,
             sources = listOf(src),
             mediaItems = items,
-            summary = "Connected to $sourceName (${items.size} OPDS entries loaded)."
+            summary = "Connected to $sourceName (${items.size} OPDS entries loaded).",
         )
     }
 
@@ -356,15 +358,18 @@ class EcosystemBridgeClient {
 
         fun decodeStreamCandidates(raw: String): List<com.akari.reader.core.model.StreamCandidate> =
             runCatching {
-                if (raw.isBlank()) emptyList()
-                else json.decodeFromString<List<com.akari.reader.core.model.StreamCandidate>>(raw)
+                if (raw.isBlank()) {
+                    emptyList()
+                } else {
+                    json.decodeFromString<List<com.akari.reader.core.model.StreamCandidate>>(raw)
+                }
             }.getOrDefault(emptyList())
 
         private val prohibitedMarkers = listOf(
             "dexclassloader",
             "runtime.getruntime",
             "<script",
-            "eval("
+            "eval(",
         )
 
         fun isLiveServerEcosystem(ecosystemId: String): Boolean {
@@ -378,9 +383,11 @@ class EcosystemBridgeClient {
         fun validateEndpointUrl(url: String, allowLocalHttp: Boolean) {
             val clean = url.trim().lowercase()
             if (clean.startsWith("https://")) return
-            if (allowLocalHttp && (clean.startsWith("http://localhost") ||
-                    clean.startsWith("http://127.0.0.1") ||
-                    clean.startsWith("http://10.0.2.2"))
+            if (allowLocalHttp && (
+                    clean.startsWith("http://localhost") ||
+                        clean.startsWith("http://127.0.0.1") ||
+                        clean.startsWith("http://10.0.2.2")
+                    )
             ) {
                 return
             }
@@ -389,7 +396,7 @@ class EcosystemBridgeClient {
                     "URL must start with https:// (or http://localhost / 127.0.0.1 / 10.0.2.2 for self-hosted servers)."
                 } else {
                     "URL must use HTTPS transport."
-                }
+                },
             )
         }
 
@@ -427,7 +434,7 @@ class EcosystemBridgeClient {
         fun parseEcosystemPayload(
             ecosystemId: String,
             rawPayload: String,
-            sourceLocation: String = "https://akari.local/import"
+            sourceLocation: String = "https://akari.local/import",
         ): EcosystemImportOutcome {
             val trimmed = rawPayload.trim()
             if (trimmed.isEmpty()) error("Imported ecosystem payload is empty.")
@@ -452,13 +459,13 @@ class EcosystemBridgeClient {
                     mediaTypesCsv = MediaType.MANGA.name,
                     endpointUrl = sourceLocation,
                     healthStatus = "HEALTHY",
-                    lastMessage = "Parsed ${items.size} OPDS catalog entries"
+                    lastMessage = "Parsed ${items.size} OPDS catalog entries",
                 )
                 return EcosystemImportOutcome(
                     ecosystemId = ecosystemId,
                     sources = listOf(src),
                     mediaItems = items,
-                    summary = "Parsed ${items.size} OPDS entries."
+                    summary = "Parsed ${items.size} OPDS entries.",
                 )
             }
 
@@ -471,14 +478,14 @@ class EcosystemBridgeClient {
                     mediaTypesCsv = MediaType.ANIME.name,
                     endpointUrl = sourceLocation,
                     healthStatus = "HEALTHY",
-                    lastMessage = "${items.size} live streams extracted"
+                    lastMessage = "${items.size} live streams extracted",
                 )
                 return EcosystemImportOutcome(
                     ecosystemId = ecosystemId,
                     sources = listOf(src),
                     mediaItems = items,
                     chapters = chapters,
-                    summary = "Imported ${items.size} playable video streams."
+                    summary = "Imported ${items.size} playable video streams.",
                 )
             }
 
@@ -504,7 +511,7 @@ class EcosystemBridgeClient {
         private fun parseMihonIndexJson(
             ecosystemId: String,
             element: JsonElement,
-            sourceLocation: String
+            sourceLocation: String,
         ): EcosystemImportOutcome {
             val array = when (element) {
                 is JsonArray -> element
@@ -539,8 +546,8 @@ class EcosystemBridgeClient {
                                 endpointUrl = baseUrl,
                                 healthStatus = "DECLARATIVE_BRIDGE",
                                 lastMessage = "$ecosystemId index.min.json v$version • HTTPS catalog registered",
-                                rawConfigJson = sub.toString()
-                            )
+                                rawConfigJson = sub.toString(),
+                            ),
                         )
                     }
                 } else {
@@ -554,15 +561,15 @@ class EcosystemBridgeClient {
                             endpointUrl = baseUrl,
                             healthStatus = "DECLARATIVE_BRIDGE",
                             lastMessage = "$ecosystemId index.min.json v$version",
-                            rawConfigJson = obj.toString()
-                        )
+                            rawConfigJson = obj.toString(),
+                        ),
                     )
                 }
             }
             return EcosystemImportOutcome(
                 ecosystemId = ecosystemId,
                 sources = parsedSources,
-                summary = "Parsed ${parsedSources.size} $ecosystemId source(s) from index."
+                summary = "Parsed ${parsedSources.size} $ecosystemId source(s) from index.",
             )
         }
 
@@ -570,8 +577,11 @@ class EcosystemBridgeClient {
             val sourcesList = when (element) {
                 is JsonArray -> element
                 is JsonObject -> {
-                    if (element.containsKey("info")) JsonArray(listOf(element["info"]!!))
-                    else element["sources"]?.jsonArray ?: JsonArray(listOf(element))
+                    if (element.containsKey("info")) {
+                        JsonArray(listOf(element["info"]!!))
+                    } else {
+                        element["sources"]?.jsonArray ?: JsonArray(listOf(element))
+                    }
                 }
                 else -> JsonArray(emptyList())
             }
@@ -591,7 +601,7 @@ class EcosystemBridgeClient {
                     endpointUrl = baseUrl,
                     healthStatus = "DECLARATIVE_BRIDGE",
                     lastMessage = "Aidoku manifest parsed (bridge WASM via Sumidoku server for full extraction)",
-                    rawConfigJson = obj.toString()
+                    rawConfigJson = obj.toString(),
                 )
             }
             return EcosystemImportOutcome("aidoku", out, summary = "Parsed ${out.size} Aidoku source(s).")
@@ -616,7 +626,7 @@ class EcosystemBridgeClient {
                     endpointUrl = baseUrl,
                     healthStatus = "DECLARATIVE_BRIDGE",
                     lastMessage = "Paperback versioning.json catalog parsed",
-                    rawConfigJson = src.toString()
+                    rawConfigJson = src.toString(),
                 )
             }
             return EcosystemImportOutcome("paperback", out, summary = "Parsed ${out.size} Paperback source(s).")
@@ -625,7 +635,7 @@ class EcosystemBridgeClient {
         private fun parseMangayomiOrUnifiedJson(
             ecosystemId: String,
             element: JsonElement,
-            sourceLocation: String
+            sourceLocation: String,
         ): EcosystemImportOutcome {
             val arr = when (element) {
                 is JsonArray -> element
@@ -655,7 +665,7 @@ class EcosystemBridgeClient {
                     endpointUrl = baseUrl,
                     healthStatus = "DECLARATIVE_BRIDGE",
                     lastMessage = "$ecosystemId index v$version (${mediaType.name})",
-                    rawConfigJson = obj.toString()
+                    rawConfigJson = obj.toString(),
                 )
             }
             return EcosystemImportOutcome(ecosystemId, out, summary = "Parsed ${out.size} $ecosystemId source(s).")
@@ -664,7 +674,7 @@ class EcosystemBridgeClient {
         private fun parseLnReaderOrIReaderJson(
             ecosystemId: String,
             element: JsonElement,
-            sourceLocation: String
+            sourceLocation: String,
         ): EcosystemImportOutcome {
             val arr = when (element) {
                 is JsonArray -> element
@@ -688,7 +698,7 @@ class EcosystemBridgeClient {
                     endpointUrl = site,
                     healthStatus = "DECLARATIVE_BRIDGE",
                     lastMessage = "$ecosystemId plugin index v$version",
-                    rawConfigJson = obj.toString()
+                    rawConfigJson = obj.toString(),
                 )
             }
             return EcosystemImportOutcome(ecosystemId, out, summary = "Parsed ${out.size} $ecosystemId novel plugin(s).")
@@ -711,7 +721,7 @@ class EcosystemBridgeClient {
                     endpointUrl = sourceLocation,
                     healthStatus = "DECLARATIVE_BRIDGE",
                     lastMessage = "Shosetsu index.json script v$ver",
-                    rawConfigJson = sc.toString()
+                    rawConfigJson = sc.toString(),
                 )
             }
             return EcosystemImportOutcome("shosetsu", out, summary = "Parsed ${out.size} Shosetsu script(s).")
@@ -735,10 +745,10 @@ class EcosystemBridgeClient {
                                     endpointUrl = sourceLocation,
                                     healthStatus = "DECLARATIVE_BRIDGE",
                                     lastMessage = "CloudStream repo.json (${lists.size} pluginLists)",
-                                    rawConfigJson = element.toString()
-                                )
+                                    rawConfigJson = element.toString(),
+                                ),
                             ),
-                            summary = "Parsed CloudStream repo.json ($repoName)."
+                            summary = "Parsed CloudStream repo.json ($repoName).",
                         )
                     }
                     element["plugins"]?.jsonArray ?: JsonArray(listOf(element))
@@ -761,7 +771,7 @@ class EcosystemBridgeClient {
                     endpointUrl = url,
                     healthStatus = "DECLARATIVE_BRIDGE",
                     lastMessage = "CloudStream plugins.json v$ver",
-                    rawConfigJson = obj.toString()
+                    rawConfigJson = obj.toString(),
                 )
             }
             return EcosystemImportOutcome("cloudstream", out, summary = "Parsed ${out.size} CloudStream plugin(s).")
@@ -788,8 +798,8 @@ class EcosystemBridgeClient {
                         endpointUrl = api,
                         healthStatus = "DECLARATIVE_BRIDGE",
                         lastMessage = "TVBox site descriptor ($key)",
-                        rawConfigJson = site.toString()
-                    )
+                        rawConfigJson = site.toString(),
+                    ),
                 )
             }
 
@@ -812,8 +822,8 @@ class EcosystemBridgeClient {
                             sourceId = "source_tvbox",
                             sourceName = "TVBox",
                             coverUrl = "",
-                            externalUrl = liveUrl
-                        )
+                            externalUrl = liveUrl,
+                        ),
                     )
                     chapters.add(
                         ChapterEntity(
@@ -821,8 +831,8 @@ class EcosystemBridgeClient {
                             mediaId = mId,
                             chapterNumber = 1f,
                             title = "$groupName Stream",
-                            videoStreamUrl = liveUrl
-                        )
+                            videoStreamUrl = liveUrl,
+                        ),
                     )
                 }
                 val channels = live["channels"] as? JsonArray ?: JsonArray(emptyList())
@@ -839,8 +849,14 @@ class EcosystemBridgeClient {
                             com.akari.reader.core.model.StreamCandidate(
                                 label = "Source ${uIdx + 1}",
                                 url = u,
-                                quality = if (u.contains("1080")) "1080p" else if (u.contains("720")) "720p" else "Auto",
-                                isHls = u.contains(".m3u8", ignoreCase = true)
+                                quality = if (u.contains("1080")) {
+                                    "1080p"
+                                } else if (u.contains("720")) {
+                                    "720p"
+                                } else {
+                                    "Auto"
+                                },
+                                isHls = u.contains(".m3u8", ignoreCase = true),
                             )
                         }
                         val mId = "tvbox_ch_${groupIdx}_${chIdx}_${chName.hashCode()}"
@@ -854,8 +870,8 @@ class EcosystemBridgeClient {
                                 sourceId = "source_tvbox",
                                 sourceName = "TVBox",
                                 coverUrl = "",
-                                externalUrl = streamUrl
-                            )
+                                externalUrl = streamUrl,
+                            ),
                         )
                         chapters.add(
                             ChapterEntity(
@@ -864,8 +880,8 @@ class EcosystemBridgeClient {
                                 chapterNumber = 1f,
                                 title = chName,
                                 videoStreamUrl = streamUrl,
-                                streamCandidatesJson = encodeStreamCandidates(candidates)
-                            )
+                                streamCandidatesJson = encodeStreamCandidates(candidates),
+                            ),
                         )
                     }
                 }
@@ -881,8 +897,8 @@ class EcosystemBridgeClient {
                         endpointUrl = sourceLocation,
                         healthStatus = "DECLARATIVE_BRIDGE",
                         lastMessage = "TVBox configuration parsed",
-                        rawConfigJson = obj.toString()
-                    )
+                        rawConfigJson = obj.toString(),
+                    ),
                 )
             }
 
@@ -891,7 +907,7 @@ class EcosystemBridgeClient {
                 sources = sources,
                 mediaItems = mediaItems,
                 chapters = chapters,
-                summary = "TVBox parsed: ${sources.size} sites, ${mediaItems.size} live channels ready in Media3."
+                summary = "TVBox parsed: ${sources.size} sites, ${mediaItems.size} live channels ready in Media3.",
             )
         }
 
@@ -918,7 +934,7 @@ class EcosystemBridgeClient {
                     endpointUrl = url,
                     healthStatus = if (hasSearch && url.startsWith("https://")) "HEALTHY" else "DECLARATIVE_BRIDGE",
                     lastMessage = if (hasSearch) "Legado BookSource ready for live HTTPS search" else "Legado BookSource metadata imported",
-                    rawConfigJson = obj.toString()
+                    rawConfigJson = obj.toString(),
                 )
             }
             return EcosystemImportOutcome("legado", out, summary = "Parsed ${out.size} Legado BookSource(s).")
@@ -948,7 +964,7 @@ class EcosystemBridgeClient {
                     endpointUrl = url,
                     healthStatus = "DECLARATIVE_BRIDGE",
                     lastMessage = "Sora module.json imported",
-                    rawConfigJson = obj.toString()
+                    rawConfigJson = obj.toString(),
                 )
             }
             return EcosystemImportOutcome("sora", out, summary = "Parsed ${out.size} Sora module(s).")
@@ -957,7 +973,7 @@ class EcosystemBridgeClient {
         private fun parseGenericSourceCatalog(
             ecosystemId: String,
             element: JsonElement,
-            sourceLocation: String
+            sourceLocation: String,
         ): EcosystemImportOutcome {
             val descriptor = EcosystemRegistry.findById(ecosystemId)
             val arr = when (element) {
@@ -990,7 +1006,7 @@ class EcosystemBridgeClient {
                     endpointUrl = url,
                     healthStatus = "DECLARATIVE_BRIDGE",
                     lastMessage = "${descriptor?.name ?: ecosystemId} catalog descriptor imported",
-                    rawConfigJson = obj.toString()
+                    rawConfigJson = obj.toString(),
                 )
             }
             return EcosystemImportOutcome(ecosystemId, out, summary = "Parsed ${out.size} ${descriptor?.name ?: ecosystemId} descriptor(s).")
@@ -1018,7 +1034,7 @@ class EcosystemBridgeClient {
                     sourceTerm = src,
                     targetTerm = dst,
                     targetLanguage = obj["targetLanguage"]?.jsonPrimitive?.contentOrNull ?: "en",
-                    notes = obj["notes"]?.jsonPrimitive?.contentOrNull ?: "Imported from $ecosystemId"
+                    notes = obj["notes"]?.jsonPrimitive?.contentOrNull ?: "Imported from $ecosystemId",
                 )
             }
             val src = EcosystemSourceEntity(
@@ -1028,20 +1044,20 @@ class EcosystemBridgeClient {
                 mediaTypesCsv = "${MediaType.MANGA.name},${MediaType.NOVEL.name}",
                 endpointUrl = "https://akari.local/$ecosystemId",
                 healthStatus = "HEALTHY",
-                lastMessage = "${glossary.size} vocabulary terms imported into AKARI Glossary"
+                lastMessage = "${glossary.size} vocabulary terms imported into AKARI Glossary",
             )
             return EcosystemImportOutcome(
                 ecosystemId = ecosystemId,
                 sources = listOf(src),
                 importedGlossary = glossary,
-                summary = "Imported ${glossary.size} immersion terms into AKARI Glossary."
+                summary = "Imported ${glossary.size} immersion terms into AKARI Glossary.",
             )
         }
 
         private fun parseM3uPlaylist(
             ecosystemId: String,
             content: String,
-            sourceLocation: String
+            sourceLocation: String,
         ): Pair<List<MediaItemEntity>, List<ChapterEntity>> {
             val lines = content.lines().map { it.trim() }.filter { it.isNotEmpty() }
             val items = mutableListOf<MediaItemEntity>()
@@ -1064,8 +1080,8 @@ class EcosystemBridgeClient {
                             sourceId = "source_tvbox",
                             sourceName = "TVBox M3U",
                             coverUrl = "",
-                            externalUrl = line
-                        )
+                            externalUrl = line,
+                        ),
                     )
                     chapters.add(
                         ChapterEntity(
@@ -1073,8 +1089,8 @@ class EcosystemBridgeClient {
                             mediaId = mId,
                             chapterNumber = 1f,
                             title = pendingName,
-                            videoStreamUrl = line
-                        )
+                            videoStreamUrl = line,
+                        ),
                     )
                 }
             }
@@ -1086,7 +1102,7 @@ class EcosystemBridgeClient {
             sourceId: String,
             sourceName: String,
             xml: String,
-            baseUrl: String
+            baseUrl: String,
         ): List<MediaItemEntity> {
             val entries = Regex("(?is)<entry>(.*?)</entry>").findAll(xml).toList()
             return entries.mapIndexed { idx, match ->
@@ -1119,7 +1135,7 @@ class EcosystemBridgeClient {
                     sourceId = sourceId,
                     sourceName = sourceName,
                     coverUrl = resolvedCover,
-                    externalUrl = resolvedAcq
+                    externalUrl = resolvedAcq,
                 )
             }
         }

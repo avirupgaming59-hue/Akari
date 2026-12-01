@@ -98,7 +98,7 @@ class SecurityAndBackupTest {
 
             # Chapter 2: Nightfall
             Second chapter paragraph with `inline` code.
-            """.trimIndent()
+            """.trimIndent(),
         )
         val result = LocalMediaImporter(context).importDocument(Uri.fromFile(mdFile))
         mdFile.delete()
@@ -153,8 +153,8 @@ class SecurityAndBackupTest {
                     sourceId = "local",
                     sourceName = "Local",
                     coverUrl = "",
-                    inLibrary = true
-                )
+                    inLibrary = true,
+                ),
             )
             dao.upsertChapters(
                 listOf(
@@ -163,9 +163,9 @@ class SecurityAndBackupTest {
                         mediaId = "manga_backup_1",
                         chapterNumber = 1f,
                         title = "Ch 1",
-                        lastPosition = 7L
-                    )
-                )
+                        lastPosition = 7L,
+                    ),
+                ),
             )
             dao.upsertBookmark(
                 BookmarkEntity(
@@ -174,16 +174,16 @@ class SecurityAndBackupTest {
                     chapterId = "ch_backup_1",
                     chapterTitle = "Ch 1",
                     paragraphIndex = 2,
-                    excerpt = "Lantern glow"
-                )
+                    excerpt = "Lantern glow",
+                ),
             )
             dao.upsertGlossary(
                 GlossaryEntryEntity(
                     id = 11L,
                     sourceTerm = "明かり",
                     targetTerm = "আকারি",
-                    targetLanguage = "bn"
-                )
+                    targetLanguage = "bn",
+                ),
             )
             dao.upsertTranslationMemory(
                 TranslationMemoryEntity(
@@ -193,8 +193,8 @@ class SecurityAndBackupTest {
                     translatedText = "হ্যালো",
                     targetLanguage = "bn",
                     style = "NATURAL",
-                    providerId = "builtin"
-                )
+                    providerId = "builtin",
+                ),
             )
             dao.upsertEcosystemSource(
                 EcosystemSourceEntity(
@@ -203,8 +203,8 @@ class SecurityAndBackupTest {
                     name = "Home Suwayomi",
                     mediaTypesCsv = "MANGA",
                     endpointUrl = "https://suwayomi.example.org",
-                    healthStatus = "HEALTHY"
-                )
+                    healthStatus = "HEALTHY",
+                ),
             )
             dao.upsertAiProvider(
                 AiProviderEntity(
@@ -215,8 +215,8 @@ class SecurityAndBackupTest {
                     baseUrl = "https://api.example.org/v1",
                     timeoutSeconds = 30,
                     isActive = false,
-                    isBuiltIn = false
-                )
+                    isBuiltIn = false,
+                ),
             )
             prefs.setThemeMode(ThemeMode.AMOLED)
             prefs.setLanguageCode("bn")
@@ -285,7 +285,7 @@ class SecurityAndBackupTest {
                         `lastReadAt` INTEGER NOT NULL,
                         `addedAt` INTEGER NOT NULL
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
             }
 
@@ -296,7 +296,7 @@ class SecurityAndBackupTest {
             SupportSQLiteOpenHelper.Configuration.builder(context)
                 .name(dbFile.absolutePath)
                 .callback(callback)
-                .build()
+                .build(),
         )
         try {
             val sqlDb = helper.writableDatabase
@@ -305,7 +305,7 @@ class SecurityAndBackupTest {
                 INSERT INTO `media_items`
                 (`id`, `title`, `author`, `synopsis`, `mediaType`, `sourceId`, `sourceName`, `coverUrl`, `externalUrl`, `inLibrary`, `category`, `unreadCount`, `lastReadAt`, `addedAt`)
                 VALUES ('v2_item_1', 'Migrated Novel', 'Author', 'Desc', 'NOVEL', 'local', 'Local', '', '', 1, 'Default', 1, 0, 1000)
-                """.trimIndent()
+                """.trimIndent(),
             )
 
             AkariDatabase.MIGRATION_2_3.migrate(sqlDb)
@@ -322,7 +322,7 @@ class SecurityAndBackupTest {
                 INSERT INTO `translation_memory`
                 (`sourceHash`, `sourceText`, `translatedText`, `targetLanguage`, `style`, `providerId`, `createdAt`)
                 VALUES ('h1', 'src', 'dst', 'bn', 'NATURAL', 'builtin', 2000)
-                """.trimIndent()
+                """.trimIndent(),
             )
             sqlDb.query("SELECT translatedText FROM translation_memory WHERE sourceHash = 'h1'").use { cursor ->
                 assertTrue(cursor.moveToFirst())

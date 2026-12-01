@@ -17,7 +17,7 @@ object ExtensionValidator {
         "runtime.getruntime",
         "<script",
         "javascript:",
-        "eval("
+        "eval(",
     )
 
     fun validateJson(rawJson: String): ExtensionValidationResult {
@@ -32,8 +32,8 @@ object ExtensionValidator {
             return ExtensionValidationResult(
                 isValid = false,
                 errors = listOf(
-                    "Rejected untrusted payload containing prohibited executable/script markers: ${foundProhibited.joinToString(", ")}"
-                )
+                    "Rejected untrusted payload containing prohibited executable/script markers: ${foundProhibited.joinToString(", ")}",
+                ),
             )
         }
 
@@ -42,7 +42,7 @@ object ExtensionValidator {
         } catch (e: Exception) {
             return ExtensionValidationResult(
                 isValid = false,
-                errors = listOf("Invalid extension manifest schema: ${e.localizedMessage ?: "parse error"}")
+                errors = listOf("Invalid extension manifest schema: ${e.localizedMessage ?: "parse error"}"),
             )
         }
 
@@ -75,7 +75,7 @@ object ExtensionValidator {
             isValid = errors.isEmpty(),
             errors = errors,
             warnings = warnings,
-            manifest = if (errors.isEmpty()) manifest else null
+            manifest = if (errors.isEmpty()) manifest else null,
         )
     }
 }

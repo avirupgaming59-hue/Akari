@@ -110,8 +110,8 @@ class DesignSystemLockTest {
                 customization = ThemeCustomization(
                     themeMode = activePreset.themeMode,
                     presetId = activePreset.id,
-                    customPalette = activePreset.palette
-                )
+                    customPalette = activePreset.palette,
+                ),
             ) {
                 val shapes = MaterialTheme.shapes
                 val testSize = Size(400f, 200f)
@@ -123,7 +123,7 @@ class DesignSystemLockTest {
                 assertEquals(expectedPx, (shapes.extraLarge as CornerBasedShape).topStart.toPx(testSize, densityObj), 0.01f)
                 shapesSnapshot = listOf(
                     CornerSize(2.dp).toPx(testSize, densityObj),
-                    (shapes.medium as CornerBasedShape).bottomEnd.toPx(testSize, densityObj)
+                    (shapes.medium as CornerBasedShape).bottomEnd.toPx(testSize, densityObj),
                 )
             }
         }
@@ -185,7 +185,7 @@ class DesignSystemLockTest {
 
         composeRule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(
-                LocalAkariStrings provides AkariStrings.English
+                LocalAkariStrings provides AkariStrings.English,
             ) {
                 AkariTheme(customization = customization) {
                     ThemeStudioScreen(
@@ -199,7 +199,7 @@ class DesignSystemLockTest {
                                 presetId = preset.id,
                                 accentColorArgb = preset.palette.primaryAccentArgb,
                                 secondaryColorArgb = preset.palette.secondaryAccentArgb,
-                                customPalette = preset.palette
+                                customPalette = preset.palette,
                             )
                         },
                         onSetColors = { a, s ->
@@ -211,7 +211,7 @@ class DesignSystemLockTest {
                         onResetToDefault = {
                             customization = ThemeCustomization()
                         },
-                        onBack = {}
+                        onBack = {},
                     )
                 }
             }
@@ -253,7 +253,7 @@ class DesignSystemLockTest {
             sourceName = "Local",
             coverUrl = "",
             inLibrary = true,
-            unreadCount = 2
+            unreadCount = 2,
         )
 
         composeRule.setContent {
@@ -267,8 +267,8 @@ class DesignSystemLockTest {
                                 AkariNavTab("Updates", Icons.Filled.NewReleases, Icons.Outlined.NewReleases, "nav_updates", false) {},
                                 AkariNavTab("History", Icons.Filled.History, Icons.Outlined.History, "nav_history", false) {},
                                 AkariNavTab("Browse", Icons.Filled.Explore, Icons.Outlined.Explore, "nav_browse", false) {},
-                                AkariNavTab("More", Icons.Filled.MoreHoriz, Icons.Outlined.MoreHoriz, "nav_more", false) {}
-                            )
+                                AkariNavTab("More", Icons.Filled.MoreHoriz, Icons.Outlined.MoreHoriz, "nav_more", false) {},
+                            ),
                         )
                     }
                     FloatingAiOrbOverlay(visible = true, onOpenAiWorkspace = {})
