@@ -166,16 +166,16 @@ object NetworkSecurityUtils {
         val b1 = bytes[1].toInt() and 0xFF
         val b2 = bytes[2].toInt() and 0xFF
         return when {
-            b0 == 0 -> true                                 // 0.0.0.0/8 ("this" network)
-            b0 == 10 -> true                                // 10.0.0.0/8 (RFC1918)
-            b0 == 100 && (b1 and 0xC0) == 64 -> true        // 100.64.0.0/10 (CGNAT RFC6598)
-            b0 == 127 -> true                               // 127.0.0.0/8 (loopback)
-            b0 == 169 && b1 == 254 -> true                  // 169.254.0.0/16 (link-local / cloud metadata)
-            b0 == 172 && b1 in 16..31 -> true               // 172.16.0.0/12 (RFC1918)
-            b0 == 192 && b1 == 0 && b2 == 0 -> true         // 192.0.0.0/24 (IETF protocol)
-            b0 == 192 && b1 == 168 -> true                  // 192.168.0.0/16 (RFC1918)
-            b0 == 198 && (b1 == 18 || b1 == 19) -> true     // 198.18.0.0/15 (benchmark)
-            b0 >= 224 -> true                               // 224.0.0.0/4 multicast + 240.0.0.0/4 reserved
+            b0 == 0 -> true // 0.0.0.0/8 ("this" network)
+            b0 == 10 -> true // 10.0.0.0/8 (RFC1918)
+            b0 == 100 && (b1 and 0xC0) == 64 -> true // 100.64.0.0/10 (CGNAT RFC6598)
+            b0 == 127 -> true // 127.0.0.0/8 (loopback)
+            b0 == 169 && b1 == 254 -> true // 169.254.0.0/16 (link-local / cloud metadata)
+            b0 == 172 && b1 in 16..31 -> true // 172.16.0.0/12 (RFC1918)
+            b0 == 192 && b1 == 0 && b2 == 0 -> true // 192.0.0.0/24 (IETF protocol)
+            b0 == 192 && b1 == 168 -> true // 192.168.0.0/16 (RFC1918)
+            b0 == 198 && (b1 == 18 || b1 == 19) -> true // 198.18.0.0/15 (benchmark)
+            b0 >= 224 -> true // 224.0.0.0/4 multicast + 240.0.0.0/4 reserved
             else -> false
         }
     }
