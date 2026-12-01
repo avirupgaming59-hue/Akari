@@ -276,10 +276,10 @@ class UniversalExtensionManager(
         val element = runCatching { json.parseToJsonElement(trimmed) }.getOrNull()
         if (element is JsonObject) {
             return when {
-                element.containsKey("pluginLists") || element.containsKey("plugins") && lowerUrl.contains("cloudstream") -> "cloudstream"
+                element.containsKey("pluginLists") || (element.containsKey("plugins") && lowerUrl.contains("cloudstream")) -> "cloudstream"
                 element.containsKey("sites") || element.containsKey("lives") -> "tvbox"
                 element.containsKey("bookSourceName") || element.containsKey("bookSourceUrl") -> "legado"
-                element.containsKey("websiteBaseURL") || element.containsKey("sources") && lowerUrl.contains("paperback") -> "paperback"
+                element.containsKey("websiteBaseURL") || (element.containsKey("sources") && lowerUrl.contains("paperback")) -> "paperback"
                 element.containsKey("scripts") && element.containsKey("libraries") -> "shosetsu"
                 element.containsKey("plugins") -> if (lowerUrl.contains("ireader")) "ireader" else "lnreader"
                 element.containsKey("sourceName") -> "sora"
