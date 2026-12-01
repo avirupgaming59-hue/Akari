@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- App-level override keeps the upstream Mihon UI intact while branding the launcher as Akari. -->
-    <string name="app_name" translatable="false">AKARI</string>
+    <!-- The canonical app_name declaration lives in strings.xml to avoid duplicate Android resources. -->
 </resources>
