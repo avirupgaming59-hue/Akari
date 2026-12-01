@@ -235,18 +235,18 @@ abstract class AkariDatabase : RoomDatabase() {
         }
 
         @Volatile
-        private var INSTANCE: AkariDatabase? = null
+        private var instance: AkariDatabase? = null
 
         fun getInstance(context: Context): AkariDatabase {
-            return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
+            return instance ?: synchronized(this) {
+                instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AkariDatabase::class.java,
                     "akari_database.db"
                 )
                     .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
-                    .also { INSTANCE = it }
+                    .also { instance = it }
             }
         }
     }
