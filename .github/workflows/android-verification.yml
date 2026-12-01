@@ -1,4 +1,4 @@
-name: AKARI Android verification
+name: AKARI Debug APK build and manual verification
 
 on:
   push:
