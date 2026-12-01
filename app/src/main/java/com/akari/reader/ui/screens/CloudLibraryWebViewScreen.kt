@@ -164,7 +164,9 @@ fun CloudLibraryWebViewScreen(
                                 Text("Hardened Cloud Library Setup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             }
                             Text(
-                                text = "Configure an HTTPS origin URL for your personal Cloud Library backend. Local file access, content URIs, mixed HTTP content, invalid SSL certificates, and external domain redirects are strictly blocked.",
+                                text = "Configure an HTTPS origin URL for your personal Cloud Library backend. Local file" +
+                                    "access, content URIs, mixed HTTP content, invalid SSL certificates, and external domain" +
+                                    "redirects are strictly blocked.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             OutlinedTextField(
