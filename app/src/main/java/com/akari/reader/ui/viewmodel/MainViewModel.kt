@@ -298,7 +298,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 res.content.contains("bookSourceName") -> EcosystemBridgeClient.parseEcosystemPayload("legado", res.content)
                                 res.content.contains("\"sites\"") || res.content.contains("\"lives\"") ->
                                     EcosystemBridgeClient.parseEcosystemPayload("tvbox", res.content)
-                                    EcosystemBridgeClient.parseEcosystemPayload("tvbox", res.content)
                                 else -> null
                             }
                         }.getOrNull()
