@@ -317,7 +317,8 @@ fun MediaDetailScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "AniList catalog entry: episode list is ready for watch tracking. Open any episode to attach a local file, Google Drive video, or HTTPS stream.",
+                            text = "AniList catalog entry: episode list is ready for watch tracking. Open any episode to" +
+                                "attach a local file, Google Drive video, or HTTPS stream.",
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(12.dp)
                         )
