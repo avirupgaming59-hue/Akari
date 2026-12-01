@@ -123,7 +123,9 @@ fun BackupRestoreScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Backs up your Library, Chapters, Bookmarks, History, Glossary, Translation Memory, Ecosystem Sources, Extensions, Language Packs & Theme Preferences. Secret API keys are NEVER exported.",
+                                text = "Backs up your Library, Chapters, Bookmarks, History, Glossary, Translation Memory," +
+                                    "Ecosystem Sources, Extensions, Language Packs & Theme Preferences. Secret API keys are" +
+                                    "NEVER exported.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
