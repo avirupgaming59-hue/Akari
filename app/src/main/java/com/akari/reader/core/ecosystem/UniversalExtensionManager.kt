@@ -62,7 +62,7 @@ class UniversalExtensionManager(
             val cleanUrl = rawUrl.trim().trimEnd('/')
             if (cleanUrl.isBlank()) error("Repository URL cannot be empty.")
 
-            val allowLocal = preferredEcosystemId != null && EcosystemBridgeClient.isLiveServerEcosystem(preferredEcosystemId) ||
+            val allowLocal = (preferredEcosystemId != null && EcosystemBridgeClient.isLiveServerEcosystem(preferredEcosystemId)) ||
                 cleanUrl.lowercase().let {
                     it.startsWith("http://localhost") ||
                         it.startsWith("http://127.0.0.1") ||
