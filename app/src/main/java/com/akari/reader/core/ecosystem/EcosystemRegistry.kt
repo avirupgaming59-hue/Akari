@@ -34,7 +34,9 @@ object EcosystemRegistry {
             protocolFamily = "index.min.json + APK repo metadata",
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
-            runtimeBoundaryNote = "Parses official Mihon index.min.json repos and registers safe HTTPS baseUrl catalogs. Native APK DEX bytecode is never dynamically loaded per Play Policy; route full APK sources via Suwayomi Server.",
+            runtimeBoundaryNote = "Parses official Mihon index.min.json repos and registers safe HTTPS baseUrl catalogs." +
+                "Native APK DEX bytecode is never dynamically loaded per Play Policy; route full APK" +
+                "sources via Suwayomi Server.",
             sampleUrlOrInputHint = "https://example.org/repo/index.min.json"
         ),
         EcosystemDescriptor(
@@ -46,7 +48,8 @@ object EcosystemRegistry {
             protocolFamily = "index.min.json legacy catalog",
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
-            runtimeBoundaryNote = "Parses Tachiyomi index.min.json repo catalogs and extracts source endpoints & language metadata without executing third-party APKs.",
+            runtimeBoundaryNote = "Parses Tachiyomi index.min.json repo catalogs and extracts source endpoints & language" +
+                "metadata without executing third-party APKs.",
             sampleUrlOrInputHint = "https://example.org/tachiyomi/index.min.json"
         ),
         EcosystemDescriptor(
@@ -58,7 +61,8 @@ object EcosystemRegistry {
             protocolFamily = "index.min.json (Anime + Manga)",
             mediaTypes = listOf(MediaType.ANIME, MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
-            runtimeBoundaryNote = "Parses Aniyomi anime & manga index.min.json repos. Direct stream URLs play in Media3; APK extractors require a companion server or direct HLS/MP4 bindings.",
+            runtimeBoundaryNote = "Parses Aniyomi anime & manga index.min.json repos. Direct stream URLs play in Media3;" +
+                "APK extractors require a companion server or direct HLS/MP4 bindings.",
             sampleUrlOrInputHint = "https://example.org/aniyomi/index.min.json"
         ),
         EcosystemDescriptor(
@@ -70,7 +74,8 @@ object EcosystemRegistry {
             protocolFamily = "index.min.json / source.json (.aix WASM)",
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
-            runtimeBoundaryNote = "Parses Aidoku index.min.json and source.json metadata. Full .aix WASM modules bridge cleanly through a user-hosted Sumidoku server.",
+            runtimeBoundaryNote = "Parses Aidoku index.min.json and source.json metadata. Full .aix WASM modules bridge" +
+                "cleanly through a user-hosted Sumidoku server.",
             sampleUrlOrInputHint = "https://example.org/aidoku/index.min.json"
         ),
         EcosystemDescriptor(
@@ -82,7 +87,8 @@ object EcosystemRegistry {
             protocolFamily = "versioning.json",
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
-            runtimeBoundaryNote = "Parses Paperback versioning.json repositories (sources[], websiteBaseURL, tags, contentRating). iOS JS bundles are never executed on-device.",
+            runtimeBoundaryNote = "Parses Paperback versioning.json repositories (sources[], websiteBaseURL, tags," +
+                "contentRating). iOS JS bundles are never executed on-device.",
             sampleUrlOrInputHint = "https://example.org/paperback/versioning.json"
         ),
         EcosystemDescriptor(
@@ -154,7 +160,8 @@ object EcosystemRegistry {
             protocolFamily = "GraphQL (/api/graphql) + OPDS v1.2",
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.LIVE_SERVER_CLIENT,
-            runtimeBoundaryNote = "Full live client for Suwayomi-Server: connects over HTTPS (or localhost) via GraphQL/OPDS to browse server manga, chapters, and pages directly inside AKARI.",
+            runtimeBoundaryNote = "Full live client for Suwayomi-Server: connects over HTTPS (or localhost) via" +
+                "GraphQL/OPDS to browse server manga, chapters, and pages directly inside AKARI.",
             sampleUrlOrInputHint = "https://suwayomi.example.org (or http://localhost:4567)"
         ),
         EcosystemDescriptor(
@@ -178,7 +185,8 @@ object EcosystemRegistry {
             protocolFamily = "bookSource JSON rules",
             mediaTypes = listOf(MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.DECLARATIVE_RULE_RUNNER,
-            runtimeBoundaryNote = "Full declarative BookSource JSON parser & live HTTPS search bridge for Legado novel sources (bookSourceName, bookSourceUrl, searchUrl).",
+            runtimeBoundaryNote = "Full declarative BookSource JSON parser & live HTTPS search bridge for Legado novel" +
+                "sources (bookSourceName, bookSourceUrl, searchUrl).",
             sampleUrlOrInputHint = "Paste Legado bookSource JSON or https://example.org/bookSource.json"
         ),
         EcosystemDescriptor(
@@ -250,7 +258,9 @@ object EcosystemRegistry {
             protocolFamily = "repo.json -> pluginLists -> plugins.json",
             mediaTypes = listOf(MediaType.ANIME),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
-            runtimeBoundaryNote = "Parses CloudStream repo.json and automatically resolves HTTPS pluginLists into plugins.json provider catalogs. Compiled .cs3 DEX plugins are not loaded per Play Policy.",
+            runtimeBoundaryNote = "Parses CloudStream repo.json and automatically resolves HTTPS pluginLists into" +
+                "plugins.json provider catalogs. Compiled .cs3 DEX plugins are not loaded per Play" +
+                "Policy.",
             sampleUrlOrInputHint = "https://example.org/cloudstream/repo.json"
         ),
         EcosystemDescriptor(
@@ -262,7 +272,8 @@ object EcosystemRegistry {
             protocolFamily = "box.json (sites / lives / parses)",
             mediaTypes = listOf(MediaType.ANIME),
             compatibilityMode = EcosystemCompatibilityMode.DECLARATIVE_RULE_RUNNER,
-            runtimeBoundaryNote = "Full live TVBox config parser: extracts sites[], parses[], and lives[] (HTTPS M3U8/MP4 & M3U playlists) directly into Browse -> Anime for Media3 playback.",
+            runtimeBoundaryNote = "Full live TVBox config parser: extracts sites[], parses[], and lives[] (HTTPS M3U8/MP4 &" +
+                "M3U playlists) directly into Browse -> Anime for Media3 playback.",
             sampleUrlOrInputHint = "https://example.org/tvbox/box.json"
         ),
         EcosystemDescriptor(
@@ -334,7 +345,8 @@ object EcosystemRegistry {
             protocolFamily = "Immersion Vocabulary JSON + Anki TSV",
             mediaTypes = listOf(MediaType.NOVEL, MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.IMMERSION_BRIDGE,
-            runtimeBoundaryNote = "Native Fushi-style immersion bridge: import Fushi vocabulary JSON into AKARI Glossary and export mined terms/excerpts as Anki TSV.",
+            runtimeBoundaryNote = "Native Fushi-style immersion bridge: import Fushi vocabulary JSON into AKARI Glossary" +
+                "and export mined terms/excerpts as Anki TSV.",
             sampleUrlOrInputHint = "Paste Fushi vocabulary JSON or export TSV from Glossary"
         ),
         EcosystemDescriptor(
@@ -346,7 +358,8 @@ object EcosystemRegistry {
             protocolFamily = "Multi-ecosystem index (Mangayomi/Sora/Aniyomi)",
             mediaTypes = listOf(MediaType.ANIME, MediaType.MANGA, MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
-            runtimeBoundaryNote = "Parses Anymex multi-ecosystem extension lists (Mangayomi index.json, Sora module.json, Aniyomi index.min.json) in one unified bridge.",
+            runtimeBoundaryNote = "Parses Anymex multi-ecosystem extension lists (Mangayomi index.json, Sora module.json," +
+                "Aniyomi index.min.json) in one unified bridge.",
             sampleUrlOrInputHint = "https://example.org/anymex/index.json"
         ),
         EcosystemDescriptor(
@@ -406,7 +419,8 @@ object EcosystemRegistry {
             protocolFamily = "Immersion OCR + Anki Mining TSV/JSON",
             mediaTypes = listOf(MediaType.MANGA, MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.IMMERSION_BRIDGE,
-            runtimeBoundaryNote = "Native Manatan-style immersion bridge: pairs AKARI Gemini Manga OCR & Novel tap-lookup with Anki-compatible TSV/JSON mining deck export.",
+            runtimeBoundaryNote = "Native Manatan-style immersion bridge: pairs AKARI Gemini Manga OCR & Novel tap-lookup" +
+                "with Anki-compatible TSV/JSON mining deck export.",
             sampleUrlOrInputHint = "Export mined OCR/Novel glossary as Manatan/Anki TSV"
         ),
         EcosystemDescriptor(
@@ -418,7 +432,8 @@ object EcosystemRegistry {
             protocolFamily = "OPDS Atom XML + REST Server Bridge",
             mediaTypes = listOf(MediaType.MANGA, MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.LIVE_SERVER_CLIENT,
-            runtimeBoundaryNote = "Live OPDS/REST client for self-hosted Sumidoku servers (running Aidoku WASM sources remotely while keeping AKARI Play-compliant).",
+            runtimeBoundaryNote = "Live OPDS/REST client for self-hosted Sumidoku servers (running Aidoku WASM sources" +
+                "remotely while keeping AKARI Play-compliant).",
             sampleUrlOrInputHint = "https://sumidoku.example.org/opds (or http://localhost:8080/opds)"
         )
     )
