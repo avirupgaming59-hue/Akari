@@ -76,7 +76,12 @@ object SafStorageHelper {
         return entries.sortedWith(naturalFileNameComparator)
     }
 
-    fun readZipEntryBytes(context: Context, archiveUri: Uri, targetEntryName: String, maxBytes: Int = 20 * 1024 * 1024): ByteArray? {
+    fun readZipEntryBytes(
+        context: Context,
+        archiveUri: Uri,
+        targetEntryName: String,
+        maxBytes: Int = 20 * 1024 * 1024,
+    ): ByteArray? {
         context.contentResolver.openInputStream(archiveUri)?.use { raw ->
             ZipInputStream(BufferedInputStream(raw)).use { zis ->
                 var entry = zis.nextEntry
