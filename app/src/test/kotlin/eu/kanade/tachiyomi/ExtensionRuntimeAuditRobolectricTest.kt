@@ -7,11 +7,14 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import akari.core.common.KeystoreCryptoVault
+import akari.core.common.NetworkSecurityUtils
+import akari.core.common.UrlValidationResult
 import akari.core.database.AkariDatabase
 import akari.core.database.CatalogCacheRepository
 import akari.core.database.ExtensionRepository
 import akari.core.database.LibraryRepository
 import akari.core.database.RuntimeStateRepository
+import akari.core.media.CatalogMediaItem
 import akari.core.media.EcosystemCompatibilityLevel
 import akari.core.media.ExtensionManifest
 import akari.core.media.LibraryEntry
@@ -20,6 +23,7 @@ import akari.core.media.RuntimeCapabilityLevel
 import akari.core.media.RuntimeHealthState
 import akari.core.media.RuntimeInitState
 import akari.core.media.RuntimeInstallState
+import akari.core.media.RuntimeKind
 import akari.core.media.RuntimeLifecycleStatus
 import akari.feature.extensionbuilder.ApkMetadataRuntimeAdapter
 import akari.feature.extensionbuilder.CompanionServerRuntimeAdapter
@@ -572,6 +576,303 @@ class ExtensionRuntimeAuditRobolectricTest {
         )
         assertFalse(badValidation.isValid)
         assertEquals(EcosystemCompatibilityLevel.UNSUPPORTED, EcosystemRegistry.findById("CIMOC_SOURCE")!!.compatibilityLevel)
+    }
+
+    @Test
+    fun `all 33 registered ecosystems map to valid runtimes media types and truthful compatibility rules`() = runTest {
+        val manager = ExtensionRuntimeManager(
+            context,
+            ExtensionRepository(db),
+            RuntimeStateRepository(db),
+            CatalogCacheRepository(db),
+        )
+        manager.seedRequiredRuntimes()
+
+        val expectedNames = listOf(
+            "Mihon", "Tachiyomi", "Aniyomi", "Aidoku", "Paperback", "Mangayomi",
+            "Venera", "VeneraNext", "Kototoro", "Kotatsu", "Suwayomi", "Nyora",
+            "Legado", "IReader", "LNReader", "Shosetsu", "Sora", "Tsundoku",
+            "CloudStream", "TVBox", "HakuNeko", "Komikku", "Cimoc", "Houdoku",
+            "UMA Plugin", "Fushi", "Anymex", "Dantotsu", "Dartotsu", "Usagi",
+            "Moku", "Manatan", "Sumidoku",
+        )
+        val all = EcosystemRegistry.allEcosystems
+        assertEquals(33, all.size)
+        assertEquals(33, all.map { it.id }.toSet().size)
+        assertEquals(expectedNames.toSet(), all.map { it.name }.toSet())
+
+        val runtimeMap = ExtensionRuntimeRegistry.runtimes.associateBy { it.id }
+        assertEquals(8, runtimeMap.size)
+
+        for (eco in all) {
+            assertTrue("${eco.name} missing upstreamUrl", eco.upstreamUrl.startsWith("https://"))
+            assertTrue("${eco.name} has no mediaTypes", eco.supportedMediaTypes.isNotEmpty())
+            val runtime = runtimeMap[eco.runtimeId]
+            assertNotNull("${eco.name} mapped to missing runtime ${eco.runtimeId}", runtime)
+            assertEquals(eco.runtimeKind, runtime!!.kind)
+            assertTrue(
+                "Runtime ${runtime.id} does not declare ${eco.id} in supportedEcosystemIds",
+                eco.id in runtime.supportedEcosystemIds,
+            )
+
+            // Every registry ecosystem passes compatibility resolver coherently
+            val candidate = ExtensionManifest(
+                id = "test_${eco.id.lowercase()}",
+                name = eco.name,
+                version = "1.0.0",
+                ecosystem = eco.id,
+                mediaTypes = eco.supportedMediaTypes,
+                baseUrl = "https://example.org",
+                permissions = listOf(
+                    ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS,
+                    ExtensionPermissionManager.PERM_DOM_EXTRACT,
+                ),
+                runtimeId = eco.runtimeId,
+                isApprovedByUser = true,
+                isEnabled = true,
+            )
+            val compat = manager.compatibilityResolver.resolve(candidate)
+            if (eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR ||
+                eco.runtimeKind == RuntimeKind.WASM_SANDBOX_BRIDGE ||
+                eco.compatibilityLevel == EcosystemCompatibilityLevel.REGISTERED ||
+                eco.compatibilityLevel == EcosystemCompatibilityLevel.UNSUPPORTED
+            ) {
+                assertFalse("${eco.name} must never be marked directly runnable", compat.isRunnable)
+            }
+            if (eco.compatibilityLevel == EcosystemCompatibilityLevel.FULLY_COMPATIBLE) {
+                assertTrue("${eco.name} should only be FULLY_COMPATIBLE if execution capability exists", runtime.capabilityLevel == RuntimeCapabilityLevel.FULL_EXECUTION || runtime.capabilityLevel == RuntimeCapabilityLevel.LIMITED_BRIDGE)
+            }
+        }
+    }
+
+    @Test
+    fun `redirect SSRF DNS rebinding ports and cross-host auth header stripping are blocked`() = runTest {
+        var sawAuthOnCrossHostRedirect: String? = "NOT_HIT"
+        var hopCount = 0
+        val mockClient = buildMockClient { req ->
+            when {
+                req.url.encodedPath == "/redirect-metadata" -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", "https://169.254.169.254/latest/meta-data/")
+                    .build()
+                req.url.encodedPath == "/redirect-http" -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", "http://example.org/insecure")
+                    .build()
+                req.url.encodedPath == "/redirect-cgnat" -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(307)
+                    .message("Redirect")
+                    .header("Location", "https://100.64.10.5/internal")
+                    .build()
+                req.url.encodedPath == "/redirect-cross-host" -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", "https://cdn.otherdomain.org/final")
+                    .build()
+                req.url.host == "cdn.otherdomain.org" -> {
+                    sawAuthOnCrossHostRedirect = req.header("Authorization")
+                    okResponse(req, "OK_REDIRECTED")
+                }
+                req.url.encodedPath == "/redirect-loop" -> {
+                    hopCount++
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(302)
+                        .message("Found")
+                        .header("Location", "https://example.org/redirect-loop")
+                        .build()
+                }
+                req.url.encodedPath == "/binary-apk" -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header("Content-Type", "application/vnd.android.package-archive")
+                    .body("PK...".toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                    .build()
+                else -> okResponse(req, "OK")
+            }
+        }
+        val manager = ExtensionRuntimeManager(
+            context,
+            ExtensionRepository(db),
+            RuntimeStateRepository(db),
+            CatalogCacheRepository(db),
+            okHttpClient = mockClient,
+        )
+        val probe = ExtensionManifest(
+            id = "sec_probe",
+            name = "Security Probe",
+            ecosystem = "AKARI_DOM",
+            baseUrl = "https://example.org",
+            permissions = listOf(ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS),
+            isApprovedByUser = true,
+            isEnabled = true,
+        )
+
+        // Direct dangerous URLs, ports, CGNAT, ULA, and embedded credentials blocked
+        assertTrue(NetworkSecurityUtils.validatePublicHttpsUrl("https://example.org:22/ssh") is UrlValidationResult.Rejected)
+        assertTrue(NetworkSecurityUtils.validatePublicHttpsUrl("https://example.org:6379/redis") is UrlValidationResult.Rejected)
+        assertTrue(NetworkSecurityUtils.validatePublicHttpsUrl("https://user:pass@example.org/") is UrlValidationResult.Rejected)
+        assertTrue(NetworkSecurityUtils.validatePublicHttpsUrl("https://100.64.0.1/cgnat") is UrlValidationResult.Rejected)
+        assertTrue(NetworkSecurityUtils.validatePublicHttpsUrl("https://[fc00::1]/ula") is UrlValidationResult.Rejected)
+        assertTrue(NetworkSecurityUtils.validatePublicHttpsUrl("https://0.0.0.0/") is UrlValidationResult.Rejected)
+
+        // Redirect SSRF attempts blocked
+        assertTrue(runCatching { manager.sandbox.fetchBoundedText(probe, "https://example.org/redirect-metadata", retries = 0) }.exceptionOrNull() is SecurityException)
+        assertTrue(runCatching { manager.sandbox.fetchBoundedText(probe, "https://example.org/redirect-http", retries = 0) }.exceptionOrNull() is SecurityException)
+        assertTrue(runCatching { manager.sandbox.fetchBoundedText(probe, "https://example.org/redirect-cgnat", retries = 0) }.exceptionOrNull() is SecurityException)
+
+        // Infinite redirect loop blocked (>3 hops)
+        assertTrue(runCatching { manager.sandbox.fetchBoundedText(probe, "https://example.org/redirect-loop", retries = 0) }.exceptionOrNull() is SecurityException)
+        assertTrue(hopCount <= 4)
+
+        // Cross-host HTTPS redirect strips Authorization & Cookie headers
+        val crossResult = manager.sandbox.fetchBoundedText(
+            probe,
+            "https://example.org/redirect-cross-host",
+            extraHeaders = mapOf("Authorization" to "Bearer top-secret", "Cookie" to "sid=123"),
+            retries = 0,
+        )
+        assertEquals("OK_REDIRECTED", crossResult)
+        assertNull(sawAuthOnCrossHostRedirect)
+
+        // Binary APK mime type rejected for text fetches
+        assertTrue(runCatching { manager.sandbox.fetchBoundedText(probe, "https://example.org/binary-apk", retries = 0) }.exceptionOrNull() is SecurityException)
+
+        // DNS rebinding guard blocks localhost loop while companion LAN DNS allows localhost if opted in
+        val dnsPublic = runCatching { NetworkSecurityUtils.ssrfSafeDns(false).lookup("localhost") }
+        assertTrue(dnsPublic.isFailure)
+    }
+
+    @Test
+    fun `novel bengali utf8 bom anime stream extraction and failure truthfulness`() = runTest {
+        val bengaliHtmlWithBom = "\uFEFF<html><body><article>" +
+            "<p>সে বলল।</p>" +
+            "<p>রাতের আকাশে অসংখ্য তারা জ্বলছিল এবং বাতাস বইছিল।</p>" +
+            "</article></body></html>"
+        val animeHtml = "<html><body><video><source src=\"https://cdn.example.org/stream/ep1.m3u8\" type=\"application/x-mpegURL\"/></video></body></html>"
+
+        val mockClient = buildMockClient { req ->
+            when {
+                req.url.encodedPath.contains("bengali-ch1") -> okResponse(req, bengaliHtmlWithBom)
+                req.url.encodedPath.contains("anime-ep1") -> okResponse(req, animeHtml)
+                req.url.encodedPath.contains("broken-srv") -> okResponse(req, "Server Error", code = 500)
+                req.url.encodedPath.contains("empty-chapters") -> okResponse(req, "[]", mime = "application/json")
+                else -> okResponse(req, "<html></html>")
+            }
+        }
+        val manager = ExtensionRuntimeManager(
+            context,
+            ExtensionRepository(db),
+            RuntimeStateRepository(db),
+            CatalogCacheRepository(db),
+            okHttpClient = mockClient,
+        )
+        manager.seedRequiredRuntimes()
+
+        // 1. Short Bengali novel paragraphs + UTF-8 BOM stripped cleanly
+        val novelExt = ExtensionManifest(
+            id = "bn_novel",
+            name = "Bengali Novel",
+            ecosystem = "LEGADO_BOOKSOURCE",
+            mediaTypes = listOf(MediaType.NOVEL),
+            baseUrl = "https://example.org",
+            permissions = listOf(ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS, ExtensionPermissionManager.PERM_DOM_EXTRACT),
+            runtimeId = "declarative_jsoup",
+            contentSelector = "article p",
+            isApprovedByUser = true,
+            isEnabled = true,
+        )
+        val paragraphs = manager.executionEngine.loadContentPreview(novelExt, "https://example.org/bengali-ch1").getOrThrow()
+        assertEquals(2, paragraphs.size)
+        assertEquals("সে বলল।", paragraphs[0])
+        assertFalse(paragraphs.first().startsWith("\uFEFF"))
+
+        // 2. Anime HLS .m3u8 stream extraction
+        val animeExt = novelExt.copy(
+            id = "anime_src",
+            name = "Anime Source",
+            ecosystem = "AKARI_DOM",
+            mediaTypes = listOf(MediaType.ANIME),
+            contentSelector = "video source[src]",
+        )
+        val streams = manager.executionEngine.loadContentPreview(animeExt, "https://example.org/anime-ep1").getOrThrow()
+        assertEquals(listOf("https://cdn.example.org/stream/ep1.m3u8"), streams)
+
+        // 3. Companion failure propagates honestly instead of faking "Open from Companion Server"
+        assertTrue(manager.installOrInitializeRuntime("companion_server_bridge").isSuccess)
+        val companion = ExtensionManifest(
+            id = "srv_fail",
+            name = "Companion Test",
+            ecosystem = "SUWAYOMI_SERVER",
+            mediaTypes = listOf(MediaType.MANGA),
+            baseUrl = "https://example.org/broken-srv",
+            permissions = listOf(ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS),
+            runtimeId = "companion_server_bridge",
+            isApprovedByUser = true,
+            isEnabled = true,
+        )
+        val failedDetails = manager.executionEngine.loadDetails(
+            companion,
+            CatalogMediaItem(
+                id = "1",
+                title = "Test",
+                author = "Auth",
+                detailUrl = "https://example.org/broken-srv/api/v1/manga/1",
+                mediaType = MediaType.MANGA,
+                sourceExtensionId = "srv_fail",
+                ecosystemId = "SUWAYOMI_SERVER",
+            ),
+        )
+        assertTrue(failedDetails.isFailure)
+
+        // Valid empty chapter array returns 0 chapters without fabricating Chapter 1
+        val emptyCompanion = companion.copy(baseUrl = "https://example.org/empty-chapters")
+        val emptyDetails = manager.executionEngine.loadDetails(
+            emptyCompanion,
+            CatalogMediaItem(
+                id = "1",
+                title = "Empty Manga",
+                author = "Auth",
+                detailUrl = "https://example.org/empty-chapters",
+                mediaType = MediaType.MANGA,
+                sourceExtensionId = "srv_fail",
+                ecosystemId = "SUWAYOMI_SERVER",
+            ),
+        ).getOrThrow()
+        assertEquals(0, emptyDetails.chapters.size)
+    }
+
+    @Test
+    fun `package importer blocks zip traversal decompression bombs and marks non-executable packages`() = runTest {
+        val traversalZip = buildZipBytes("../evil.json" to "{}".toByteArray())
+        val traversalRes = ExtensionPackageImporter.inspectRawBytes(context, "bad.zip", traversalZip)
+        assertFalse(traversalRes.isValidForPreview)
+        assertFalse(traversalRes.isExecutableInAkari)
+
+        // Decompression bomb > 8MB single entry rejected cleanly (stored as highly compressible zeroes)
+        val oversizedBytes = ByteArray(8 * 1024 * 1024 + 4096)
+        val bombZip = buildZipBytes("akari_manifest.json" to oversizedBytes)
+        val bombRes = ExtensionPackageImporter.inspectRawBytes(context, "bomb.akari", bombZip)
+        assertFalse(bombRes.isValidForPreview)
+
+        // Valid .wasm inspection is non-executable in-app
+        val wasmBytes = byteArrayOf(0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00)
+        val wasmRes = ExtensionPackageImporter.inspectRawBytes(context, "source.wasm", wasmBytes)
+        assertTrue(wasmRes.isValidForPreview)
+        assertFalse(wasmRes.isExecutableInAkari)
     }
 
     private fun buildZipBytes(vararg entries: Pair<String, ByteArray>): ByteArray {

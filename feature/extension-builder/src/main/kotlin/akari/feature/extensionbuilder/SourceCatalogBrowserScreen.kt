@@ -246,8 +246,10 @@ fun SourceCatalogBrowserScreen(
                                         isLoading = true
                                         val res = runtimeManager.executionEngine.loadDetails(ext, item)
                                         isLoading = false
-                                        selectedDetail = res.getOrElse {
-                                            CatalogSeriesDetail(item = item, description = item.summary, chapters = emptyList())
+                                        res.onSuccess { detail ->
+                                            selectedDetail = detail
+                                        }.onFailure { err ->
+                                            errorMessage = err.localizedMessage ?: "Failed to load details for '${item.title}'."
                                         }
                                     }
                                 }
@@ -302,16 +304,7 @@ fun SourceCatalogBrowserScreen(
                                 sourceId = detail.item.sourceExtensionId,
                                 sourceUrl = detail.item.detailUrl,
                             )
-                            val chapters = detail.chapters.ifEmpty {
-                                listOf(
-                                    akari.core.media.CatalogChapterItem(
-                                        id = UUID.randomUUID().toString(),
-                                        title = if (mediaType == MediaType.ANIME) "Episode 1" else "Chapter 1",
-                                        number = 1f,
-                                        url = detail.item.detailUrl,
-                                    ),
-                                )
-                            }.map { ch ->
+                            val chapters = detail.chapters.map { ch ->
                                 ChapterOrEpisode(
                                     id = UUID.randomUUID().toString(),
                                     libraryEntryId = entryId,
@@ -332,8 +325,16 @@ fun SourceCatalogBrowserScreen(
                 }
 
                 Text("Available Chapters / Episodes (${detail.chapters.size})", style = MaterialTheme.typography.titleSmall)
-                detail.chapters.take(25).forEach { ch ->
-                    Text("• ${ch.title}", style = MaterialTheme.typography.bodySmall)
+                if (detail.chapters.isEmpty()) {
+                    Text(
+                        "No chapters or episodes were extracted from this source page. Check selectors in AI Extension Builder or refresh later.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    detail.chapters.take(25).forEach { ch ->
+                        Text("• ${ch.title}", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
             }

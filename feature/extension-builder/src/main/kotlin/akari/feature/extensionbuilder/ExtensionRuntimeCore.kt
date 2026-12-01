@@ -348,7 +348,9 @@ class ExtensionSandbox(
         connectTimeoutSec = 10L,
         readTimeoutSec = 12L,
         writeTimeoutSec = 10L,
+        allowPrivateLanForSelfHosted = false,
     ),
+    private val lanOkHttpClient: OkHttpClient = okHttpClient,
 ) {
     private val rootDir: File by lazy {
         File(appContext.filesDir, "akari_extensions_sandbox").apply { mkdirs() }
@@ -405,49 +407,99 @@ class ExtensionSandbox(
             rawUrl = url,
             allowPrivateLanForSelfHosted = allowPrivateLan,
         )
-        val validUrl = when (check) {
+        val initialUrl = when (check) {
             is UrlValidationResult.Valid -> check.normalizedUrl
             is UrlValidationResult.Rejected -> throw SecurityException("Blocked URL: ${check.reason}")
         }
+        val initialHost = runCatching { java.net.URI(initialUrl).host?.lowercase().orEmpty() }.getOrDefault("")
+        val client = if (allowPrivateLan) lanOkHttpClient else okHttpClient
+
         return withContext(Dispatchers.IO) {
             var lastError: Throwable? = null
             val attempts = retries.coerceIn(0, 2) + 1
             for (attempt in 1..attempts) {
                 try {
-                    val reqBuilder = Request.Builder()
-                        .url(validUrl)
-                        .header("User-Agent", "AKARI-Android/1.0")
-                        .get()
-                    extraHeaders.forEach { (k, v) ->
-                        if (k.isNotBlank() && !k.contains('\n') && !k.contains('\r')) {
-                            reqBuilder.header(k, v)
-                        }
+                    var currentUrl = initialUrl
+                    var currentHeaders = extraHeaders.filterKeys {
+                        it.isNotBlank() && !it.contains('\n') && !it.contains('\r')
                     }
-                    okHttpClient.newCall(reqBuilder.build()).execute().use { resp ->
-                        if (resp.code == 401 || resp.code == 403) {
-                            throw SecurityException("Authentication failed (HTTP ${resp.code}) for ${manifest.name}.")
-                        }
-                        if (resp.code >= 500 && attempt < attempts) {
-                            throw RetryableHttpException(resp.code)
-                        }
-                        if (!resp.isSuccessful) {
-                            throw IllegalStateException("HTTP ${resp.code} from ${resp.request.url.host}")
-                        }
-                        val body = resp.body ?: return@use ""
-                        val stream = body.byteStream()
-                        val buf = ByteArray(8192)
-                        var total = 0
-                        val out = ByteArrayOutputStream()
-                        while (true) {
-                            val read = stream.read(buf)
-                            if (read <= 0) break
-                            total += read
-                            if (total > maxBytes) {
-                                throw SecurityException("Response exceeded ${maxBytes / 1024} KB sandbox limit.")
+                    var redirects = 0
+                    while (true) {
+                        val currentHost = runCatching { java.net.URI(currentUrl).host?.lowercase().orEmpty() }.getOrDefault("")
+                        NetworkSecurityUtils.validateResolvedAddresses(currentHost, allowPrivateLanForSelfHosted = allowPrivateLan)
+
+                        val reqBuilder = Request.Builder()
+                            .url(currentUrl)
+                            .header("User-Agent", "AKARI-Android/1.0")
+                            .get()
+                        currentHeaders.forEach { (k, v) -> reqBuilder.header(k, v) }
+
+                        client.newCall(reqBuilder.build()).execute().use { resp ->
+                            if (resp.code in REDIRECT_CODES) {
+                                if (redirects >= MAX_REDIRECTS) {
+                                    throw SecurityException("Too many HTTP redirects (>$MAX_REDIRECTS) blocked.")
+                                }
+                                val location = resp.header("Location")?.trim()
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: throw SecurityException("Redirect response missing Location header.")
+                                val resolvedNext = runCatching {
+                                    resp.request.url.toUri().resolve(location).toString()
+                                }.getOrNull() ?: throw SecurityException("Malformed redirect URI.")
+                                val redirectCheck = NetworkSecurityUtils.validatePublicHttpsUrl(
+                                    rawUrl = resolvedNext,
+                                    allowPrivateLanForSelfHosted = allowPrivateLan,
+                                )
+                                val nextValidUrl = when (redirectCheck) {
+                                    is UrlValidationResult.Valid -> redirectCheck.normalizedUrl
+                                    is UrlValidationResult.Rejected -> throw SecurityException(
+                                        "Blocked redirect SSRF target: ${redirectCheck.reason}",
+                                    )
+                                }
+                                val nextHost = runCatching { java.net.URI(nextValidUrl).host?.lowercase().orEmpty() }.getOrDefault("")
+                                if (nextHost != initialHost) {
+                                    currentHeaders = currentHeaders.filterKeys { key ->
+                                        !key.equals("Authorization", ignoreCase = true) &&
+                                            !key.equals("Cookie", ignoreCase = true) &&
+                                            !key.equals("Proxy-Authorization", ignoreCase = true)
+                                    }
+                                }
+                                currentUrl = nextValidUrl
+                                redirects++
+                                return@use
                             }
-                            out.write(buf, 0, read)
+
+                            if (resp.code == 401 || resp.code == 403) {
+                                throw SecurityException("Authentication failed (HTTP ${resp.code}) for ${manifest.name}.")
+                            }
+                            if (resp.code >= 500 && attempt < attempts) {
+                                throw RetryableHttpException(resp.code)
+                            }
+                            if (!resp.isSuccessful) {
+                                throw IllegalStateException("HTTP ${resp.code} from ${resp.request.url.host}")
+                            }
+
+                            val contentType = resp.header("Content-Type")?.lowercase().orEmpty()
+                            if (contentType.isNotBlank() && isBinaryPayloadContentType(contentType)) {
+                                throw SecurityException("Blocked binary/executable Content-Type '$contentType' for text fetch.")
+                            }
+
+                            val body = resp.body ?: return@withContext ""
+                            val stream = body.byteStream()
+                            val buf = ByteArray(8192)
+                            var total = 0
+                            val out = ByteArrayOutputStream()
+                            while (true) {
+                                val read = stream.read(buf)
+                                if (read <= 0) break
+                                total += read
+                                if (total > maxBytes) {
+                                    throw SecurityException("Response exceeded ${maxBytes / 1024} KB sandbox limit.")
+                                }
+                                out.write(buf, 0, read)
+                            }
+                            val decoded = out.toString(Charsets.UTF_8.name())
+                            return@withContext if (decoded.startsWith('\uFEFF')) decoded.substring(1) else decoded
                         }
-                        return@withContext out.toString(Charsets.UTF_8.name())
                     }
                 } catch (err: Throwable) {
                     lastError = err
@@ -464,7 +516,28 @@ class ExtensionSandbox(
         }
     }
 
+    private fun isBinaryPayloadContentType(contentType: String): Boolean {
+        val mime = contentType.substringBefore(';').trim()
+        if (mime.startsWith("text/") || mime.contains("json") || mime.contains("xml") || mime.contains("javascript")) {
+            return false
+        }
+        return mime in BLOCKED_BINARY_MIME_TYPES || mime.startsWith("application/vnd.android")
+    }
+
     private class RetryableHttpException(code: Int) : IllegalStateException("HTTP $code")
+
+    companion object {
+        private const val MAX_REDIRECTS = 3
+        private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
+        private val BLOCKED_BINARY_MIME_TYPES = setOf(
+            "application/octet-stream",
+            "application/wasm",
+            "application/vnd.android.package-archive",
+            "application/x-msdownload",
+            "application/java-archive",
+            "application/zip",
+        )
+    }
 }
 
 class ExtensionCompatibilityResolver(

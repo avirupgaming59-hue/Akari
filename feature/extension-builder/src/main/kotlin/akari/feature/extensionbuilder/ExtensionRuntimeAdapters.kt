@@ -152,12 +152,8 @@ class ExtensionRuntimeManager(
     val extensionRepository: ExtensionRepository,
     val runtimeStateRepository: RuntimeStateRepository,
     val catalogCacheRepository: CatalogCacheRepository,
-    okHttpClient: OkHttpClient = NetworkSecurityUtils.createOkHttpClient(
-        connectTimeoutSec = 10L,
-        readTimeoutSec = 12L,
-        writeTimeoutSec = 10L,
-    ),
-    cryptoVault: KeystoreCryptoVault? = null,
+    okHttpClient: OkHttpClient? = null,
+    val cryptoVault: KeystoreCryptoVault? = null,
 ) {
     private val inProcessInitStates = ConcurrentHashMap<String, RuntimeInitState>()
     private val runtimeMutexes = ConcurrentHashMap<String, Mutex>()
@@ -165,7 +161,12 @@ class ExtensionRuntimeManager(
     @Volatile
     private var startupReconciled = false
 
-    val sandbox = ExtensionSandbox(appContext, okHttpClient)
+    private val publicHttpClient: OkHttpClient = okHttpClient
+        ?: NetworkSecurityUtils.createOkHttpClient(10L, 12L, 10L, allowPrivateLanForSelfHosted = false)
+    private val lanHttpClient: OkHttpClient = okHttpClient
+        ?: NetworkSecurityUtils.createOkHttpClient(10L, 12L, 10L, allowPrivateLanForSelfHosted = true)
+
+    val sandbox = ExtensionSandbox(appContext, publicHttpClient, lanHttpClient)
     val permissionManager = ExtensionPermissionManager(extensionRepository)
     val runtimeFactory = ExtensionRuntimeFactory(appContext, sandbox, permissionManager, cryptoVault)
     val compatibilityResolver = ExtensionCompatibilityResolver(

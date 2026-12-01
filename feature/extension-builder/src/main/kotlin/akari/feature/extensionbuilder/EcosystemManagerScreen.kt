@@ -110,11 +110,13 @@ fun EcosystemManagerScreen(
         repoUrl: String,
         fetchedJson: String?,
     ): List<ExtensionManifest> {
-        if (!fetchedJson.isNullOrBlank()) {
-            val parsed = runCatching {
-                val trimmed = fetchedJson.trim()
-                val arr = if (trimmed.startsWith("[")) JSONArray(trimmed)
-                else {
+        if (fetchedJson.isNullOrBlank()) return emptyList()
+
+        return runCatching {
+            val trimmed = fetchedJson.trim()
+            val arr = when {
+                trimmed.startsWith("[") -> JSONArray(trimmed)
+                trimmed.startsWith("{") -> {
                     val obj = JSONObject(trimmed)
                     obj.optJSONArray("extensions")
                         ?: obj.optJSONArray("sources")
@@ -123,63 +125,67 @@ fun EcosystemManagerScreen(
                         ?: obj.optJSONArray("items")
                         ?: JSONArray()
                 }
-                val isApkOnly = eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR
-                (0 until minOf(arr.length(), 30)).mapNotNull { idx ->
-                    val o = arr.optJSONObject(idx) ?: return@mapNotNull null
-                    val name = o.optString("name")
-                        .ifBlank { o.optString("bookSourceName") }
-                        .ifBlank { o.optString("title") }
-                        .ifBlank { o.optString("pkg") }
-                        .ifBlank { return@mapNotNull null }
-                    val id = o.optString("id", "${eco.id.lowercase()}_${name.lowercase().replace(Regex("[^a-z0-9]+"), "_")}")
-                    val base = o.optString("baseUrl")
-                        .ifBlank { o.optString("bookSourceUrl") }
-                        .ifBlank { o.optString("url") }
-                        .ifBlank { repoUrl }
-                    ExtensionManifest(
-                        id = id,
-                        name = name,
-                        version = o.optString("version").ifBlank { o.optString("ver", "1.0.0") },
-                        ecosystem = eco.id,
-                        mediaTypes = eco.supportedMediaTypes,
-                        baseUrl = base,
-                        permissions = listOf(ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS, ExtensionPermissionManager.PERM_DOM_EXTRACT),
-                        scriptBody = "// Synced from ${eco.name} repository\nconst akariSource = { id: \"$id\", listSelector: \"article, .item\", titleSelector: \"h1, h2, a\", chapterSelector: \"a[href]\" };",
+                else -> JSONArray()
+            }
+            val canExecuteFeedItemDirectly = eco.runtimeKind == RuntimeKind.DECLARATIVE_JSOUP ||
+                eco.compatibilityLevel == EcosystemCompatibilityLevel.FULLY_COMPATIBLE
+            (0 until minOf(arr.length(), 30)).mapNotNull { idx ->
+                val o = arr.optJSONObject(idx) ?: return@mapNotNull null
+                if (eco.id == "LEGADO_BOOKSOURCE" && o.has("bookSourceName")) {
+                    val (mapped, _) = DeclarativeJsoupRuntimeAdapter.mapLegadoBookSource(o)
+                    return@mapNotNull mapped?.copy(
                         isEnabled = false,
                         isApprovedByUser = false,
-                        healthStatus = if (isApkOnly) "CATALOG_ONLY_APK" else "CATALOG_SYNCED",
+                        healthStatus = "UNVERIFIED",
                         repositoryUrl = repoUrl.ifBlank { eco.upstreamUrl },
-                        runtimeId = eco.runtimeId,
                         installSource = "ECOSYSTEM_CATALOG",
                     )
                 }
-            }.getOrDefault(emptyList())
-            if (parsed.isNotEmpty()) return parsed
-        }
-        // Provide direct catalog manifest entry for verifiable open APIs / OPDS / companion endpoints
-        val targetBase = repoUrl.ifBlank { eco.defaultRepoUrl }.ifBlank { return emptyList() }
-        return listOf(
-            ExtensionManifest(
-                id = "${eco.id.lowercase()}_official_feed",
-                name = "${eco.name} Source",
-                version = "1.0.0",
-                ecosystem = eco.id,
-                mediaTypes = eco.supportedMediaTypes,
-                baseUrl = targetBase,
-                permissions = buildList {
-                    add(ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS)
-                    add(ExtensionPermissionManager.PERM_DOM_EXTRACT)
-                    if (eco.requiresCompanionServer) add(ExtensionPermissionManager.PERM_COMPANION_LAN)
-                },
-                scriptBody = "// ${eco.name} adapter feed\nconst akariSource = { id: \"${eco.id.lowercase()}_official_feed\", listSelector: \"article, entry, .item\", titleSelector: \"title, h1, h2\", chapterSelector: \"a[href], link[href]\" };",
-                isEnabled = false,
-                isApprovedByUser = false,
-                healthStatus = "CATALOG_SYNCED",
-                repositoryUrl = targetBase,
-                runtimeId = eco.runtimeId,
-                installSource = "ECOSYSTEM_CATALOG",
-            ),
-        )
+                val name = o.optString("name")
+                    .ifBlank { o.optString("bookSourceName") }
+                    .ifBlank { o.optString("title") }
+                    .ifBlank { o.optString("pkg") }
+                    .ifBlank { return@mapNotNull null }
+                val id = o.optString("id", "${eco.id.lowercase()}_${name.lowercase().replace(Regex("[^a-z0-9]+"), "_")}")
+                val rawBase = o.optString("baseUrl")
+                    .ifBlank { o.optString("bookSourceUrl") }
+                    .ifBlank { o.optString("url") }
+                    .ifBlank { repoUrl }
+                val validatedBase = (NetworkSecurityUtils.validatePublicHttpsUrl(
+                    rawBase,
+                    allowPrivateLanForSelfHosted = eco.requiresCompanionServer,
+                ) as? UrlValidationResult.Valid)?.normalizedUrl ?: repoUrl
+                val rawScript = o.optString("scriptBody")
+                val hasSelectors = o.optString("listSelector").isNotBlank() && o.optString("titleSelector").isNotBlank()
+                val executableEntry = rawScript.isNotBlank() || (hasSelectors && canExecuteFeedItemDirectly)
+                ExtensionManifest(
+                    id = id,
+                    name = name,
+                    version = o.optString("version").ifBlank { o.optString("ver", "1.0.0") },
+                    ecosystem = eco.id,
+                    mediaTypes = eco.supportedMediaTypes,
+                    baseUrl = validatedBase,
+                    permissions = buildList {
+                        add(ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS)
+                        if (executableEntry) add(ExtensionPermissionManager.PERM_DOM_EXTRACT)
+                        if (eco.requiresCompanionServer) add(ExtensionPermissionManager.PERM_COMPANION_LAN)
+                    },
+                    scriptBody = rawScript,
+                    listSelector = o.optString("listSelector"),
+                    titleSelector = o.optString("titleSelector"),
+                    coverSelector = o.optString("coverSelector"),
+                    detailSelector = o.optString("detailSelector"),
+                    chapterSelector = o.optString("chapterSelector"),
+                    contentSelector = o.optString("contentSelector"),
+                    isEnabled = false,
+                    isApprovedByUser = false,
+                    healthStatus = if (executableEntry) "CATALOG_SYNCED" else "CATALOG_ONLY",
+                    repositoryUrl = repoUrl.ifBlank { eco.upstreamUrl },
+                    runtimeId = eco.runtimeId,
+                    installSource = "ECOSYSTEM_CATALOG",
+                )
+            }
+        }.getOrDefault(emptyList())
     }
 
     suspend fun refreshCatalog(eco: EcosystemDefinition, customUrl: String) {
@@ -505,6 +511,8 @@ fun EcosystemManagerScreen(
         var repoUrlInput by remember(eco.id) {
             mutableStateOf(existingState?.customRepoUrl.orEmpty().ifBlank { eco.defaultRepoUrl })
         }
+        var companionTokenInput by remember(eco.id) { mutableStateOf("") }
+        var sheetFeedback by remember(eco.id) { mutableStateOf<String?>(null) }
         val installedForEco = installedExtensions.filter { it.ecosystem == eco.id }
 
         ModalBottomSheet(onDismissRequest = { catalogSheetEco = null }) {
@@ -519,24 +527,94 @@ fun EcosystemManagerScreen(
                 OutlinedTextField(
                     value = repoUrlInput,
                     onValueChange = { repoUrlInput = it },
-                    label = { Text(if (eco.requiresCompanionServer) "Companion Server URL" else "Repository / Feed HTTPS URL") },
+                    label = { Text(if (eco.requiresCompanionServer) "Companion Server HTTPS URL" else "Repository / Feed HTTPS URL") },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (eco.requiresCompanionServer) {
+                    OutlinedTextField(
+                        value = companionTokenInput,
+                        onValueChange = { companionTokenInput = it },
+                        label = { Text("Bearer Token (Optional, stored in Keystore)") },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AkariCompactButton(onClick = { scope.launch { refreshCatalog(eco, repoUrlInput) } }) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
-                        Text(" Sync Catalog", style = MaterialTheme.typography.labelMedium)
-                    }
-                    if (eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR) {
-                        AkariCompactOutlinedButton(onClick = {
-                            catalogSheetEco = null
-                            onOpenExtensionBuilder("https://example.org", "AKARI_JS")
+                    if (eco.requiresCompanionServer) {
+                        AkariCompactButton(onClick = {
+                            scope.launch {
+                                val check = NetworkSecurityUtils.validatePublicHttpsUrl(
+                                    repoUrlInput,
+                                    allowPrivateLanForSelfHosted = true,
+                                )
+                                if (check is UrlValidationResult.Rejected) {
+                                    sheetFeedback = check.reason
+                                    return@launch
+                                }
+                                val validUrl = (check as UrlValidationResult.Valid).normalizedUrl
+                                val extId = "${eco.id.lowercase()}_server"
+                                val perms = buildList {
+                                    add(ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS)
+                                    val host = runCatching { java.net.URI(validUrl).host.orEmpty() }.getOrDefault("")
+                                    if (NetworkSecurityUtils.isPrivateOrLoopbackHost(host)) {
+                                        add(ExtensionPermissionManager.PERM_COMPANION_LAN)
+                                    }
+                                }
+                                if (companionTokenInput.isNotBlank()) {
+                                    runtimeManager.cryptoVault?.storeSecret("companion_token_$extId", companionTokenInput.trim())
+                                }
+                                val bridge = ExtensionManifest(
+                                    id = extId,
+                                    name = "${eco.name} Server",
+                                    version = "1.0.0",
+                                    ecosystem = eco.id,
+                                    mediaTypes = eco.supportedMediaTypes,
+                                    baseUrl = validUrl,
+                                    permissions = perms,
+                                    runtimeId = eco.runtimeId,
+                                    installSource = "COMPANION_SERVER",
+                                    isApprovedByUser = true,
+                                    isEnabled = true,
+                                    healthStatus = "UNVERIFIED",
+                                )
+                                val adapter = runtimeManager.runtimeFactory.getAdapter("companion_server_bridge") as CompanionServerRuntimeAdapter
+                                val probe = adapter.verifyServerEndpoint(bridge)
+                                probe.onSuccess { okMsg ->
+                                    runtimeManager.lifecycleManager.installOrUpdate(bridge.copy(healthStatus = "HEALTHY"))
+                                        .onSuccess {
+                                            sheetFeedback = "Connected & verified: $okMsg"
+                                            syncStatusNote = sheetFeedback
+                                        }
+                                        .onFailure { err -> sheetFeedback = "Save failed: ${err.localizedMessage}" }
+                                }.onFailure { err ->
+                                    sheetFeedback = "Connection failed: ${err.localizedMessage}"
+                                }
+                            }
                         }) {
-                            Text("Build AKARI_JS Alternative", style = MaterialTheme.typography.labelMedium)
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                            Text(" Connect & Verify Server", style = MaterialTheme.typography.labelMedium)
+                        }
+                    } else {
+                        AkariCompactButton(onClick = { scope.launch { refreshCatalog(eco, repoUrlInput) } }) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                            Text(" Sync Catalog", style = MaterialTheme.typography.labelMedium)
                         }
                     }
+                    if (eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR || eco.runtimeKind == RuntimeKind.REPO_JSON_ADAPTER) {
+                        AkariCompactOutlinedButton(onClick = {
+                            catalogSheetEco = null
+                            onOpenExtensionBuilder(repoUrlInput.ifBlank { "https://example.org" }, "AKARI_JS")
+                        }) {
+                            Text("Build AKARI_JS", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+
+                sheetFeedback?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
 
                 if (installedForEco.isNotEmpty()) {
@@ -563,12 +641,22 @@ fun EcosystemManagerScreen(
                 Text("Available Catalog Entries (${catalogPreviewItems.size})", style = MaterialTheme.typography.titleSmall)
                 if (catalogPreviewItems.isEmpty()) {
                     Text(
-                        "Enter a valid HTTPS repository or companion endpoint above and tap Sync Catalog, or import an .akari/.zip/.json file via SAF.",
+                        if (eco.requiresCompanionServer) {
+                            "Enter your self-hosted ${eco.name} HTTPS endpoint above and tap Connect & Verify Server."
+                        } else {
+                            "Enter a valid HTTPS repository JSON URL above and tap Sync Catalog, or import an .akari/.zip/.json/.js file via SAF."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                     )
                 } else {
                     catalogPreviewItems.forEach { cand ->
                         val alreadyInstalled = installedForEco.any { it.id == cand.id }
+                        val canExecuteEntry = cand.healthStatus != "CATALOG_ONLY" &&
+                            eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR &&
+                            eco.runtimeKind != RuntimeKind.WASM_SANDBOX_BRIDGE &&
+                            eco.runtimeKind != RuntimeKind.REPO_JSON_ADAPTER &&
+                            eco.compatibilityLevel != EcosystemCompatibilityLevel.REGISTERED &&
+                            eco.compatibilityLevel != EcosystemCompatibilityLevel.UNSUPPORTED
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(AkariCompactUi.CardPadding),
@@ -579,34 +667,37 @@ fun EcosystemManagerScreen(
                                     Text(cand.titleName(), style = MaterialTheme.typography.titleSmall)
                                     Text("${cand.ecosystem} · ${cand.baseUrl}", style = MaterialTheme.typography.labelSmall)
                                 }
-                                val canInstallDirectly = eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR &&
-                                    eco.runtimeKind != RuntimeKind.WASM_SANDBOX_BRIDGE &&
-                                    eco.compatibilityLevel != EcosystemCompatibilityLevel.REGISTERED &&
-                                    eco.compatibilityLevel != EcosystemCompatibilityLevel.UNSUPPORTED
-                                AkariCompactTonalButton(
-                                    enabled = canInstallDirectly,
-                                    onClick = {
-                                        scope.launch {
-                                            val approved = cand.copy(
-                                                isApprovedByUser = true,
-                                                isEnabled = true,
-                                                healthStatus = "UNVERIFIED",
-                                            )
-                                            runtimeManager.lifecycleManager.installOrUpdate(approved)
-                                                .onSuccess { syncStatusNote = "Installed '${approved.name}' into ${eco.name}." }
-                                                .onFailure { err -> syncStatusNote = "Install blocked: ${err.localizedMessage}" }
-                                        }
-                                    },
-                                ) {
-                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
-                                    Text(
-                                        when {
-                                            !canInstallDirectly -> " Catalog Only"
-                                            alreadyInstalled -> " Update"
-                                            else -> " Install"
+                                if (canExecuteEntry) {
+                                    AkariCompactTonalButton(
+                                        onClick = {
+                                            scope.launch {
+                                                val approved = cand.copy(
+                                                    isApprovedByUser = true,
+                                                    isEnabled = true,
+                                                    healthStatus = "UNVERIFIED",
+                                                )
+                                                runtimeManager.lifecycleManager.installOrUpdate(approved)
+                                                    .onSuccess { syncStatusNote = "Installed '${approved.name}' into ${eco.name}." }
+                                                    .onFailure { err -> syncStatusNote = "Install blocked: ${err.localizedMessage}" }
+                                            }
                                         },
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
+                                    ) {
+                                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                                        Text(
+                                            if (alreadyInstalled) " Update" else " Install",
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                    }
+                                } else {
+                                    AkariCompactOutlinedButton(
+                                        onClick = {
+                                            catalogSheetEco = null
+                                            onOpenExtensionBuilder(cand.baseUrl, "AKARI_JS")
+                                        },
+                                    ) {
+                                        Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                                        Text(" Adapt in AI Builder", style = MaterialTheme.typography.labelMedium)
+                                    }
                                 }
                             }
                         }

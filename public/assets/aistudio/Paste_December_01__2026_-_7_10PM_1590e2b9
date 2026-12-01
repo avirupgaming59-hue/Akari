@@ -1,0 +1,736 @@
+AKARI — COMPLETE UNIVERSAL EXTENSION ECOSYSTEM REPAIR, INTEGRATION & FULL-SYSTEM VERIFICATION
+
+PRIMARY OBJECTIVE
+
+Perform a complete engineering-level repair of Akari's Universal Extension Ecosystem.
+
+This is not a documentation-only task, a prototype task, or a collection of isolated fixes.
+
+You must repair and integrate the entire extension ecosystem system, including:
+
+1. Actual upstream ecosystem compatibility and execution.
+2. All eight extension runtime implementations.
+3. Runtime lifecycle, initialization, health monitoring, and capability enforcement.
+4. Ecosystem registry and all 33 ecosystem definitions.
+5. Real catalog discovery, repository synchronization, and catalog installation.
+6. Extension package importing, validation, installation, updating, and removal.
+7. Runtime sandboxing and security.
+8. Companion server integration.
+9. Manga, Novel, and Anime source execution.
+10. Database persistence and dependency injection.
+11. Ecosystem Manager and Runtime Manager integration.
+12. Documentation accuracy.
+13. Comprehensive automated testing.
+14. Full end-to-end verification on the supported Android environment.
+
+The final result must be a genuinely integrated, functional system—not merely a collection of files that compile.
+
+Important execution strategy: Complete the implementation and integration of all related fixes before conducting the final comprehensive verification campaign. Do not declare individual components finished based only on isolated unit tests. The final verification must test the complete system and the interactions between its components.
+
+---
+
+PHASE 1 — ESTABLISH THE CORRECT REPOSITORY BASELINE
+
+Before editing anything:
+
+1. Inspect the repository, active branch, latest commit, project structure, and Gradle configuration.
+2. Identify the actual application entry point and the extension ecosystem implementation currently used by the application.
+3. Inspect both the current runtime implementation and the previous universal ecosystem architecture.
+4. Determine whether the 33-ecosystem implementation and the eight-runtime implementation belong to the same active application architecture.
+5. Identify duplicated implementations, obsolete files, disconnected modules, and conflicting definitions.
+6. Determine which branch contains the authoritative implementation.
+
+Do not blindly copy files from one branch into another.
+
+Do not overwrite the accepted Akari UI or replace existing working architecture unnecessarily.
+
+Preserve existing user data, database migrations, settings, library records, and installed extensions.
+
+Before making changes, produce an internal dependency map showing:
+
+Ecosystem Registry → Catalog Provider → Repository Client → Package Parser → Package Validator → Installer → Runtime Resolver → Runtime Adapter → Source API → Manga/Novel/Anime Repository → Reader/Player.
+
+Also map the reverse lifecycle:
+
+Disable → Stop Execution → Uninstall → Clear Runtime Cache → Preserve User Library Data.
+
+Do not stop after creating this map. Use it to implement the actual system.
+
+PHASE 2 — REPAIR ALL 33 ECOSYSTEM DEFINITIONS
+
+Audit every ecosystem definition in EcosystemRegistry.kt.
+
+The registry must contain exactly 33 unique, valid ecosystem definitions.
+
+For every ecosystem, verify:
+
+- Stable ecosystem ID.
+- Correct display name.
+- Supported media types.
+- Correct upstream project URL.
+- Correct extension/package format.
+- Correct catalog format.
+- Correct runtime ID.
+- Correct runtime capability level.
+- Real repository/index configuration where available.
+- Actual upstream API or package compatibility.
+- Known limitations.
+- Installation eligibility.
+- Execution eligibility.
+
+Do not assume that an upstream project URL is a repository URL.
+
+Implement ecosystem-specific repository discovery and synchronization.
+
+For ecosystems with a genuine public repository/index, use the correct upstream endpoint and parsing rules.
+
+For ecosystems requiring a companion server, configure a server connection instead of pretending they have locally installable extensions.
+
+For ecosystems whose upstream packages cannot run directly on Android, provide an honest compatibility status and a documented adapter or import strategy.
+
+Never manufacture repository URLs, extension packages, catalog entries, or fake installation success.
+
+If an upstream ecosystem cannot legally or technically be supported, clearly mark its limitation instead of falsely advertising compatibility.
+
+All 33 ecosystems must be visible and accessible through the existing Ecosystem Manager UI.
+
+PHASE 3 — REPAIR ACTUAL UPSTREAM EXECUTION
+
+This is one of the highest-priority tasks.
+
+Do not confuse:
+
+- Catalog availability.
+- Package metadata inspection.
+- Package validation.
+- Runtime availability.
+- Actual script execution.
+- Full media-source compatibility.
+
+These are separate capabilities.
+
+Implement a real execution path for every ecosystem that Akari claims to support.
+
+For each supported ecosystem, verify that its upstream package format, API conventions, request model, response model, and content extraction behavior are compatible with the selected adapter.
+
+Audit all eight runtime types:
+
+1. quickjs_sandbox
+2. declarative_jsoup
+3. isolated_webview
+4. wasm_sandbox_bridge
+5. opds_atom_parser
+6. repo_json_adapter
+7. companion_server_bridge
+8. apk_metadata_inspector
+
+QuickJS Sandbox
+
+- Verify the actual QuickJS engine dependency and version.
+- Fix dependency/version inconsistencies.
+- Execute real JavaScript extension code.
+- Implement a controlled host API.
+- Support asynchronous operations where required.
+- Enforce execution timeout, memory limits, cancellation, and error isolation.
+- Prevent scripts from accessing unrestricted Android APIs.
+- Ensure one extension cannot corrupt another extension's execution state.
+- Test search, popular listings, details, chapters, and content extraction.
+
+Declarative Jsoup
+
+- Implement actual HTML extraction.
+- Support configurable selectors and parsing rules.
+- Validate URLs and extracted links.
+- Handle relative URLs, pagination, malformed HTML, and missing fields.
+- Ensure extraction errors are reported honestly.
+
+Isolated WebView
+
+- Verify Android System WebView availability.
+- Configure an isolated WebView environment.
+- Disable unnecessary file and content access.
+- Restrict JavaScript bridges to explicitly approved interfaces.
+- Restrict navigation and network requests.
+- Prevent access to application-private data.
+- Implement proper cleanup and lifecycle handling.
+- Test real WebView-based source execution.
+
+WASM Sandbox
+
+- Do not treat WASM header validation as execution.
+- Integrate a genuine compatible WebAssembly execution engine if supported.
+- Verify module compilation, execution, imports, memory limits, timeout, and error handling.
+- If real execution is not implemented or supported, expose validation-only capability.
+- Never report a WASM module as execution-verified merely because its header is valid.
+
+OPDS / Atom Parser
+
+- Implement actual OPDS catalog parsing.
+- Support Atom feeds and supported OPDS versions.
+- Handle pagination, metadata, links, authors, and acquisition links.
+- Validate remote URLs and content types.
+- Test malformed and incomplete feeds.
+
+Repository JSON Adapter
+
+- Support actual repository-specific JSON schemas.
+- Do not assume every ecosystem uses the same JSON structure.
+- Implement schema validation, version handling, pagination, and error reporting.
+- Distinguish repository metadata from executable extension packages.
+
+Companion Server Bridge
+
+- Implement real server discovery/configuration and connection verification.
+- Support authentication where required.
+- Verify server capabilities before exposing them.
+- Do not report a disconnected server as healthy.
+- Do not generate fake chapter or episode records after network failures.
+- Implement bounded requests, timeouts, cancellation, and safe error handling.
+
+APK Metadata Inspector
+
+- Inspect package metadata, manifest information, signatures, and supported metadata.
+- Do not execute arbitrary APK DEX code.
+- Do not claim that an APK-based extension is supported merely because metadata inspection succeeds.
+- Clearly distinguish metadata inspection from executable compatibility.
+
+PHASE 4 — REPAIR RUNTIME LIFECYCLE AND STATE MANAGEMENT
+
+Implement a truthful runtime state machine.
+
+Supported states should include:
+
+- NOT_INSTALLED
+- INSTALLED
+- INITIALIZING
+- INITIALIZED
+- HEALTHY
+- DEGRADED
+- ERROR
+- UNSUPPORTED
+- DISABLED
+
+Separate the following operations:
+
+1. Runtime discovery.
+2. Runtime installation or availability verification.
+3. Initialization.
+4. Health verification.
+5. Capability verification.
+6. Actual execution verification.
+7. Shutdown.
+8. Uninstallation or disabling.
+
+Do not mark a runtime as installed merely because it was registered.
+
+Do not mark it healthy merely because an adapter object exists.
+
+Do not mark it execution-verified merely because a health check succeeds.
+
+A runtime health check must verify the actual capability it claims to provide.
+
+Required runtimes must be initialized only when their actual dependencies are available.
+
+Optional runtimes must remain accurately represented when unavailable.
+
+Persist lifecycle state correctly through RuntimeStateRepository.
+
+Ensure state survives application restarts and is reconciled with actual runtime availability at startup.
+
+PHASE 5 — REPAIR CATALOG DISCOVERY AND INSTALLATION
+
+Implement a complete catalog lifecycle:
+
+1. Select an ecosystem.
+2. Discover or configure its repository.
+3. Validate the repository URL.
+4. Connect to the upstream repository.
+5. Retrieve its catalog.
+6. Parse its ecosystem-specific catalog format.
+7. Validate each catalog entry.
+8. Display genuine extension metadata.
+9. Show package format and compatibility.
+10. Let the user inspect permissions and runtime requirements.
+11. Download or import the actual package.
+12. Verify integrity and checksum where available.
+13. Validate the package.
+14. Resolve its runtime.
+15. Install it.
+16. Persist installation state.
+17. Verify actual execution.
+18. Make it available to the correct Manga, Novel, or Anime workflow.
+
+An extension must not be marked installed simply because its catalog metadata was downloaded.
+
+An extension must not be marked executable merely because its package passed structural validation.
+
+Do not generate fake script bodies or placeholder source implementations.
+
+If an ecosystem uses a remote companion server rather than locally installed extensions, implement its server connection workflow instead of presenting a fake local installation button.
+
+Support updating and uninstalling extensions while preserving user library records, bookmarks, reading progress, and downloaded content.
+
+PHASE 6 — COMPLETE SECURITY REPAIR
+
+Perform a complete security review of the extension execution and installation pipeline.
+
+Network Security
+
+- Fix redirect-based SSRF risks.
+- Validate every redirect destination.
+- Restrict requests to approved public destinations.
+- Reject loopback, private, link-local, multicast, and prohibited addresses.
+- Account for DNS rebinding and resolved-address changes.
+- Restrict unsupported URL schemes and dangerous ports.
+- Enforce request timeouts and response-size limits.
+- Validate content types where applicable.
+- Avoid leaking authentication headers across redirects or hosts.
+- Protect cookies and credentials.
+
+Do not rely exclusively on checking the original URL before an automatically followed redirect.
+
+Package Security
+
+- Prevent ZIP path traversal.
+- Prevent ZIP bombs and excessive decompression.
+- Limit archive size, entry count, and individual file size.
+- Validate manifests and package schemas.
+- Verify checksums and signatures when available.
+- Reject malformed and unexpected package contents.
+- Use atomic installation so failed updates cannot corrupt existing installations.
+
+Script Security
+
+- Isolate JavaScript execution.
+- Restrict host APIs.
+- Enforce memory and execution limits.
+- Prevent unauthorized file, database, account, and Android API access.
+- Restrict extension network permissions.
+- Provide user consent for sensitive capabilities.
+- Ensure exceptions and crashes remain isolated.
+
+WebView Security
+
+- Disable unnecessary file access.
+- Restrict navigation.
+- Restrict JavaScript bridges.
+- Prevent unauthorized access to application data.
+- Validate external navigation and resource requests.
+
+Companion Server Security
+
+- Use secure authentication handling.
+- Do not store credentials in plaintext.
+- Prevent SSRF and unauthorized local-network access.
+- Validate endpoints and server responses.
+
+Never weaken security checks to make a compatibility test pass.
+
+PHASE 7 — REPAIR REAL MANGA, NOVEL, AND ANIME INTEGRATION
+
+The system must work beyond catalog browsing.
+
+For every ecosystem that claims actual execution compatibility, verify the following workflows.
+
+Manga
+
+- Search.
+- Popular listings.
+- Latest updates.
+- Series details.
+- Chapter list.
+- Chapter page/image extraction.
+- Pagination.
+- Image URL resolution.
+- Reading progress integration.
+
+Novels
+
+- Search.
+- Series details.
+- Chapter list.
+- Chapter content retrieval.
+- HTML/text decoding.
+- UTF-8 and BOM handling.
+- Bengali text preservation.
+- Pagination where supported.
+- Reader integration.
+
+Anime
+
+- Search.
+- Series details.
+- Episode list.
+- Playback source discovery.
+- Supported stream extraction.
+- Subtitle discovery where supported.
+- Playback handoff to the existing player.
+- Correct error handling for unsupported formats.
+
+Do not create fake Chapter 1 or Episode 1 records when upstream data is unavailable.
+
+A failed source request must produce a truthful error state, not fabricated content.
+
+Ensure that catalog results can be added to the correct library without creating duplicate entries.
+
+PHASE 8 — UI, DEPENDENCY INJECTION, AND DATABASE INTEGRATION
+
+Integrate the repaired system into the actual Akari application.
+
+Verify:
+
+- Ecosystem Manager is reachable.
+- All 33 ecosystems are visible.
+- Runtime Manager displays truthful states.
+- Installed extensions are visible.
+- Catalog-only entries cannot be mistakenly executed.
+- Installation progress and failure states are displayed correctly.
+- Runtime health is observable.
+- Ecosystem-specific capabilities are visible.
+- Manga, Novel, and Anime screens use the correct installed sources.
+- Existing accepted Akari navigation and compact UI remain intact.
+
+Wire all required repositories, runtime adapters, and services through AkariAppGraph and the correct dependency injection architecture.
+
+Verify database entities, DAOs, repositories, and migrations.
+
+Do not lose existing user data during installation, update, migration, or removal.
+
+Do not create duplicate runtime managers or duplicate ecosystem registries.
+
+PHASE 9 — DOCUMENTATION ACCURACY
+
+Audit and synchronize all documentation with the actual implementation.
+
+At minimum, update:
+
+- docs/ECOSYSTEM_COMPATIBILITY_MATRIX.md
+- docs/UNIVERSAL-EXTENSION-ECOSYSTEM.md, if present
+- docs/UNIVERSAL_ECOSYSTEM_IMPLEMENTATION.md, if present
+- runtime architecture documentation
+- package format documentation
+- security documentation
+- installation and import documentation
+- verification status documentation
+
+Create or update:
+
+docs/AKARI_COMPLETE_ECOSYSTEM_AUDIT.md
+
+This report must contain:
+
+1. All 33 ecosystem IDs.
+2. Actual upstream URLs.
+3. Supported package formats.
+4. Runtime mappings.
+5. Capability levels.
+6. Installation eligibility.
+7. Actual execution status.
+8. Known limitations.
+9. Security verification results.
+10. Test results.
+11. Unsupported features.
+12. Remaining blockers.
+
+Use consistent compatibility definitions:
+
+- REGISTERED: Ecosystem is known to Akari.
+- CATALOG_AVAILABLE: Its catalog can be discovered or accessed.
+- RUNTIME_AVAILABLE: A compatible runtime exists, but execution is not yet verified.
+- INSTALLABLE: A real compatible package can be installed.
+- EXECUTION_VERIFIED: Actual upstream code or protocol execution has passed the defined verification tests.
+- FULLY_COMPATIBLE: Required workflows for the declared media type have passed.
+- UNSUPPORTED: Akari cannot currently support the ecosystem's execution requirements.
+
+Never upgrade a compatibility level based on assumptions.
+
+Documentation must be generated from or checked against the actual registry wherever practical, so the same mismatch cannot return.
+
+PHASE 10 — COMPREHENSIVE INTEGRATED TESTING
+
+IMPORTANT: Do not consider this project complete after testing isolated adapters.
+
+First complete all implementation and integration work.
+
+Then execute one comprehensive verification campaign covering the entire extension ecosystem.
+
+You may add and organize unit tests while implementing, but the final acceptance decision must be based on the complete integrated test campaign.
+
+The test campaign must verify the entire lifecycle and the interaction between all layers.
+
+A. Build and Static Verification
+
+Run the appropriate project checks:
+
+- Gradle configuration validation.
+- Dependency resolution.
+- Kotlin compilation.
+- Android resource processing.
+- Manifest validation.
+- Lint/static analysis where configured.
+- Unit test compilation.
+- Test dependency validation.
+
+Target Android API 30 compatibility and the project's actual configured minimum/target SDK requirements.
+
+Resolve all compilation errors, missing dependencies, duplicate classes, broken imports, and incorrect module references.
+
+B. Full Runtime Verification
+
+Test all eight runtimes through their actual lifecycle.
+
+For each runtime, verify:
+
+- Availability.
+- Initialization.
+- Health verification.
+- Capability verification.
+- Valid execution or validation-only behavior.
+- Timeout handling.
+- Failure isolation.
+- Shutdown.
+- Restart recovery.
+- Persisted state.
+
+Use real engine execution for runtimes claiming execution capability.
+
+Do not substitute mock success for actual execution.
+
+Mocks may be used for deterministic negative and failure-path tests, but must never be counted as proof of upstream compatibility.
+
+C. All-33 Ecosystem Verification
+
+Create an automated test matrix containing all 33 ecosystem definitions.
+
+For every ecosystem:
+
+1. Confirm unique ID and correct metadata.
+2. Resolve its runtime.
+3. Confirm the runtime supports that ecosystem.
+4. Verify package format compatibility.
+5. Verify catalog availability or correctly report its absence.
+6. Verify installation eligibility.
+7. Verify actual execution eligibility.
+8. Confirm unsupported capabilities are blocked.
+9. Compare runtime status against documentation.
+10. Confirm the UI exposes the correct status.
+
+For ecosystems claiming execution compatibility, run the real integration tests required by their format.
+
+For catalog-only or unsupported ecosystems, verify that execution and installation are correctly blocked.
+
+Do not mark all 33 ecosystems execution-verified merely because all 33 appear in the registry.
+
+D. Complete Installation-to-Execution Test
+
+This is a mandatory end-to-end scenario.
+
+Run the complete flow using a genuine compatible upstream extension package:
+
+Ecosystem Selection
+→ Repository Connection
+→ Catalog Synchronization
+→ Extension Discovery
+→ Package Download/Import
+→ Integrity Verification
+→ Manifest Validation
+→ Permission Review
+→ Runtime Resolution
+→ Installation
+→ Runtime Initialization
+→ Actual Extension Execution
+→ Search
+→ Series Details
+→ Chapter/Episode Discovery
+→ Content Extraction
+→ Library Addition
+→ Reading/Playback Handoff
+→ Reading Progress or Playback State
+→ Application Restart
+→ Extension State Recovery
+→ Update
+→ Uninstall
+→ Library Data Preservation.
+
+Run equivalent scenarios for Manga, Novel, and Anime where the relevant ecosystem and source capabilities support them.
+
+Use genuine test fixtures or permitted upstream test repositories. Never depend on fabricated production success data.
+
+E. Security Verification
+
+Run the complete security test suite against:
+
+- Redirect-based SSRF.
+- Private and loopback IP destinations.
+- DNS rebinding scenarios.
+- Malformed URLs.
+- ZIP path traversal.
+- Oversized archives.
+- Excessive decompression.
+- Invalid manifests.
+- Invalid checksums.
+- Malicious JavaScript behavior.
+- Script timeout.
+- Memory exhaustion attempts within controlled test limits.
+- WebView navigation restrictions.
+- Unauthorized bridge access.
+- Credential handling.
+- Companion server authentication.
+- Cross-extension data isolation.
+
+Verify that each attack or invalid input is rejected safely and produces a useful error.
+
+F. Failure and Recovery Verification
+
+Test real failure scenarios:
+
+- Repository unavailable.
+- Network disconnected.
+- Invalid catalog response.
+- Corrupted package.
+- Missing runtime.
+- Runtime initialization failure.
+- Script exception.
+- Script timeout.
+- Empty search results.
+- Missing chapters.
+- Missing episode streams.
+- Companion server unavailable.
+- App process termination during installation.
+- App restart after failed installation.
+- Failed extension update.
+- Uninstall with existing library records.
+
+Confirm that no fake content, false HEALTHY status, or false installation success is produced.
+
+G. Android Device Compatibility
+
+Verify the integrated system against Android 11 / API 30.
+
+Use an API 30 emulator or equivalent Android test environment where available.
+
+Test:
+
+- Application startup.
+- Ecosystem Manager.
+- Runtime Manager.
+- Repository synchronization.
+- Extension installation.
+- Actual source execution.
+- WebView behavior.
+- Storage Access Framework imports.
+- App background/foreground lifecycle.
+- Runtime cleanup.
+- Application restart recovery.
+
+Also evaluate performance with a low-memory Android profile representative of the OPPO CPH2269 device.
+
+Measure:
+
+- Startup time.
+- Runtime initialization time.
+- Memory usage.
+- Extension execution time.
+- Catalog synchronization time.
+- Cancellation responsiveness.
+- Crash and ANR behavior.
+
+Do not claim physical-device verification unless a physical device was actually used.
+
+PHASE 11 — FINAL ACCEPTANCE GATES
+
+The system can only be declared complete when all mandatory gates pass.
+
+Acceptance Gate| Required Result
+Ecosystem Registry| Exactly 33 valid unique definitions
+Runtime Registry| All 8 correctly defined
+Runtime Mapping| No missing or contradictory mappings
+Actual Upstream Execution| Verified for every ecosystem claiming execution support
+Catalog Installation| Genuine compatible package installation works
+Runtime Lifecycle| Correct persistent state transitions
+Security| Critical security tests pass
+Manga Integration| Supported workflows pass
+Novel Integration| Supported workflows pass
+Anime Integration| Supported workflows pass
+Database Integration| Persistence and migrations pass
+UI Integration| Correct screens and states are accessible
+Documentation| No compatibility-status mismatch
+API 30| Build and relevant tests pass
+End-to-End| Complete installation-to-execution scenarios pass
+
+If a particular ecosystem cannot pass execution tests, retain its honest lower compatibility level. Do not weaken the acceptance criteria or fabricate a passing result.
+
+PHASE 12 — FINAL REPORT
+
+After the complete verification campaign, produce:
+
+docs/AKARI_COMPLETE_ECOSYSTEM_AUDIT.md
+
+Also provide a final summary containing:
+
+1. Files modified.
+2. Architecture changes.
+3. Runtime repairs.
+4. Ecosystem-specific implementation changes.
+5. Catalog and installation improvements.
+6. Security fixes.
+7. Database and UI integration changes.
+8. Documentation corrections.
+9. Full test commands executed.
+10. Build results.
+11. Integrated test results.
+12. Security test results.
+13. API 30 verification results.
+14. Known limitations.
+15. Remaining blockers.
+
+For every test, report:
+
+- Exact command or test task.
+- Whether it actually executed.
+- Passed count.
+- Failed count.
+- Skipped count.
+- Relevant error details.
+
+Do not report a test as passed if it was not executed.
+
+Do not hide failed tests.
+
+Do not confuse compilation success with functional correctness.
+
+Do not confuse mocked tests with real upstream execution.
+
+Do not claim physical-device verification without physical-device evidence.
+
+---
+
+NON-NEGOTIABLE ENGINEERING RULES
+
+1. Make actual source-code changes, not just a plan or report.
+2. Complete the entire related implementation before the final integrated verification campaign.
+3. Do not stop after fixing the first few visible problems.
+4. Do not replace real implementations with placeholders.
+5. Do not generate fake extension packages or fake catalog data.
+6. Do not falsely report installation, health, or execution success.
+7. Do not claim all 33 ecosystems are fully compatible without evidence.
+8. Do not remove security checks to make tests pass.
+9. Do not break existing Manga, Novel, Anime, reader, player, library, or backup functionality.
+10. Preserve the accepted Akari UI and existing user data.
+11. Keep the implementation compatible with Android 11 / API 30.
+12. Avoid unnecessary memory consumption and background execution on low-end devices.
+13. Do not introduce unnecessary paid services, API keys, or cloud dependencies.
+14. Do not create duplicate or disconnected architecture.
+15. Do not stop at documentation updates while source-code problems remain.
+
+FINAL INSTRUCTION
+
+Treat this as one coordinated engineering project with a single final integrated acceptance campaign.
+
+First understand the entire system, then implement and connect all required repairs, then run the comprehensive test campaign against the complete application.
+
+The objective is not to make the repository look complete.
+
+The objective is to make Akari's Universal Extension Ecosystem genuinely functional, secure, accurately documented, persistent, and verifiably integrated with its Manga, Novel, and Anime systems.
+
+Begin by inspecting the active repository and continue through implementation, integration, verification, and the final evidence-based report. Do not stop after presenting an audit plan.

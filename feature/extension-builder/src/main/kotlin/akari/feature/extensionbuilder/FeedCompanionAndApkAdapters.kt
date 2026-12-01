@@ -354,7 +354,7 @@ class RepoJsonRuntimeAdapter(
                 append(item.summary.ifBlank { "Catalog metadata entry from ${manifest.ecosystem}." })
                 append("\n\nNote: Repository JSON entries describe upstream sources; native APK/JVM/Lua/.cs3 plugins are not executed in-app.")
             },
-            chapters = listOf(CatalogChapterItem("${item.id}_meta", "Upstream Source Metadata", 1f, item.detailUrl)),
+            chapters = emptyList(),
         )
 
     override suspend fun extractContentPreview(manifest: ExtensionManifest, chapterUrl: String): List<String> =
@@ -538,23 +538,25 @@ class CompanionServerRuntimeAdapter(
             "SUMIDOKU_SERVER" -> "$base/api/manga/${item.id}/chapters"
             else -> item.detailUrl
         }
-        val chapters = runCatching {
-            val raw = sandbox.fetchBoundedText(manifest, chaptersUrl, allowPrivateLan = allowLan, extraHeaders = headers, retries = 1)
-            val arr = if (raw.trimStart().startsWith("[")) JSONArray(raw) else JSONObject(raw).optJSONArray("chapters") ?: JSONArray()
-            (0 until minOf(arr.length(), 100)).mapNotNull { idx ->
-                val ch = arr.optJSONObject(idx) ?: return@mapNotNull null
-                val chId = ch.optString("id", "${idx + 1}")
-                val chName = ch.optString("name").ifBlank { ch.optString("title", "Chapter ${idx + 1}") }
-                val chNum = ch.optDouble("chapterNumber", (idx + 1).toDouble()).toFloat()
-                CatalogChapterItem(
-                    id = "${item.id}_ch_$chId",
-                    title = chName,
-                    number = chNum,
-                    url = "$base/api/v1/manga/${item.id}/chapter/$chId",
-                )
-            }
-        }.getOrElse {
-            listOf(CatalogChapterItem("${item.id}_srv_1", "Open from Companion Server", 1f, item.detailUrl))
+        val raw = sandbox.fetchBoundedText(manifest, chaptersUrl, allowPrivateLan = allowLan, extraHeaders = headers, retries = 1)
+        val trimmed = raw.trimStart()
+        val arr = when {
+            trimmed.startsWith("[") -> JSONArray(trimmed)
+            trimmed.startsWith("{") -> JSONObject(trimmed).optJSONArray("chapters")
+                ?: throw IllegalStateException("Companion server response missing 'chapters' array.")
+            else -> throw IllegalStateException("Unexpected non-JSON chapter response from companion server.")
+        }
+        val chapters = (0 until minOf(arr.length(), 100)).mapNotNull { idx ->
+            val ch = arr.optJSONObject(idx) ?: return@mapNotNull null
+            val chId = ch.optString("id", "${idx + 1}")
+            val chName = ch.optString("name").ifBlank { ch.optString("title", "Chapter ${idx + 1}") }
+            val chNum = ch.optDouble("chapterNumber", (idx + 1).toDouble()).toFloat()
+            CatalogChapterItem(
+                id = "${item.id}_ch_$chId",
+                title = chName,
+                number = chNum,
+                url = "$base/api/v1/manga/${item.id}/chapter/$chId",
+            )
         }
         return CatalogSeriesDetail(
             item = item,

@@ -96,11 +96,14 @@ class DeclarativeJsoupRuntimeAdapter(
         permissionManager.requirePermission(manifest, ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS)
         val html = sandbox.fetchBoundedText(manifest, chapterUrl)
         val doc = Jsoup.parse(html, chapterUrl)
-        val sel = manifest.contentSelector.ifBlank { "article p, img[src], img[data-src], video source[src]" }
-        return safeSelect(doc, sel).take(60).mapNotNull { el ->
+        val sel = manifest.contentSelector.ifBlank {
+            "article p, img[src], img[data-src], video[src], video source[src], source[src], iframe[src]"
+        }
+        return safeSelect(doc, sel).take(80).mapNotNull { el ->
             when (el.tagName().lowercase()) {
-                "img", "source" -> resolveImageOrMediaSrc(el)
-                else -> el.text().trim().takeIf { it.length > 12 }
+                "img", "video", "source", "iframe" -> resolveImageOrMediaSrc(el)
+                "a" -> el.absUrl("href").takeIf { isSafePublicUrl(it) } ?: el.text().trim().takeIf { it.isNotBlank() }
+                else -> el.text().trim().takeIf { it.isNotBlank() }
             }
         }
     }
@@ -562,13 +565,18 @@ class QuickJsRuntimeAdapter(
             runCatching { JSONObject(it).optString("contentSelector").ifBlank { manifest.contentSelector } }.getOrNull()
         } ?: manifest.contentSelector
         val doc = Jsoup.parse(html, chapterUrl)
-        val sel = contentSel.ifBlank { "article p, img[src], img[data-src], video source[src]" }
+        val sel = contentSel.ifBlank {
+            "article p, img[src], img[data-src], video[src], video source[src], source[src], iframe[src]"
+        }
         return runCatching {
-            doc.select(sel).take(60).mapNotNull { el ->
+            doc.select(sel).take(80).mapNotNull { el ->
                 when (el.tagName().lowercase()) {
-                    "img", "source" -> listOf(el.absUrl("src"), el.absUrl("data-src"))
+                    "img", "video", "source", "iframe" -> listOf(el.absUrl("src"), el.absUrl("data-src"), el.absUrl("data-lazy-src"))
                         .firstOrNull { NetworkSecurityUtils.validatePublicHttpsUrl(it) is UrlValidationResult.Valid }
-                    else -> el.text().trim().takeIf { it.length > 12 }
+                    "a" -> el.absUrl("href").takeIf {
+                        NetworkSecurityUtils.validatePublicHttpsUrl(it) is UrlValidationResult.Valid
+                    } ?: el.text().trim().takeIf { it.isNotBlank() }
+                    else -> el.text().trim().takeIf { it.isNotBlank() }
                 }
             }
         }.getOrDefault(emptyList())
