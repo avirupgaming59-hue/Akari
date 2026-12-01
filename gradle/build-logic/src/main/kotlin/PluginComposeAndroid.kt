@@ -15,7 +15,7 @@ import org.gradle.kotlin.dsl.dependencies
 class PluginComposeAndroid : Plugin<Project> {
     override fun apply(target: Project): Unit = with(target) {
         plugins {
-            alias(libs.plugins.kotlin.compose.compiler)
+            alias(libs.plugins.kotlin.compose)
         }
 
         android {
