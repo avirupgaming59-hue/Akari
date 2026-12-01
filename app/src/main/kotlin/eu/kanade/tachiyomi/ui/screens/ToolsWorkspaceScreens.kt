@@ -158,7 +158,8 @@ fun SourceHealthAndRepoScreen(
                     AkariEmptyState(
                         icon = Icons.Default.Extension,
                         title = "No Extensions Monitored Yet",
-                        message = "Install extensions from Ecosystem Manager, AI Builder, or SAF Package Import to monitor per-extension health and error isolation.",
+                        message = "Install extensions from Ecosystem Manager, AI Builder, or SAF Package Import to monitor" +
+                            "per-extension health and error isolation.",
                     )
                 }
             } else {
@@ -174,7 +175,11 @@ fun SourceHealthAndRepoScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("${ext.name} v${ext.version}", style = MaterialTheme.typography.titleSmall)
-                                    Text("${ext.ecosystem} · ${ext.runtimeId}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        "${ext.ecosystem} · ${ext.runtimeId}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                                 Switch(
                                     checked = ext.isEnabled,
@@ -301,8 +306,16 @@ fun WorkspaceAndTerminalScreen(
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             TabRow(selectedTabIndex = selectedTab) {
-                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Workspace (${extensions.size})", style = MaterialTheme.typography.labelMedium) })
-                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Runtime Terminal", style = MaterialTheme.typography.labelMedium) })
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text("Workspace (${extensions.size})", style = MaterialTheme.typography.labelMedium) },
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text("Runtime Terminal", style = MaterialTheme.typography.labelMedium) },
+                )
             }
 
             Column(
@@ -450,8 +463,16 @@ fun DownloadsAndTrackingScreen(
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             TabRow(selectedTabIndex = selectedTab) {
-                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Offline Downloads (${downloads.size})", style = MaterialTheme.typography.labelMedium) })
-                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Reading & Watch Tracking", style = MaterialTheme.typography.labelMedium) })
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text("Offline Downloads (${downloads.size})", style = MaterialTheme.typography.labelMedium) },
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text("Reading & Watch Tracking", style = MaterialTheme.typography.labelMedium) },
+                )
             }
 
             LazyColumn(
@@ -490,7 +511,9 @@ fun DownloadsAndTrackingScreen(
                             Column(modifier = Modifier.padding(AkariCompactUi.CardPadding), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text("Local Library Progress Tracker", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "Manga: ${library.count { it.mediaType == MediaType.MANGA }} · Novels: ${library.count { it.mediaType == MediaType.NOVEL }} · Anime: ${library.count { it.mediaType == MediaType.ANIME }}",
+                                    "Manga: ${library.count { it.mediaType == MediaType.MANGA }} · " +
+                                        "Novels: ${library.count { it.mediaType == MediaType.NOVEL }} · " +
+                                        "Anime: ${library.count { it.mediaType == MediaType.ANIME }}",
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                                 Text("Recent tracked sessions: ${history.size}", style = MaterialTheme.typography.bodySmall)
@@ -561,10 +584,16 @@ fun DiagnosticsScreen(
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 Column(modifier = Modifier.padding(AkariCompactUi.CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Subsystem Telemetry", style = MaterialTheme.typography.titleSmall)
-                    Text("Registered Ecosystems: ${EcosystemRegistry.allEcosystems.size} (Manga, Novel, Anime, JS, OPDS, Companion)", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Registered Ecosystems: ${EcosystemRegistry.allEcosystems.size} (Manga, Novel, Anime, JS, OPDS, Companion)",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     val installedCount = runtimeSnapshots.count { it.installState == akari.core.media.RuntimeInstallState.INSTALLED }
                     val healthyCount = runtimeSnapshots.count { it.effectiveStatus == akari.core.media.RuntimeLifecycleStatus.HEALTHY }
-                    Text("Hybrid Extension Runtimes: $installedCount/${ExtensionRuntimeRegistry.runtimes.size} installed · $healthyCount healthy", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Hybrid Extension Runtimes: $installedCount/${ExtensionRuntimeRegistry.runtimes.size} installed · $healthyCount healthy",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     Text("Installed Extensions: ${extensions.size} (${extensions.count { it.isEnabled }} enabled)", style = MaterialTheme.typography.bodySmall)
                     Text("Library Entries (Room v5): ${library.size}", style = MaterialTheme.typography.bodySmall)
                     Text("AI Models Registered: ${aiEngine.registry.allModels().size}", style = MaterialTheme.typography.bodySmall)
