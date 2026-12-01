@@ -52,8 +52,8 @@ dependencies {
     // Sort
     implementation(libs.natural.comparator)
 
-    // JavaScript engine
-    implementation(libs.quickJs)
+    // Shared QuickJS runtime used by source execution and extension-builder adapters.
+    implementation(libs.quickjs.kt)
 
     testImplementation(libs.bundles.test)
     testImplementation(libs.kotlinx.coroutines.test)

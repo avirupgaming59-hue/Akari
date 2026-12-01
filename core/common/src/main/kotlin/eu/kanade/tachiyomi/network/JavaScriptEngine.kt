@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.network
 
 import android.content.Context
-import app.cash.quickjs.QuickJs
+import com.dokar.quickjs.QuickJs
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
 /**
  * Util for evaluating JavaScript in sources.
  */
-@Suppress("UNUSED", "UNCHECKED_CAST")
+@Suppress("UNUSED")
 @Inject
 @SingleIn(AppScope::class)
 class JavaScriptEngine(context: Context) {
@@ -25,8 +25,8 @@ class JavaScriptEngine(context: Context) {
      * @return Result of JavaScript code as a primitive type.
      */
     suspend fun <T> evaluate(script: String): T = withContext(Dispatchers.Default) {
-        QuickJs.create().use {
-            it.evaluate(script) as T
+        QuickJs.create(Dispatchers.Default).use { engine ->
+            engine.evaluate<T>(script)
         }
     }
 }

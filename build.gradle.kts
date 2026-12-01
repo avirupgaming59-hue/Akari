@@ -30,3 +30,13 @@ tasks {
         }
     }
 }
+
+// Keep every Android library module aligned with the AndroidX dependencies
+// used by Akari. compileSdk does not change minSdk or targetSdk.
+subprojects {
+    plugins.withId("com.android.library") {
+        extensions.configure<com.android.build.gradle.LibraryExtension> {
+            compileSdk = 37.2
+        }
+    }
+}
