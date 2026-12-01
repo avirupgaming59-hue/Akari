@@ -36,7 +36,8 @@ tasks {
 subprojects {
     plugins.withId("com.android.library") {
         extensions.configure<com.android.build.gradle.LibraryExtension> {
-            compileSdk = 37.2
+            compileSdk = 37
+            compileSdkExtension = 2
         }
     }
 }
