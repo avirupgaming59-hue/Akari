@@ -299,6 +299,42 @@ object NovelParser {
             }
 
             // Cover id from <meta name="cover" content="cover-id"/>
+            val coverMetaId = Regex("""(?is)<meta\s+[^>]*name\s*=\s*["']cover["'][^>]*content\s*=\s*["']([^"']+)["']""")
+                .find(opfContent)?.groupValues?.getOrNull(1)
+                ?: Regex("""(?is)<meta\s+[^>]*content\s*=\s*["']([^"']+)["'][^>]*name\s*=\s*["']cover["']""")
+                    .find(opfContent)?.groupValues?.getOrNull(1)
+
+            val idToHref = mutableMapOf<String, String>()
+            var ncxHref: String? = null
+            var navHref: String? = null
+            Regex("""(?is)<item\s+([^>]+?)/?>""").findAll(opfContent).forEach { match ->
+                val attrs = match.groupValues[1]
+                val id = Regex("""id\s*=\s*["']([^"']+)["']""").find(attrs)?.groupValues?.getOrNull(1)
+                val href = Regex("""href\s*=\s*["']([^"']+)["']""").find(attrs)?.groupValues?.getOrNull(1)
+                val mediaType = Regex("""media-type\s*=\s*["']([^"']+)["']""").find(attrs)?.groupValues?.getOrNull(1).orEmpty()
+                val props = Regex("""properties\s*=\s*["']([^"']+)["']""").find(attrs)?.groupValues?.getOrNull(1).orEmpty()
+                if (id != null && href != null) {
+                    idToHref[id] = href
+                    if (mediaType.contains("dtbncx", ignoreCase = true) || href.endsWith(".ncx", ignoreCase = true)) {
+                        ncxHref = href
+                    }
+                    if (props.contains("nav", ignoreCase = true)) {
+                        navHref = href
+                    }
+                    if (coverZipPath == null && (props.contains("cover-image", ignoreCase = true) || id == coverMetaId)) {
+                        coverZipPath = resolveZipPath(href)
+                    }
+                }
+            }
+
+            if (coverZipPath == null && coverMetaId != null) {
+                idToHref[coverMetaId]?.let { coverZipPath = resolveZipPath(it) }
+            }
+
+            // Parse NCX chapter titles
+            ncxHref?.let { href ->
+                val ncxXml = entries[resolveZipPath(href)]?.let(::decodeBytesWithBom)
+                if (ncxXml != null) {
                     Regex(
                         """(?is)<navPoint[^>]*>.*?<navLabel[^>]*>\s*<text[^>]*>(.*?)</text>.*?</navLabel>""" +
                             """.*?<content\s+[^>]*src\s*=\s*["']([^"']+)["']"""
