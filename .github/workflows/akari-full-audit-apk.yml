@@ -69,8 +69,12 @@ jobs:
           if ! git diff --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -u
-            git commit -m "Apply Spotless formatting"
+            git add -u -- '*.kt' '*.kts' '*.xml'
+            if ! git diff --cached --quiet; then
+              git commit -m "Apply Spotless formatting"
+            else
+              echo "No supported source-formatting changes were staged."
+            fi
             git push origin HEAD:main
           else
             echo "No formatting changes were required."
@@ -80,7 +84,7 @@ jobs:
         run: ./gradlew check lintDebug :app:assembleDebug --continue --no-daemon --max-workers=2 --stacktrace --console=plain
 
       - name: Verify APK output
-        if: always()
+        if: success()
         shell: bash
         run: |
           set -euo pipefail
