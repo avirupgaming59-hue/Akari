@@ -186,7 +186,8 @@ class AkariCoreRobolectricTest {
     fun `four-stage builder validation installs extension per media type and uninstall preserves library`() = runTest {
         val libRepo = LibraryRepository(db)
         val extRepo = ExtensionRepository(db)
-        val sampleHtml = "<html><body><article><h1 class='title'>Horizon Quest</h1><a class='chap' href='https://example.org/c1'>Chapter 1</a><p>Chapter intro text.</p></article></body></html>"
+        val sampleHtml = "<html><body><article><h1 class='title'>Horizon Quest</h1>" +
+            "<a class='chap' href='https://example.org/c1'>Chapter 1</a><p>Chapter intro text.</p></article></body></html>"
 
         val novelExt = ExtensionManifest(
             id = "novel_built_ext",
@@ -239,7 +240,15 @@ class AkariCoreRobolectricTest {
         // 1. Valid .akari archive
         val akariBytes = buildZipBytes(
             "manifest.json" to """
-                {"id":"pkg_1","name":"Valid Akari Pkg","version":"1.2.0","ecosystem":"AKARI_JS","mediaTypes":["MANGA"],"baseUrl":"https://example.org/manga","permissions":["DOM_EXTRACT","NETWORK_PUBLIC_HTTPS"]}
+                {
+                  "id": "pkg_1",
+                  "name": "Valid Akari Pkg",
+                  "version": "1.2.0",
+                  "ecosystem": "AKARI_JS",
+                  "mediaTypes": ["MANGA"],
+                  "baseUrl": "https://example.org/manga",
+                  "permissions": ["DOM_EXTRACT", "NETWORK_PUBLIC_HTTPS"]
+                }
             """.trimIndent().toByteArray(),
             "source.js" to """const akariSource = { listSelector: "article", titleSelector: "h1", chapterSelector: "a" };""".toByteArray(),
         )
@@ -276,7 +285,14 @@ class AkariCoreRobolectricTest {
         val jsonPkg = ExtensionPackageImporter.inspectRawBytes(
             context,
             "source.json",
-            """{"id":"json_1","name":"JSON Catalog","ecosystem":"AKARI_DOM","mediaTypes":["ANIME"],"baseUrl":"https://example.org/anime","permissions":["DOM_EXTRACT","NETWORK_PUBLIC_HTTPS"]}""".toByteArray(),
+            """{
+                "id": "json_1",
+                "name": "JSON Catalog",
+                "ecosystem": "AKARI_DOM",
+                "mediaTypes": ["ANIME"],
+                "baseUrl": "https://example.org/anime",
+                "permissions": ["DOM_EXTRACT", "NETWORK_PUBLIC_HTTPS"]
+            }""".toByteArray(),
         )
         assertTrue(jsonPkg.isValidForPreview)
         assertTrue(jsonPkg.isExecutableInAkari)
@@ -384,7 +400,10 @@ class AkariCoreRobolectricTest {
             val v2Db = it.writableDatabase
             AkariDatabase.MIGRATION_1_2.migrate(v2Db)
             AkariDatabase.MIGRATION_2_3.migrate(v2Db)
-            val cursor = v2Db.query("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('ecosystem_states','runtime_states','cached_catalog_items')")
+            val cursor = v2Db.query(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name IN " +
+                    "('ecosystem_states', 'runtime_states', 'cached_catalog_items')",
+            )
             assertEquals(3, cursor.count)
             cursor.close()
         }
