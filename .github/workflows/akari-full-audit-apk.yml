@@ -1,0 +1,87 @@
+name: Akari Full Audit and APK Build
+
+on:
+  push:
+    branches:
+      - akari/universal-ecosystem-integration
+  pull_request:
+    branches:
+      - akari-phase-2
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: akari-full-audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full-validation:
+    name: Full repository validation and Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Record repository inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Tracked files: $(git ls-files | wc -l)"
+          echo "Kotlin files: $(git ls-files '*.kt' '*.kts' | wc -l)"
+          echo "XML files: $(git ls-files '*.xml' | wc -l)"
+          echo "JSON files: $(git ls-files '*.json' | wc -l)"
+          echo "Gradle files: $(git ls-files '*gradle*' | wc -l)"
+          git diff --check
+
+      - name: Validate Gradle configuration
+        run: ./gradlew help --no-daemon --stacktrace --console=plain
+
+      - name: Run all project checks and unit tests
+        run: ./gradlew check --no-daemon --stacktrace --console=plain
+
+      - name: Run Android lint
+        run: ./gradlew lintDebug --no-daemon --stacktrace --console=plain
+
+      - name: Build Android debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace --console=plain
+
+      - name: Verify APK output exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          find app/build/outputs/apk -type f -name '*.apk' -print
+          test -n "$(find app/build/outputs/apk -type f -name '*.apk' -print -quit)"
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: akari-validation-reports
+          path: |
+            **/build/reports/tests/**
+            **/build/reports/lint-results-*.html
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: akari-debug-apk
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
