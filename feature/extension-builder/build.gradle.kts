@@ -29,7 +29,7 @@ dependencies {
     api(project(":feature:web-intelligence"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.documentfile)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodelCompose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.webkit)
     implementation(libs.quickjs.kt)
