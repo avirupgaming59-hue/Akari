@@ -32,7 +32,7 @@ data class UniversalRepoImportResult(
     val schemaId: String? = null,
     val extensions: List<UniversalExtensionEntity>,
     val statusMessage: String,
-    val preservedArtifactPath: String? = null
+    val preservedArtifactPath: String? = null,
 )
 
 class UniversalExtensionManager(
@@ -44,7 +44,7 @@ class UniversalExtensionManager(
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
-        .build()
+        .build(),
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -56,7 +56,7 @@ class UniversalExtensionManager(
 
     suspend fun inspectAndImportRepository(
         rawUrl: String,
-        preferredEcosystemId: String? = null
+        preferredEcosystemId: String? = null,
     ): Result<UniversalRepoImportResult> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanUrl = rawUrl.trim().trimEnd('/')
@@ -90,7 +90,7 @@ class UniversalExtensionManager(
                             lifecycleState = ExtensionLifecycleState.DISCOVERED.name,
                             verifiedExecutable = false,
                             compatibilityNote = "Live Suwayomi GraphQL server detected.",
-                            rawPayloadJson = src.rawConfigJson
+                            rawPayloadJson = src.rawConfigJson,
                         )
                     }
                     dao.upsertUniversalExtensions(entities)
@@ -100,7 +100,7 @@ class UniversalExtensionManager(
                         formatKind = RepoFormatKind.JSON_MANIFEST,
                         detectedEcosystemId = "suwayomi",
                         extensions = entities,
-                        statusMessage = outcome.summary
+                        statusMessage = outcome.summary,
                     )
                 }
             }
@@ -123,7 +123,7 @@ class UniversalExtensionManager(
                 bytes = bytes,
                 contentType = contentType,
                 declaredSchemaHeader = schemaHeader,
-                preferredEcosystemId = preferredEcosystemId
+                preferredEcosystemId = preferredEcosystemId,
             )
         }
     }
@@ -133,7 +133,7 @@ class UniversalExtensionManager(
         bytes: ByteArray,
         contentType: String = "",
         declaredSchemaHeader: String? = null,
-        preferredEcosystemId: String? = null
+        preferredEcosystemId: String? = null,
     ): UniversalRepoImportResult = withContext(Dispatchers.IO) {
         val detectedFormat = detectRepositoryFormat(repoUrl, contentType, bytes)
 
@@ -150,7 +150,7 @@ class UniversalExtensionManager(
                     detectedEcosystemId = preferredEcosystemId ?: "unknown",
                     extensions = emptyList(),
                     statusMessage = pbResult.statusBanner,
-                    preservedArtifactPath = rawFile.absolutePath
+                    preservedArtifactPath = rawFile.absolutePath,
                 )
             }
 
@@ -172,7 +172,7 @@ class UniversalExtensionManager(
                     minSdk = entry.minSdk.coerceAtLeast(30),
                     lifecycleState = ExtensionLifecycleState.DISCOVERED.name,
                     verifiedExecutable = false,
-                    dependenciesJson = json.encodeToString(deps)
+                    dependenciesJson = json.encodeToString(deps),
                 )
             }
             dao.upsertUniversalExtensions(entities)
@@ -182,7 +182,7 @@ class UniversalExtensionManager(
                 detectedEcosystemId = pbResult.entries.firstOrNull()?.ecosystemId ?: (preferredEcosystemId ?: "mihon"),
                 schemaId = pbResult.schemaId,
                 extensions = entities,
-                statusMessage = pbResult.statusBanner
+                statusMessage = pbResult.statusBanner,
             )
         }
 
@@ -197,7 +197,7 @@ class UniversalExtensionManager(
                 detectedEcosystemId = preferredEcosystemId ?: "unknown",
                 extensions = emptyList(),
                 statusMessage = "Unsupported repository format.",
-                preservedArtifactPath = rawFile.absolutePath
+                preservedArtifactPath = rawFile.absolutePath,
             )
         }
 
@@ -219,7 +219,7 @@ class UniversalExtensionManager(
                         minSdk = 30,
                         lifecycleState = ExtensionLifecycleState.DISCOVERED.name,
                         verifiedExecutable = false,
-                        rawPayloadJson = text
+                        rawPayloadJson = text,
                     )
                 }
             }
@@ -236,7 +236,7 @@ class UniversalExtensionManager(
             formatKind = detectedFormat,
             detectedEcosystemId = ecosystemId,
             extensions = entities,
-            statusMessage = "Loaded ${entities.size} extension(s) from $ecosystemId repository."
+            statusMessage = "Loaded ${entities.size} extension(s) from $ecosystemId repository.",
         )
     }
 
@@ -323,7 +323,7 @@ class UniversalExtensionManager(
     private fun extractExtensionsFromJsonPayload(
         ecosystemId: String,
         rawJson: String,
-        repoUrl: String
+        repoUrl: String,
     ): List<UniversalExtensionEntity> {
         val element = json.parseToJsonElement(rawJson)
         // Resolve CloudStream repo.json pluginLists automatically if reachable
@@ -349,7 +349,7 @@ class UniversalExtensionManager(
     private fun extractEntriesFromJsonElement(
         ecosystemId: String,
         element: JsonElement,
-        repoUrl: String
+        repoUrl: String,
     ): List<UniversalExtensionEntity> {
         val list: List<JsonObject> = when (element) {
             is JsonArray -> element.mapNotNull { it as? JsonObject }
@@ -424,7 +424,7 @@ class UniversalExtensionManager(
                 lifecycleState = ExtensionLifecycleState.DISCOVERED.name,
                 verifiedExecutable = false,
                 dependenciesJson = json.encodeToString(deps),
-                rawPayloadJson = obj.toString()
+                rawPayloadJson = obj.toString(),
             )
         }
     }
@@ -432,7 +432,7 @@ class UniversalExtensionManager(
     fun detectRuntimeRequirement(
         ecosystemId: String,
         obj: JsonObject,
-        packageUrl: String
+        packageUrl: String,
     ): RuntimeKind {
         val explicit = obj["runtime"]?.jsonPrimitive?.contentOrNull
             ?: obj["runtimeType"]?.jsonPrimitive?.contentOrNull
@@ -487,11 +487,13 @@ class UniversalExtensionManager(
                 RuntimeKind.DECLARATIVE_RULE,
                 RuntimeKind.HTTP_API_BRIDGE,
                 RuntimeKind.LIVE_SERVER_BRIDGE,
-                RuntimeKind.PROTOBUF_SCHEMA -> true
+                RuntimeKind.PROTOBUF_SCHEMA,
+                -> true
                 RuntimeKind.WASM_INSPECTOR_BRIDGE,
                 RuntimeKind.DART_BRIDGE,
                 RuntimeKind.LUA_BRIDGE,
-                RuntimeKind.NATIVE_BINARY_UNSUPPORTED -> false
+                RuntimeKind.NATIVE_BINARY_UNSUPPORTED,
+                -> false
             }
 
             val isCompatible = platformOk && runtimeSupported
@@ -520,8 +522,8 @@ class UniversalExtensionManager(
                     lifecycleState = nextState,
                     compatibilityNote = reason,
                     verifiedExecutable = if (!isCompatible) false else ext.verifiedExecutable,
-                    updatedAt = System.currentTimeMillis()
-                )
+                    updatedAt = System.currentTimeMillis(),
+                ),
             )
 
             CompatibilityReport(
@@ -535,14 +537,14 @@ class UniversalExtensionManager(
                 canExecuteInProcess = runtimeSupported,
                 requiresCompanionServer = !runtimeSupported &&
                     (runtime == RuntimeKind.WASM_INSPECTOR_BRIDGE || runtime == RuntimeKind.NATIVE_BINARY_UNSUPPORTED),
-                reason = reason
+                reason = reason,
             )
         }
     }
 
     suspend fun installAndVerifyExtension(
         extensionId: String,
-        onProgress: (InstallProgressUpdate) -> Unit = {}
+        onProgress: (InstallProgressUpdate) -> Unit = {},
     ): Result<ExecutionVerificationResult> {
         val compatRes = checkCompatibility(extensionId)
         if (compatRes.isFailure) return Result.failure(compatRes.exceptionOrNull()!!)
@@ -555,8 +557,8 @@ class UniversalExtensionManager(
                     lifecycleState = ExtensionLifecycleState.UNSUPPORTED.name,
                     verifiedExecutable = false,
                     lastError = compat.reason,
-                    updatedAt = System.currentTimeMillis()
-                )
+                    updatedAt = System.currentTimeMillis(),
+                ),
             )
             return Result.failure(IllegalStateException(compat.reason))
         }
@@ -577,8 +579,8 @@ class UniversalExtensionManager(
                     lifecycleState = ExtensionLifecycleState.ERROR.name,
                     verifiedExecutable = false,
                     lastError = msg,
-                    updatedAt = System.currentTimeMillis()
-                )
+                    updatedAt = System.currentTimeMillis(),
+                ),
             )
             return Result.failure(IllegalStateException(msg))
         }
@@ -589,7 +591,7 @@ class UniversalExtensionManager(
             lifecycleState = ExtensionLifecycleState.INSTALLED.name,
             installedAt = System.currentTimeMillis(),
             updatedAt = System.currentTimeMillis(),
-            lastError = ""
+            lastError = "",
         )
         dao.upsertUniversalExtension(ext)
 
@@ -619,8 +621,8 @@ class UniversalExtensionManager(
                 verifiedExecutable = verification.isVerifiedExecutable,
                 lastError = verification.error.orEmpty(),
                 compatibilityNote = if (verification.isVerifiedExecutable) verification.summary else ext.compatibilityNote,
-                updatedAt = System.currentTimeMillis()
-            )
+                updatedAt = System.currentTimeMillis(),
+            ),
         )
 
         // Register safe verified HTTPS / declarative entry into EcosystemSources so Browse can use it
@@ -636,8 +638,8 @@ class UniversalExtensionManager(
                     endpointUrl = ext.endpointUrl.ifBlank { ext.repoUrl },
                     healthStatus = "HEALTHY",
                     lastMessage = verification.summary,
-                    rawConfigJson = ext.rawPayloadJson
-                )
+                    rawConfigJson = ext.rawPayloadJson,
+                ),
             )
         }
 
@@ -646,8 +648,8 @@ class UniversalExtensionManager(
                 extensionId = extensionId,
                 stage = if (verification.isVerifiedExecutable) ExtensionLifecycleState.VERIFIED_EXECUTABLE else ExtensionLifecycleState.ERROR,
                 progressPercent = 100,
-                message = verification.error ?: verification.summary
-            )
+                message = verification.error ?: verification.summary,
+            ),
         )
         return if (verification.isVerifiedExecutable) {
             Result.success(verification)
@@ -673,8 +675,8 @@ class UniversalExtensionManager(
                     verifiedExecutable = false,
                     installedAt = 0L,
                     lastError = "",
-                    updatedAt = System.currentTimeMillis()
-                )
+                    updatedAt = System.currentTimeMillis(),
+                ),
             )
         }
         runtimeManager.evictIdleRuntimes()
@@ -699,7 +701,7 @@ class UniversalExtensionManager(
         ecosystemId: String,
         packageUrl: String,
         sha256: String,
-        version: String
+        version: String,
     ): List<DependencySpec> {
         val depsArr = obj["dependencies"] as? JsonArray
         if (depsArr != null && depsArr.isNotEmpty()) {
@@ -719,7 +721,7 @@ class UniversalExtensionManager(
                     minVersion = ver,
                     expectedSha256 = hash,
                     expectedLicense = lic,
-                    candidateUrls = mirrors
+                    candidateUrls = mirrors,
                 )
             }
         }
@@ -731,7 +733,7 @@ class UniversalExtensionManager(
         ecosystemId: String,
         packageUrl: String,
         sha256: String,
-        version: String
+        version: String,
     ): List<DependencySpec> {
         val desc = EcosystemRegistry.findById(ecosystemId)
         val license = desc?.license ?: "Apache-2.0"
@@ -748,12 +750,12 @@ class UniversalExtensionManager(
         return listOf(
             DependencySpec(
                 id = "${extId}_core",
-                packageName = "${ecosystemId}-adapter-runtime",
+                packageName = "$ecosystemId-adapter-runtime",
                 minVersion = version.ifBlank { "1.0.0" },
                 expectedSha256 = sha256,
                 expectedLicense = license,
-                candidateUrls = if (validUrl != null) listOf(validUrl) else emptyList()
-            )
+                candidateUrls = if (validUrl != null) listOf(validUrl) else emptyList(),
+            ),
         )
     }
 
@@ -761,7 +763,7 @@ class UniversalExtensionManager(
         repoUrl: String,
         bytes: ByteArray,
         contentType: String,
-        statusMessage: String
+        statusMessage: String,
     ): File {
         val dir = File(context.cacheDir, "akari_preserved_repos").apply { mkdirs() }
         val file = File(dir, "repo_${System.currentTimeMillis()}.bin")
@@ -774,8 +776,8 @@ class UniversalExtensionManager(
                 contentType = contentType.ifBlank { "application/octet-stream" },
                 rawFilePath = file.absolutePath,
                 sizeBytes = bytes.size.toLong(),
-                statusMessage = statusMessage
-            )
+                statusMessage = statusMessage,
+            ),
         )
         return file
     }

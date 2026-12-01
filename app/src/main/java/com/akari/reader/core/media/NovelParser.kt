@@ -5,7 +5,7 @@ import java.nio.charset.Charset
 data class ParsedNovelChapter(
     val title: String,
     val content: String,
-    val sourcePath: String = ""
+    val sourcePath: String = "",
 )
 
 data class ParsedNovelBook(
@@ -14,7 +14,7 @@ data class ParsedNovelBook(
     val synopsis: String,
     val coverPath: String? = null,
     val chapters: List<ParsedNovelChapter>,
-    val wordCount: Int = 0
+    val wordCount: Int = 0,
 )
 
 object NovelParser {
@@ -22,7 +22,7 @@ object NovelParser {
     private val chapterHeadingRegex = Regex(
         pattern = """^(?:#{1,3}\s+.+|(?:chapter|chap\.|part|book|prologue|epilogue|interlude)\s*[\dIVXLC.:-]*.*|""" +
             """(?:অধ্যায়|পর্ব|পরিচ্ছেদ|ভূমিকা|উপসংহার)\s*[\d০-৯.:-]*.*|第[\d一二三四五六七八九十百千]+[章話節回].*|プロローグ.*|エピローグ.*)$""",
-        options = setOf(RegexOption.IGNORE_CASE)
+        options = setOf(RegexOption.IGNORE_CASE),
     )
 
     fun decodeBytesWithBom(bytes: ByteArray): String {
@@ -71,7 +71,7 @@ object NovelParser {
     fun splitTxtIntoChapters(
         rawText: String,
         fallbackPrefix: String = "Section",
-        maxCharsPerChapter: Int = 6500
+        maxCharsPerChapter: Int = 6500,
     ): List<ParsedNovelChapter> {
         val normalized = rawText
             .replace("\uFEFF", "")
@@ -247,7 +247,7 @@ object NovelParser {
             author = author,
             synopsis = annotation.ifBlank { "Imported FB2 novel (${finalChapters.size} chapters)." },
             chapters = finalChapters,
-            wordCount = words
+            wordCount = words,
         )
     }
 
@@ -337,7 +337,7 @@ object NovelParser {
                 if (ncxXml != null) {
                     Regex(
                         """(?is)<navPoint[^>]*>.*?<navLabel[^>]*>\s*<text[^>]*>(.*?)</text>.*?</navLabel>""" +
-                            """.*?<content\s+[^>]*src\s*=\s*["']([^"']+)["']"""
+                            """.*?<content\s+[^>]*src\s*=\s*["']([^"']+)["']""",
                     ).findAll(ncxXml)
                         .forEach { m ->
                             val label = decodeHtmlEntities(m.groupValues[1]).trim()
@@ -398,7 +398,7 @@ object NovelParser {
             synopsis = synopsis.ifBlank { "Imported EPUB (${chapters.size} chapters)." },
             coverPath = coverZipPath,
             chapters = chapters,
-            wordCount = words
+            wordCount = words,
         )
     }
 }

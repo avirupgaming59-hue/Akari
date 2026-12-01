@@ -60,17 +60,17 @@ data class BrowseState(
     val query: String = "",
     val isLoading: Boolean = false,
     val results: List<MediaItemEntity> = emptyList(),
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
 data class PendingExtensionReview(
     val validation: ExtensionValidationResult,
-    val rawJson: String
+    val rawJson: String,
 )
 
 data class DriveFolderCrumb(
     val id: String,
-    val name: String
+    val name: String,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -226,7 +226,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _browseState.value = _browseState.value.copy(
             selectedType = type,
             selectedEcosystemSourceId = null,
-            errorMessage = null
+            errorMessage = null,
         )
         searchBrowse(_browseState.value.query)
     }
@@ -234,7 +234,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun selectEcosystemSourceForBrowse(source: EcosystemSourceEntity?) {
         _browseState.value = _browseState.value.copy(
             selectedEcosystemSourceId = source?.id,
-            errorMessage = null
+            errorMessage = null,
         )
         searchBrowse(_browseState.value.query)
     }
@@ -252,7 +252,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _browseState.value = _browseState.value.copy(
                 query = query,
                 isLoading = true,
-                errorMessage = null
+                errorMessage = null,
             )
             val result = if (activeEcoSource != null) {
                 repository.searchEcosystemSource(activeEcoSource, query)
@@ -270,12 +270,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _browseState.value = _browseState.value.copy(
                     isLoading = false,
                     results = items,
-                    errorMessage = if (items.isEmpty()) "No matching titles found." else null
+                    errorMessage = if (items.isEmpty()) "No matching titles found." else null,
                 )
             }.onFailure { err ->
                 _browseState.value = _browseState.value.copy(
                     isLoading = false,
-                    errorMessage = err.localizedMessage ?: "Network request failed."
+                    errorMessage = err.localizedMessage ?: "Network request failed.",
                 )
             }
         }
@@ -296,8 +296,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         val tvOrLegado = runCatching {
                             when {
                                 res.content.contains("bookSourceName") -> EcosystemBridgeClient.parseEcosystemPayload("legado", res.content)
-                                (res.content.contains("\"sites\"") ||
-                                    res.content.contains("\"lives\"")) ->
+                                (
+                                    res.content.contains("\"sites\"") ||
+                                        res.content.contains("\"lives\"")
+                                    ) ->
                                     EcosystemBridgeClient.parseEcosystemPayload("tvbox", res.content)
                                 else -> null
                             }
@@ -479,7 +481,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val updated = prefs.storagePreferences.first().copy(
                 activeBackend = StorageBackend.EXTERNAL_SAF,
                 safTreeUri = treeUri.toString(),
-                safDisplayName = label
+                safDisplayName = label,
             )
             prefs.updateStoragePreferences { updated }
             storageManager.ensureSafStructure(treeUri.toString())
@@ -571,7 +573,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun loadDriveFiles(
         folderId: String = _driveFolderStack.value.lastOrNull()?.id ?: "root",
         searchQuery: String = "",
-        appendPageToken: String? = null
+        appendPageToken: String? = null,
     ) {
         viewModelScope.launch {
             _driveBusy.value = true
@@ -613,7 +615,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 file = file,
                 prefs = prefsSnapshot,
                 destSubFolder = "Imports",
-                onProgress = { pct -> _driveStatusMessage.value = "Downloading ${file.name}: $pct%" }
+                onProgress = { pct -> _driveStatusMessage.value = "Downloading ${file.name}: $pct%" },
             ).onSuccess { savedUri ->
                 val uri = Uri.parse(savedUri)
                 when (val imported = importer.importDocument(uri)) {
@@ -669,7 +671,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun prepareDriveVideoStream(
         fileId: String,
         title: String,
-        onReady: (mediaId: String, chapterId: String) -> Unit
+        onReady: (mediaId: String, chapterId: String) -> Unit,
     ) {
         val mediaId = "drive_media_$fileId"
         val chapterId = "drive_ep_$fileId"
@@ -686,14 +688,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     sourceName = "Google Drive",
                     coverUrl = "",
                     externalUrl = "drive://$fileId",
-                    inLibrary = false
+                    inLibrary = false,
                 )
                 val ep = ChapterEntity(
                     id = chapterId,
                     mediaId = mediaId,
                     chapterNumber = 1f,
                     title = title,
-                    videoStreamUrl = "drive://$fileId"
+                    videoStreamUrl = "drive://$fileId",
                 )
                 repository.importLocalMedia(item, listOf(ep))
             }
@@ -735,8 +737,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     code = code.trim().lowercase(),
                     displayName = displayName.trim(),
                     nativeName = nativeName.trim(),
-                    translationsJson = translationsJson
-                )
+                    translationsJson = translationsJson,
+                ),
             )
             prefs.setLanguageCode(code.trim().lowercase())
             _statusBanner.value = "Saved & activated language pack: $displayName"
@@ -901,7 +903,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             universalExtensionManager.executeExtension(
                 extensionId,
-                RuntimeExecutionInput(action = "SEARCH", query = query)
+                RuntimeExecutionInput(action = "SEARCH", query = query),
             ).onSuccess { out ->
                 _statusBanner.value = out.diagnostic
             }.onFailure { err ->
