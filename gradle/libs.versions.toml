@@ -99,7 +99,6 @@ media3 = "1.6.1"
 coroutines = "1.10.2"
 serializationJson = "1.8.1"
 quickjsKt = "1.0.3"
-firebaseBom = "34.17.0"
 mlkitTextRecognition = "16.0.1"
 mlkitLanguageId = "17.0.6"
 robolectric = "4.14.1"
@@ -291,4 +290,5 @@ serialization = ["kotlinx-serialization-json", "kotlinx-serialization-jsonOkio",
 shizuku = ["shizuku-api", "shizuku-provider"]
 sqldelight = ["sqldelight-androidxDriver", "sqldelight-async", "sqldelight-coroutines", "sqldelight-androidxPaging"]
 test = ["junit-jupiter", "kotest-assertions", "mockk"]
+
 
