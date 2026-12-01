@@ -296,7 +296,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         val tvOrLegado = runCatching {
                             when {
                                 res.content.contains("bookSourceName") -> EcosystemBridgeClient.parseEcosystemPayload("legado", res.content)
-                                res.content.contains("\"sites\"") || res.content.contains("\"lives\"") -> EcosystemBridgeClient.parseEcosystemPayload("tvbox", res.content)
+                                res.content.contains("\"sites\"") || res.content.contains("\"lives\"") ->" +
+                                    "EcosystemBridgeClient.parseEcosystemPayload("tvbox", res.content)
                                 else -> null
                             }
                         }.getOrNull()
@@ -820,7 +821,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _backupBusy.value = true
             backupManager.restoreEncryptedBackup(uri, passphrase)
                 .onSuccess { summary ->
-                    val msg = "Restored ${summary.mediaCount} titles, ${summary.chapterCount} chapters, ${summary.glossaryCount} glossary & ${summary.ecosystemSourceCount} sources."
+                    val msg = "Restored ${summary.mediaCount} titles, ${summary.chapterCount} chapters," +
+                        "${summary.glossaryCount} glossary & ${summary.ecosystemSourceCount} sources."
                     _backupStatus.value = msg
                     _statusBanner.value = msg
                 }
