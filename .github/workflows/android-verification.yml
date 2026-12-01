@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - akari-phase-2
+      - fix/gradle-check-test-lint-debug
   workflow_dispatch:
 
 permissions:

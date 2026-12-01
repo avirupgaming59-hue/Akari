@@ -26,7 +26,7 @@ class JavaScriptEngine(context: Context) {
      */
     suspend fun <T> evaluate(script: String): T = withContext(Dispatchers.Default) {
         QuickJs.create(Dispatchers.Default).use { engine ->
-            engine.evaluate<T>(script)
+            engine.evaluate(script) as T
         }
     }
 }
