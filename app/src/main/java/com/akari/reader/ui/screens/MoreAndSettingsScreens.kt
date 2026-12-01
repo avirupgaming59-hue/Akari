@@ -761,7 +761,9 @@ fun CoreSettingsScreen(
                         Text("AKARI (আকারি)", style = MaterialTheme.typography.titleMedium)
                     }
                     Text(
-                        text = "Built on Kotlin & Jetpack Compose with Mihon-inspired navigation (Apache-2.0, github.com/mihonapp/mihon), Media3 ExoPlayer, Room, Coil, Play Services Auth, and Firebase AI Logic.",
+                        text = "Built on Kotlin & Jetpack Compose with Mihon-inspired navigation (Apache-2.0," +
+                            "github.com/mihonapp/mihon), Media3 ExoPlayer, Room, Coil, Play Services Auth, and" +
+                            "Firebase AI Logic.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
