@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -32,17 +33,14 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -65,6 +63,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import akari.core.common.UrlValidationResult
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactOutlinedButton
+import akari.core.designsystem.AkariCompactTonalButton
+import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariStatusPill
 import akari.feature.aicore.AIExecutionEngine
 import akari.feature.aicore.AIRequest
@@ -272,10 +274,11 @@ fun UniversalBrowserScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Universal Browser & Web Intelligence") },
+                expandedHeight = AkariCompactUi.TopBarHeight,
+                title = { Text("Universal Browser & Web Intelligence", style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("browser_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("browser_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                     }
                 },
                 actions = {
@@ -287,15 +290,16 @@ fun UniversalBrowserScreen(
                                 webViewRef?.reload()
                             }
                         },
+                        modifier = Modifier.size(38.dp),
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Reload")
+                        Icon(Icons.Default.Refresh, contentDescription = "Reload", modifier = Modifier.size(18.dp))
                     }
                     IconButton(
                         onClick = ::inspectLiveDom,
                         enabled = !rendererTerminated && webViewRef != null,
-                        modifier = Modifier.testTag("inspect_dom_btn"),
+                        modifier = Modifier.size(38.dp).testTag("inspect_dom_btn"),
                     ) {
-                        Icon(Icons.Default.Analytics, contentDescription = "Inspect DOM")
+                        Icon(Icons.Default.Analytics, contentDescription = "Inspect DOM", modifier = Modifier.size(18.dp))
                     }
                 },
             )
@@ -309,19 +313,20 @@ fun UniversalBrowserScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 OutlinedTextField(
                     value = urlInput,
                     onValueChange = { urlInput = it },
                     singleLine = true,
                     label = { Text("HTTPS URL") },
+                    textStyle = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = { navigateTo(urlInput) }, modifier = Modifier.testTag("browser_go_btn")) {
-                    Text("Go")
+                AkariCompactButton(onClick = { navigateTo(urlInput) }, modifier = Modifier.testTag("browser_go_btn")) {
+                    Text("Go", style = MaterialTheme.typography.labelMedium)
                 }
             }
 
@@ -330,13 +335,13 @@ fun UniversalBrowserScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
                 ) {
                     Text(
                         text = validationError.orEmpty(),
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(10.dp),
+                        modifier = Modifier.padding(8.dp),
                     )
                 }
             }
@@ -351,17 +356,17 @@ fun UniversalBrowserScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AkariStatusPill(label = "HTTPS + SSRF Guard", icon = Icons.Default.Shield)
-                FilledTonalButton(
+                AkariCompactTonalButton(
                     onClick = ::inspectLiveDom,
                     enabled = !rendererTerminated && webViewRef != null,
                 ) {
-                    Icon(Icons.Default.MenuBook, contentDescription = null)
-                    Text(" Smart Reader / DOM")
+                    Icon(Icons.Default.MenuBook, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                    Text(" Smart Reader / DOM", style = MaterialTheme.typography.labelMedium)
                 }
             }
 
@@ -370,7 +375,7 @@ fun UniversalBrowserScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(24.dp),
+                            .padding(16.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -381,17 +386,18 @@ fun UniversalBrowserScreen(
                                 .testTag("browser_renderer_recovery_card"),
                         ) {
                             Column(
-                                modifier = Modifier.padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Icon(
                                         Icons.Default.Warning,
                                         contentDescription = "Renderer interrupted",
                                         tint = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.size(18.dp),
                                     )
                                     Text(
                                         text = if (rendererDidCrash) {
@@ -399,27 +405,27 @@ fun UniversalBrowserScreen(
                                         } else {
                                             "Browser Renderer Reclaimed"
                                         },
-                                        style = MaterialTheme.typography.titleMedium,
+                                        style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onErrorContainer,
                                     )
                                 }
                                 Text(
                                     text = "Chromium's web renderer process stopped unexpectedly while handling this page. AKARI isolated the fault so your library and session remain safe.",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    AkariCompactButton(
                                         onClick = { recoverWebView(activeUrl, resetCounters = true) },
                                         modifier = Modifier.testTag("browser_recover_reload_btn"),
                                     ) {
-                                        Text("Recover & Reload")
+                                        Text("Recover & Reload", style = MaterialTheme.typography.labelMedium)
                                     }
-                                    OutlinedButton(
+                                    AkariCompactOutlinedButton(
                                         onClick = { recoverWebView(SAFE_FALLBACK_URL, resetCounters = true) },
                                         modifier = Modifier.testTag("browser_recover_safe_btn"),
                                     ) {
-                                        Text("Open Safe Page")
+                                        Text("Open Safe Page", style = MaterialTheme.typography.labelMedium)
                                     }
                                 }
                             }
@@ -503,30 +509,31 @@ fun UniversalBrowserScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AkariStatusPill(label = r.classification.name, icon = Icons.Default.Public)
                     AkariStatusPill(label = "Fingerprint ${r.structureFingerprint}", icon = Icons.Default.Analytics)
                 }
-                Text(r.title, style = MaterialTheme.typography.titleLarge)
+                Text(r.title, style = MaterialTheme.typography.titleMedium)
                 if (r.boundaryReason != null) {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                         Text(
                             r.boundaryReason,
                             color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(AkariCompactUi.CardPadding),
                         )
                     }
                 }
-                Text("Robots Policy: ${r.robotsPolicy}", style = MaterialTheme.typography.labelMedium)
+                Text("Robots Policy: ${r.robotsPolicy}", style = MaterialTheme.typography.labelSmall)
 
                 if (r.selectorCandidates.isNotEmpty()) {
-                    Text("Detected Selectors", style = MaterialTheme.typography.titleMedium)
+                    Text("Detected Selectors", style = MaterialTheme.typography.titleSmall)
                     r.selectorCandidates.forEach { cand ->
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            Column(modifier = Modifier.padding(AkariCompactUi.CardPadding)) {
                                 Text("${cand.purpose} (${cand.matchCount} matches)", style = MaterialTheme.typography.titleSmall)
                                 Text(cand.cssSelector, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 if (cand.sampleText.isNotBlank()) {
@@ -537,18 +544,18 @@ fun UniversalBrowserScreen(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AkariCompactButton(
                         onClick = {
                             val summary = r.selectorCandidates.joinToString("; ") { "${it.purpose}=${it.cssSelector}" }
                             showReaderSheet = false
                             onSendToExtensionBuilder(r.url, summary)
                         },
                     ) {
-                        Icon(Icons.Default.Extension, contentDescription = null)
-                        Text(" Build Extension")
+                        Icon(Icons.Default.Extension, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                        Text(" Build Extension", style = MaterialTheme.typography.labelMedium)
                     }
-                    FilledTonalButton(
+                    AkariCompactTonalButton(
                         onClick = {
                             scope.launch {
                                 val prompt = "Analyze this page structure for ${r.url}. Title: ${r.title}. Selectors: ${r.selectorCandidates.joinToString { it.cssSelector }}. Text snippet: ${r.extractedReaderText.take(600)}"
@@ -562,22 +569,22 @@ fun UniversalBrowserScreen(
                             }
                         },
                     ) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null)
-                        Text(" AI Analyze")
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                        Text(" AI Analyze", style = MaterialTheme.typography.labelMedium)
                     }
                 }
 
                 if (!aiSummary.isNullOrBlank()) {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                        Text(aiSummary.orEmpty(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+                        Text(aiSummary.orEmpty(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(AkariCompactUi.CardPadding))
                     }
                 }
 
                 if (r.extractedReaderText.isNotBlank()) {
-                    Text("Smart Reader Mode Extract", style = MaterialTheme.typography.titleMedium)
-                    Text(r.extractedReaderText, style = MaterialTheme.typography.bodyMedium)
+                    Text("Smart Reader Mode Extract", style = MaterialTheme.typography.titleSmall)
+                    Text(r.extractedReaderText, style = MaterialTheme.typography.bodySmall)
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(16.dp))
             }
         }
     }

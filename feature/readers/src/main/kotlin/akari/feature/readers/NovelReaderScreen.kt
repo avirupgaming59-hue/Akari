@@ -9,14 +9,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -26,7 +27,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +49,8 @@ import akari.core.database.BookmarkRepository
 import akari.core.database.LibraryRepository
 import akari.core.database.ReadingProgressRepository
 import akari.core.database.SettingsRepository
+import akari.core.designsystem.AkariCompactTextButton
+import akari.core.designsystem.AkariCompactUi
 import akari.core.media.ChapterOrEpisode
 import akari.core.media.LibraryEntry
 import kotlinx.coroutines.Dispatchers
@@ -160,12 +162,13 @@ fun NovelReaderScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = AkariCompactUi.TopBarHeight,
                 title = {
                     Column {
-                        Text(entry?.title ?: "Novel Reader", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(entry?.title ?: "Novel Reader", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             text = activeSection?.title ?: chapter?.title.orEmpty(),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -173,16 +176,16 @@ fun NovelReaderScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("novel_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("novel_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showTocSheet = true }, modifier = Modifier.testTag("novel_toc_btn")) {
-                        Icon(Icons.Default.FormatListBulleted, contentDescription = "Table of Contents")
+                    IconButton(onClick = { showTocSheet = true }, modifier = Modifier.size(40.dp).testTag("novel_toc_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = "Table of Contents", modifier = Modifier.size(19.dp))
                     }
-                    IconButton(onClick = { showTypographySheet = true }, modifier = Modifier.testTag("novel_typography_btn")) {
-                        Icon(Icons.Default.TextFields, contentDescription = "Typography Settings")
+                    IconButton(onClick = { showTypographySheet = true }, modifier = Modifier.size(40.dp).testTag("novel_typography_btn")) {
+                        Icon(Icons.Default.TextFields, contentDescription = "Typography Settings", modifier = Modifier.size(19.dp))
                     }
                     IconButton(
                         onClick = {
@@ -190,11 +193,12 @@ fun NovelReaderScreen(
                             isBookmarked = next
                             chapter?.let { ch -> scope.launch { bookmarkRepository.toggleBookmark(ch.id, next) } }
                         },
-                        modifier = Modifier.testTag("novel_bookmark_btn"),
+                        modifier = Modifier.size(40.dp).testTag("novel_bookmark_btn"),
                     ) {
                         Icon(
                             imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                             contentDescription = "Toggle Bookmark",
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 },
@@ -206,16 +210,16 @@ fun NovelReaderScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(scrollState)
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 18.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
                 modifier = Modifier.widthIn(max = 620.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
                     text = activeSection?.title ?: "Chapter",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                 )
                 activeSection?.paragraphs?.forEach { para ->
                     Text(
@@ -227,40 +231,40 @@ fun NovelReaderScreen(
                 }
                 if (sections.size > 1) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        TextButton(
+                        AkariCompactTextButton(
                             enabled = activeSectionIndex > 0,
                             onClick = {
                                 activeSectionIndex -= 1
                                 scope.launch { scrollState.scrollTo(0) }
                             },
                         ) {
-                            Text("Previous Section")
+                            Text("Previous Section", style = MaterialTheme.typography.labelMedium)
                         }
-                        TextButton(
+                        AkariCompactTextButton(
                             enabled = activeSectionIndex < sections.lastIndex,
                             onClick = {
                                 activeSectionIndex += 1
                                 scope.launch { scrollState.scrollTo(0) }
                             },
                         ) {
-                            Text("Next Section")
+                            Text("Next Section", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
-                Spacer(Modifier.height(48.dp))
+                Spacer(Modifier.height(32.dp))
             }
         }
     }
 
     if (showTocSheet) {
         ModalBottomSheet(onDismissRequest = { showTocSheet = false }) {
-            Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Table of Contents (${sections.size})", style = MaterialTheme.typography.titleLarge)
+            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Table of Contents (${sections.size})", style = MaterialTheme.typography.titleMedium)
                 sections.forEachIndexed { idx, sec ->
-                    TextButton(
+                    AkariCompactTextButton(
                         onClick = {
                             activeSectionIndex = idx
                             showTocSheet = false
@@ -268,35 +272,37 @@ fun NovelReaderScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("${idx + 1}. ${sec.title}", modifier = Modifier.fillMaxWidth())
+                        Text("${idx + 1}. ${sec.title}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
 
     if (showTypographySheet) {
         ModalBottomSheet(onDismissRequest = { showTypographySheet = false }) {
-            Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Novel Typography", style = MaterialTheme.typography.titleLarge)
-                Text("Font Size: ${fontSizeSp}sp")
+            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Novel Typography", style = MaterialTheme.typography.titleMedium)
+                Text("Font Size: ${fontSizeSp}sp", style = MaterialTheme.typography.labelMedium)
                 Slider(
                     value = fontSizeSp.toFloat(),
                     onValueChange = { next ->
                         scope.launch { settingsRepository.updateNovelTypography(next.roundToInt(), lineHeightMult) }
                     },
                     valueRange = 13f..28f,
+                    modifier = Modifier.height(28.dp),
                 )
-                Text("Line Height: ${String.format("%.2f", lineHeightMult)}x")
+                Text("Line Height: ${String.format("%.2f", lineHeightMult)}x", style = MaterialTheme.typography.labelMedium)
                 Slider(
                     value = lineHeightMult,
                     onValueChange = { next ->
                         scope.launch { settingsRepository.updateNovelTypography(fontSizeSp, next) }
                     },
                     valueRange = 1.2f..2.1f,
+                    modifier = Modifier.height(28.dp),
                 )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(14.dp))
             }
         }
     }

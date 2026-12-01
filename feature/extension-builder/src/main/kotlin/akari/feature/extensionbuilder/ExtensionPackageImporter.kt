@@ -43,6 +43,7 @@ object ExtensionPackageImporter {
 
     private const val MAX_COMPRESSED_BYTES = 8 * 1024 * 1024
     private const val MAX_UNCOMPRESSED_BYTES = 16 * 1024 * 1024
+    private const val MAX_ENTRY_UNCOMPRESSED_BYTES = 8 * 1024 * 1024
     private const val MAX_ZIP_ENTRIES = 256
 
     private val json = Json {
@@ -136,10 +137,16 @@ object ExtensionPackageImporter {
                     if (!entry.isDirectory) {
                         val buf = ByteArray(8192)
                         val out = ByteArrayOutputStream()
+                        var entryBytes = 0L
                         while (true) {
                             val n = zis.read(buf)
                             if (n <= 0) break
+                            entryBytes += n
                             totalDecompressed += n
+                            if (entryBytes > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+                                errors += "Archive entry '$entryName' exceeds 8 MB single-file decompression limit."
+                                break
+                            }
                             if (totalDecompressed > MAX_UNCOMPRESSED_BYTES) {
                                 errors += "Archive decompression exceeds 16 MB safety cap."
                                 break
@@ -211,16 +218,36 @@ object ExtensionPackageImporter {
         }
 
         val wasmEntry = files["module.wasm"] ?: files.entries.firstOrNull { it.key.endsWith(".wasm") }?.value
+        var containsWasm = false
         if (wasmEntry != null) {
-            val isValidWasm = wasmEntry.size >= 8 && wasmEntry[0] == 0x00.toByte() &&
-                wasmEntry[1] == 0x61.toByte() && wasmEntry[2] == 0x73.toByte() && wasmEntry[3] == 0x6D.toByte()
-            if (!isValidWasm) errors += "Invalid WebAssembly binary magic header in bundled .wasm file."
-            else warnings += "Contains validated WASM module (${wasmEntry.size} bytes) restricted to WebView WASM sandbox."
+            containsWasm = true
+            val wasmValid = wasmEntry.size in 8..(8 * 1024 * 1024) &&
+                wasmEntry[0] == 0x00.toByte() &&
+                wasmEntry[1] == 0x61.toByte() &&
+                wasmEntry[2] == 0x73.toByte() &&
+                wasmEntry[3] == 0x6D.toByte() &&
+                wasmEntry[4] == 0x01.toByte() &&
+                wasmEntry[5] == 0x00.toByte() &&
+                wasmEntry[6] == 0x00.toByte() &&
+                wasmEntry[7] == 0x00.toByte()
+            if (!wasmValid) {
+                errors += "Invalid WebAssembly binary magic/version header in bundled .wasm file."
+            } else {
+                warnings += "Contains WASM binary (${wasmEntry.size} bytes). AKARI performs validation only; in-app WASI execution is unsupported."
+            }
         }
+
+        val eco = finalManifest?.let { EcosystemRegistry.findById(it.ecosystem) }
+        val executable = errors.isEmpty() &&
+            finalManifest != null &&
+            !containsWasm &&
+            finalManifest.runtimeId != "wasm_sandbox_bridge" &&
+            finalManifest.runtimeId != "apk_metadata_inspector" &&
+            eco?.compatibilityLevel != akari.core.media.EcosystemCompatibilityLevel.UNSUPPORTED
 
         return PackageInspectionResult(
             isValidForPreview = errors.isEmpty() && finalManifest != null,
-            isExecutableInAkari = errors.isEmpty() && finalManifest != null,
+            isExecutableInAkari = executable,
             format = format,
             fileName = fileName,
             sizeBytes = rawBytes.size.toLong(),
@@ -233,8 +260,21 @@ object ExtensionPackageImporter {
     }
 
     private fun inspectJsonManifest(fileName: String, rawBytes: ByteArray, sha256: String): PackageInspectionResult {
-        val text = rawBytes.toString(Charsets.UTF_8)
-        val parsed = runCatching {
+        val text = rawBytes.toString(Charsets.UTF_8).trim()
+        // Detect Legado bookSource.json format (object or array containing bookSourceName/bookSourceUrl)
+        val legadoPair: Pair<ExtensionManifest, String?>? = runCatching {
+            val obj = when {
+                text.startsWith("[") -> org.json.JSONArray(text).optJSONObject(0)
+                text.startsWith("{") -> org.json.JSONObject(text)
+                else -> null
+            }
+            if (obj != null && (obj.has("bookSourceName") || obj.has("bookSourceUrl"))) {
+                val (mapped, warn) = DeclarativeJsoupRuntimeAdapter.mapLegadoBookSource(obj)
+                if (mapped != null) mapped to warn else null
+            } else null
+        }.getOrNull()
+
+        val parsed = legadoPair?.first ?: runCatching {
             json.decodeFromString(ExtensionManifest.serializer(), text)
         }.getOrElse { err ->
             return reject(
@@ -252,9 +292,19 @@ object ExtensionPackageImporter {
             isEnabled = false,
         )
         val sec = ExtensionSecurityValidator.validate(candidate)
+        val eco = EcosystemRegistry.findById(candidate.ecosystem)
+        val executable = sec.isValid &&
+            candidate.runtimeId != "wasm_sandbox_bridge" &&
+            candidate.runtimeId != "apk_metadata_inspector" &&
+            eco?.compatibilityLevel != akari.core.media.EcosystemCompatibilityLevel.UNSUPPORTED
+        val notes = buildList {
+            addAll(sec.warnings)
+            legadoPair?.second?.let { add(it) }
+            add("JSON declarative manifest (contains no native binary code).")
+        }
         return PackageInspectionResult(
             isValidForPreview = sec.isValid,
-            isExecutableInAkari = sec.isValid,
+            isExecutableInAkari = executable,
             format = ImportedPackageFormat.JSON_MANIFEST,
             fileName = fileName,
             sizeBytes = rawBytes.size.toLong(),
@@ -262,7 +312,7 @@ object ExtensionPackageImporter {
             candidateManifest = candidate,
             extractedFiles = mapOf("manifest.json" to rawBytes),
             validationErrors = sec.errors,
-            validationWarnings = sec.warnings + "JSON declarative manifest (contains no native binary code).",
+            validationWarnings = notes,
         )
     }
 
@@ -307,11 +357,15 @@ object ExtensionPackageImporter {
         var pkgMeta = "Android APK archive (${rawBytes.size / 1024} KB)"
         if (context != null) {
             runCatching {
+                val inspector = ApkMetadataRuntimeAdapter(context)
+                val zipSummary = inspector.inspectApkBytesReadOnly(rawBytes)
+                pkgMeta = zipSummary.summary
                 val tmp = File.createTempFile("akari_apk_inspect_", ".apk", context.cacheDir)
                 try {
                     tmp.writeBytes(rawBytes)
-                    val inspector = ApkMetadataRuntimeAdapter(context)
-                    inspector.inspectApkFileReadOnly(tmp)?.let { pkgMeta = it }
+                    inspector.inspectApkFileReadOnly(tmp)?.let { pmMeta ->
+                        pkgMeta = "$pmMeta · ${zipSummary.summary}"
+                    }
                 } finally {
                     tmp.delete()
                 }

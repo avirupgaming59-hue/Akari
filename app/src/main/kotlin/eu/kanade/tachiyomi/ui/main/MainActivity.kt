@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Home
@@ -197,14 +198,14 @@ class MainActivity : AppCompatActivity() {
 private fun BiometricLockGate(onRetry: () -> Unit) {
     Scaffold { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).padding(18.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(Icons.Default.Lock, contentDescription = "Locked", tint = MaterialTheme.colorScheme.primary)
-            Text("AKARI is Locked", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp))
-            Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp).testTag("unlock_biometric_btn")) {
-                Text("Unlock")
+            Icon(Icons.Default.Lock, contentDescription = "Locked", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+            Text("AKARI is Locked", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
+            Button(onClick = onRetry, modifier = Modifier.padding(top = 12.dp).testTag("unlock_biometric_btn")) {
+                Text("Unlock", style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -276,7 +277,7 @@ private fun AkariRootShell(
                             navController.navigate(RouteSourceCatalog(ext.id, MediaType.MANGA.name))
                         },
                         onOpenEcosystemManager = { navController.navigate(RouteEcosystemManager) },
-                        onOpenExtensionManager = { navController.navigate(RouteExtensionBuilder(initialTab = 2)) },
+                        onOpenExtensionManager = { navController.navigate(RouteExtensionBuilder(initialTab = 1)) },
                         onOpenRuntimeManager = { navController.navigate(RouteRuntimeManager) },
                     )
                 }
@@ -291,7 +292,7 @@ private fun AkariRootShell(
                             navController.navigate(RouteSourceCatalog(ext.id, MediaType.NOVEL.name))
                         },
                         onOpenEcosystemManager = { navController.navigate(RouteEcosystemManager) },
-                        onOpenExtensionManager = { navController.navigate(RouteExtensionBuilder(initialTab = 2)) },
+                        onOpenExtensionManager = { navController.navigate(RouteExtensionBuilder(initialTab = 1)) },
                         onOpenRuntimeManager = { navController.navigate(RouteRuntimeManager) },
                     )
                 }
@@ -306,7 +307,7 @@ private fun AkariRootShell(
                             navController.navigate(RouteSourceCatalog(ext.id, MediaType.ANIME.name))
                         },
                         onOpenEcosystemManager = { navController.navigate(RouteEcosystemManager) },
-                        onOpenExtensionManager = { navController.navigate(RouteExtensionBuilder(initialTab = 2)) },
+                        onOpenExtensionManager = { navController.navigate(RouteExtensionBuilder(initialTab = 1)) },
                         onOpenRuntimeManager = { navController.navigate(RouteRuntimeManager) },
                     )
                 }
@@ -549,8 +550,8 @@ private fun AkariRootShell(
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelResId)) },
-                        label = { Text(stringResource(tab.labelResId)) },
+                        icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelResId), modifier = Modifier.size(20.dp)) },
+                        label = { Text(stringResource(tab.labelResId), style = MaterialTheme.typography.labelSmall) },
                         modifier = Modifier.testTag(tab.tag),
                     )
                 }
@@ -595,7 +596,7 @@ private fun AkariRootShell(
                     HubDestinationId.ECOSYSTEM_MANAGER,
                     HubDestinationId.EXTENSION_REPOSITORY -> navController.navigate(RouteEcosystemManager)
 
-                    HubDestinationId.EXTENSION_MANAGER -> navController.navigate(RouteExtensionBuilder(initialTab = 2))
+                    HubDestinationId.EXTENSION_MANAGER -> navController.navigate(RouteExtensionBuilder(initialTab = 1))
                     HubDestinationId.SOURCE_HEALTH_MONITOR -> navController.navigate(RouteSourceHealth)
 
                     HubDestinationId.DOWNLOADS -> navController.navigate(RouteDownloadsTracking(startTracking = false))

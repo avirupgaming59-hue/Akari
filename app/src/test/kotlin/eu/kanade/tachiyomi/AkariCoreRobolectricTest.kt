@@ -127,11 +127,12 @@ class AkariCoreRobolectricTest {
         assertEquals(EcosystemCompatibilityLevel.CATALOG_AVAILABLE, mihon.compatibilityLevel)
         assertEquals(RuntimeKind.APK_METADATA_INSPECTOR, mihon.runtimeKind)
 
-        // Native/compatible adapters and built-in presets resolve cleanly
-        assertEquals(EcosystemCompatibilityLevel.FULLY_COMPATIBLE, EcosystemRegistry.findById("MANGAYOMI_JSON")!!.compatibilityLevel)
-        assertEquals(EcosystemCompatibilityLevel.FULLY_COMPATIBLE, EcosystemRegistry.findById("SUWAYOMI_SERVER")!!.compatibilityLevel)
+        // Native/compatible adapters and built-in presets resolve cleanly with honest levels
+        assertEquals(EcosystemCompatibilityLevel.RUNTIME_AVAILABLE, EcosystemRegistry.findById("MANGAYOMI_JSON")!!.compatibilityLevel)
+        assertEquals(EcosystemCompatibilityLevel.EXECUTION_VERIFIED, EcosystemRegistry.findById("SUWAYOMI_SERVER")!!.compatibilityLevel)
         assertEquals(EcosystemCompatibilityLevel.EXECUTION_VERIFIED, EcosystemRegistry.findById("LEGADO_BOOKSOURCE")!!.compatibilityLevel)
         assertEquals(EcosystemCompatibilityLevel.FULLY_COMPATIBLE, EcosystemRegistry.findById("AKARI_JS")!!.compatibilityLevel)
+        assertEquals(EcosystemCompatibilityLevel.UNSUPPORTED, EcosystemRegistry.findById("CIMOC_SOURCE")!!.compatibilityLevel)
     }
 
     @Test
@@ -146,10 +147,12 @@ class AkariCoreRobolectricTest {
         assertEquals(ExtensionRuntimeRegistry.runtimes.size, seeded.size)
         assertEquals(8, seeded.size)
 
-        // Verify pure-JVM health checks on declarative, opds, repo json, and wasm adapter
+        // Verify required runtimes cleanly; optional runtimes require install before verify
         assertTrue(manager.verifyRuntimeHealth("declarative_jsoup").isSuccess)
-        assertTrue(manager.verifyRuntimeHealth("opds_atom_parser").isSuccess)
         assertTrue(manager.verifyRuntimeHealth("repo_json_adapter").isSuccess)
+        assertTrue(manager.verifyRuntimeHealth("opds_atom_parser").isFailure)
+        assertTrue(manager.installOrInitializeRuntime("opds_atom_parser").isSuccess)
+        assertTrue(manager.verifyRuntimeHealth("opds_atom_parser").isSuccess)
         val wasmAdapter = manager.runtimeFactory.getAdapter("wasm_sandbox_bridge") as WasmSandboxRuntimeAdapter
         assertTrue(wasmAdapter.validateWasmHeader(byteArrayOf(0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00)))
         assertFalse(wasmAdapter.validateWasmHeader(byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00)))

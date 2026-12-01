@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -21,12 +23,10 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -53,6 +54,9 @@ import akari.core.common.SafStorageHelper
 import akari.core.database.CloudJobRepository
 import akari.core.database.SettingsRepository
 import akari.core.database.SyncCheckpointEntity
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactTonalButton
+import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariStatusPill
 import akari.core.media.AuthMode
 import kotlinx.coroutines.launch
@@ -133,10 +137,11 @@ fun BackupAndSyncScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Encrypted Backup & Sync") },
+                expandedHeight = AkariCompactUi.TopBarHeight,
+                title = { Text("Encrypted Backup & Sync", style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("backup_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("backup_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                     }
                 },
             )
@@ -147,8 +152,8 @@ fun BackupAndSyncScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(AkariCompactUi.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AkariStatusPill(
                 label = "AES-256-GCM · PBKDF2-HMAC-SHA256 · Zero Secrets Exported",
@@ -156,18 +161,19 @@ fun BackupAndSyncScreen(
             )
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Portable Encrypted Backup (.akaribk)", style = MaterialTheme.typography.titleMedium)
+                Column(modifier = Modifier.padding(AkariCompactUi.CardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Portable Encrypted Backup (.akaribk)", style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
                         label = { Text("Backup Passphrase") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
+                        textStyle = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.fillMaxWidth().testTag("backup_password_input"),
                     )
 
-                    Text("Backup Scope", style = MaterialTheme.typography.labelLarge)
+                    Text("Backup Scope", style = MaterialTheme.typography.labelMedium)
                     ScopeToggleRow("Library Entries", backupScope.includeLibrary) {
                         backupScope = backupScope.copy(includeLibrary = it)
                     }
@@ -184,8 +190,8 @@ fun BackupAndSyncScreen(
                         backupScope = backupScope.copy(includeExtensions = it)
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AkariCompactButton(
                             enabled = password.isNotBlank(),
                             onClick = {
                                 val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
@@ -193,46 +199,49 @@ fun BackupAndSyncScreen(
                             },
                             modifier = Modifier.weight(1f).testTag("create_backup_btn"),
                         ) {
-                            Icon(Icons.Default.Save, contentDescription = null)
-                            Text(" Create")
+                            Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                            Text(" Create", style = MaterialTheme.typography.labelMedium)
                         }
-                        FilledTonalButton(
+                        AkariCompactTonalButton(
                             enabled = password.isNotBlank(),
                             onClick = { restoreLauncher.launch(arrayOf("*/*")) },
                             modifier = Modifier.weight(1f).testTag("restore_backup_btn"),
                         ) {
-                            Icon(Icons.Default.Restore, contentDescription = null)
-                            Text(" Restore")
+                            Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                            Text(" Restore", style = MaterialTheme.typography.labelMedium)
                         }
                     }
 
-                    FilledTonalButton(
+                    AkariCompactTonalButton(
                         onClick = { backupTreeLauncher.launch(null) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(Icons.Default.FolderOpen, contentDescription = null)
-                        Text(" Choose Rolling Retention Folder")
+                        Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                        Text(" Choose Rolling Retention Folder", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
 
             statusMessage?.let {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                    Text(it, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                    Text(it, modifier = Modifier.padding(AkariCompactUi.CardPadding), style = MaterialTheme.typography.bodySmall)
                 }
             }
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Default.CloudSync, contentDescription = null)
-                        Text("Optional Account & Sync Mode", style = MaterialTheme.typography.titleMedium)
+                Column(modifier = Modifier.padding(AkariCompactUi.CardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text("Optional Account & Sync Mode", style = MaterialTheme.typography.titleSmall)
                     }
                     Text(
                         "AKARI works 100% locally without an account. Enable sync only if you want multi-device progress checkpoints.",
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         listOf(
                             AuthMode.LOCAL_ONLY to "Mode A: Local Only",
                             AuthMode.OPTIONAL_CLOUD_SYNC to "Mode B: Cloud Sync",
@@ -241,7 +250,8 @@ fun BackupAndSyncScreen(
                             FilterChip(
                                 selected = settings?.authMode == mode,
                                 onClick = { scope.launch { settingsRepository.setAuthMode(mode) } },
-                                label = { Text(label) },
+                                label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.height(28.dp),
                             )
                         }
                     }
@@ -255,9 +265,10 @@ fun BackupAndSyncScreen(
                             },
                             label = { Text("OAuth 2.0 PKCE Client ID (Stored in Keystore)") },
                             singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        FilledTonalButton(
+                        AkariCompactTonalButton(
                             enabled = oauthClientId.isNotBlank(),
                             onClick = {
                                 val pkce = PkceOAuthHelper.createChallenge()
@@ -281,12 +292,12 @@ fun BackupAndSyncScreen(
                                 }
                             },
                         ) {
-                            Text("Launch OAuth 2.0 PKCE Consent")
+                            Text("Launch OAuth 2.0 PKCE Consent", style = MaterialTheme.typography.labelMedium)
                         }
                     }
 
                     if (checkpoints.isNotEmpty()) {
-                        Text("Sync Checkpoints", style = MaterialTheme.typography.labelLarge)
+                        Text("Sync Checkpoints", style = MaterialTheme.typography.labelMedium)
                         checkpoints.forEach { cp ->
                             Text(
                                 "• ${cp.providerId}: rev ${cp.lastSyncedRevision} (${cp.accountEmail})",
@@ -296,7 +307,7 @@ fun BackupAndSyncScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -304,11 +315,11 @@ fun BackupAndSyncScreen(
 @Composable
 private fun ScopeToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(34.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Text(label, style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.scale(0.85f))
     }
 }

@@ -1,24 +1,30 @@
 package akari.feature.extensionbuilder
 
 import android.content.Context
+import akari.core.common.KeystoreCryptoVault
 import akari.core.common.NetworkSecurityUtils
 import akari.core.common.UrlValidationResult
 import akari.core.database.ExtensionRepository
 import akari.core.database.RuntimeStateEntity
 import akari.core.database.RuntimeStateRepository
-import akari.core.media.CatalogChapterItem
 import akari.core.media.CatalogMediaItem
 import akari.core.media.CatalogSeriesDetail
 import akari.core.media.EcosystemCompatibilityLevel
 import akari.core.media.ExtensionManifest
 import akari.core.media.MediaType
+import akari.core.media.RuntimeCapabilityLevel
 import akari.core.media.RuntimeDescriptor
+import akari.core.media.RuntimeHealthState
+import akari.core.media.RuntimeInitState
+import akari.core.media.RuntimeInstallState
 import akari.core.media.RuntimeKind
+import akari.core.media.RuntimeLifecycleStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 object ExtensionRuntimeRegistry {
@@ -37,7 +43,9 @@ object ExtensionRuntimeRegistry {
             ),
             memoryLimitMb = 16,
             timeoutMs = 5_000L,
-            description = "Embedded QuickJS ES2023 runtime with memory/stack limits, timeout cancellation, and no filesystem or reflection globals.",
+            description = "Embedded QuickJS ES2023 runtime with 16MB heap cap, 512KB stack cap, neutralized eval/Function, and read-only Jsoup DOM bridge.",
+            capabilityLevel = RuntimeCapabilityLevel.FULL_EXECUTION,
+            capabilityNote = "Executes sandboxed akariSource JS scripts; upstream app-specific host APIs (Dart-eval, Puppeteer, Electron) require adaptation.",
         ),
         RuntimeDescriptor(
             id = "declarative_jsoup",
@@ -48,7 +56,9 @@ object ExtensionRuntimeRegistry {
             supportedEcosystemIds = listOf("AKARI_DOM", "LEGADO_BOOKSOURCE"),
             memoryLimitMb = 12,
             timeoutMs = 6_000L,
-            description = "Zero-script deterministic HTML & CSS selector extraction engine optimized for low-RAM devices and Legado BookSource rules.",
+            description = "Deterministic HTML & CSS selector extraction engine with HTTPS SSRF guards and Legado CSS BookSource rule mapping.",
+            capabilityLevel = RuntimeCapabilityLevel.FULL_EXECUTION,
+            capabilityNote = "Full deterministic CSS/HTML extraction without JavaScript.",
         ),
         RuntimeDescriptor(
             id = "isolated_webview",
@@ -59,33 +69,39 @@ object ExtensionRuntimeRegistry {
             supportedEcosystemIds = listOf("AKARI_JS", "AKARI_DOM", "HAKUNEKO_JS"),
             memoryLimitMb = 48,
             timeoutMs = 10_000L,
-            description = "Hardened WebView container with CSP, SafeBrowsing, file access disabled, and onRenderProcessGone fault isolation.",
+            description = "Hardened ephemeral WebView with CSP, SafeBrowsing, file/content/DOM-storage/cookie isolation, SSL cancel, and onRenderProcessGone recovery.",
+            capabilityLevel = RuntimeCapabilityLevel.LIMITED_BRIDGE,
+            capabilityNote = "Requires Android system WebView provider; evaluates sandboxed DOM expressions without persistent cookies or file access.",
         ),
         RuntimeDescriptor(
             id = "wasm_sandbox_bridge",
-            name = "Restricted WASM Sandbox Bridge",
+            name = "WASM Package & Header Validator",
             version = "1.0.0",
             kind = RuntimeKind.WASM_SANDBOX_BRIDGE,
             isRequired = false,
             supportedEcosystemIds = listOf("AKARI_WASM", "AIDOKU_WASM"),
-            memoryLimitMb = 32,
-            timeoutMs = 8_000L,
-            description = "Validates WASM binary headers and runs compatible modules inside WebView's sandboxed WebAssembly VM.",
+            memoryLimitMb = 16,
+            timeoutMs = 4_000L,
+            description = "Validates WebAssembly binary headers, section tables, and external host import requirements; does not execute WASI or Aidoku Rust ABI in-app.",
+            capabilityLevel = RuntimeCapabilityLevel.VALIDATION_ONLY,
+            capabilityNote = "Validation-only: no standalone WASI or Aidoku Rust host ABI runtime is bundled. Use Sumidoku companion server for Aidoku execution.",
         ),
         RuntimeDescriptor(
             id = "opds_atom_parser",
-            name = "OPDS / Atom XML Parser",
+            name = "OPDS / Atom XML & JSON Parser",
             version = "1.2.0",
             kind = RuntimeKind.OPDS_ATOM_PARSER,
             isRequired = false,
             supportedEcosystemIds = listOf("OPDS_ATOM", "SUMIDOKU_SERVER"),
             memoryLimitMb = 8,
             timeoutMs = 8_000L,
-            description = "Streaming XML/Atom catalog parser for OPDS 1.2/2.0 ebook and comic feeds.",
+            description = "XXE-safe streaming XML Atom (OPDS 1.2) and OPDS 2.0 JSON feed parser with OpenSearch query templates and pagination.",
+            capabilityLevel = RuntimeCapabilityLevel.FULL_EXECUTION,
+            capabilityNote = "Full OPDS 1.2 Atom XML and OPDS 2.0 JSON catalog search, pagination, and acquisition link extraction.",
         ),
         RuntimeDescriptor(
             id = "repo_json_adapter",
-            name = "Repository & JSON API Adapter",
+            name = "Repository & JSON Index Adapter",
             version = "1.1.0",
             kind = RuntimeKind.REPO_JSON_ADAPTER,
             isRequired = true,
@@ -96,7 +112,9 @@ object ExtensionRuntimeRegistry {
             ),
             memoryLimitMb = 10,
             timeoutMs = 8_000L,
-            description = "Parses JSON repository indexes, TVBox configs, and multi-ecosystem plugin manifests safely.",
+            description = "Parses JSON repository indexes, TVBox configs, and multi-ecosystem plugin manifests safely without executing native code.",
+            capabilityLevel = RuntimeCapabilityLevel.CATALOG_ONLY,
+            capabilityNote = "Catalog metadata indexing only; compiled Kotlin/Lua/.cs3/.jar payloads are never executed.",
         ),
         RuntimeDescriptor(
             id = "companion_server_bridge",
@@ -107,7 +125,9 @@ object ExtensionRuntimeRegistry {
             supportedEcosystemIds = listOf("SUWAYOMI_SERVER", "SUMIDOKU_SERVER"),
             memoryLimitMb = 12,
             timeoutMs = 10_000L,
-            description = "Connects securely to self-hosted Suwayomi or Sumidoku companion instances with user-configured endpoints.",
+            description = "Authenticated HTTPS/LAN REST & OPDS client for user-hosted Suwayomi-Server and Sumidoku companion instances.",
+            capabilityLevel = RuntimeCapabilityLevel.LIMITED_BRIDGE,
+            capabilityNote = "Requires an active user-hosted Suwayomi or Sumidoku server endpoint.",
         ),
         RuntimeDescriptor(
             id = "apk_metadata_inspector",
@@ -121,17 +141,158 @@ object ExtensionRuntimeRegistry {
             ),
             memoryLimitMb = 8,
             timeoutMs = 4_000L,
-            description = "Read-only PackageManager & ZIP manifest inspection for Android extension APKs; never executes untrusted DEX code.",
+            description = "Read-only ZIP & PackageManager manifest inspection for extension APKs; never loads or executes DEX or native libraries.",
+            capabilityLevel = RuntimeCapabilityLevel.CATALOG_ONLY,
+            capabilityNote = "Read-only inspection only; DEX/native DCL is strictly blocked by sandbox & Google Play policy.",
         ),
     )
 
     fun findById(id: String): RuntimeDescriptor? = runtimes.firstOrNull { it.id == id }
 }
 
+data class RuntimeStatusSnapshot(
+    val descriptor: RuntimeDescriptor,
+    val installState: RuntimeInstallState,
+    val initState: RuntimeInitState,
+    val healthState: RuntimeHealthState,
+    val effectiveStatus: RuntimeLifecycleStatus,
+    val isEnabled: Boolean,
+    val installedVersion: String,
+    val lastCheckedAt: Long,
+    val lastVerifiedAt: Long,
+    val lastError: String?,
+    val diagnosticsLog: String,
+)
+
+object RuntimeStateMachine {
+
+    fun parseInstallState(entity: RuntimeStateEntity?): RuntimeInstallState {
+        if (entity == null) return RuntimeInstallState.NOT_INSTALLED
+        return runCatching { RuntimeInstallState.valueOf(entity.installState) }.getOrElse {
+            if (entity.isInstalled) RuntimeInstallState.INSTALLED else RuntimeInstallState.NOT_INSTALLED
+        }
+    }
+
+    fun parseInitState(entity: RuntimeStateEntity?, inProcessInit: RuntimeInitState?): RuntimeInitState {
+        if (inProcessInit != null) return inProcessInit
+        if (entity == null) return RuntimeInitState.UNINITIALIZED
+        return runCatching { RuntimeInitState.valueOf(entity.initState) }.getOrElse {
+            if (entity.isInitialized) RuntimeInitState.INITIALIZED else RuntimeInitState.UNINITIALIZED
+        }
+    }
+
+    fun parseHealthState(entity: RuntimeStateEntity?): RuntimeHealthState {
+        if (entity == null) return RuntimeHealthState.UNKNOWN
+        return runCatching { RuntimeHealthState.valueOf(entity.healthState) }.getOrElse {
+            when (entity.healthStatus) {
+                "HEALTHY" -> RuntimeHealthState.HEALTHY
+                "DEGRADED" -> RuntimeHealthState.DEGRADED
+                "ERROR" -> RuntimeHealthState.ERROR
+                "UNSUPPORTED" -> RuntimeHealthState.UNSUPPORTED
+                "DISABLED" -> RuntimeHealthState.DISABLED
+                else -> RuntimeHealthState.UNKNOWN
+            }
+        }
+    }
+
+    fun resolveEffectiveStatus(
+        installState: RuntimeInstallState,
+        initState: RuntimeInitState,
+        healthState: RuntimeHealthState,
+        isEnabled: Boolean,
+    ): RuntimeLifecycleStatus = when {
+        installState == RuntimeInstallState.UNSUPPORTED -> RuntimeLifecycleStatus.UNSUPPORTED
+        installState == RuntimeInstallState.NOT_INSTALLED -> RuntimeLifecycleStatus.NOT_INSTALLED
+        !isEnabled -> RuntimeLifecycleStatus.DISABLED
+        initState == RuntimeInitState.INITIALIZING -> RuntimeLifecycleStatus.INITIALIZING
+        initState == RuntimeInitState.ERROR || healthState == RuntimeHealthState.ERROR -> RuntimeLifecycleStatus.ERROR
+        initState == RuntimeInitState.UNINITIALIZED -> RuntimeLifecycleStatus.INSTALLED
+        healthState == RuntimeHealthState.DEGRADED -> RuntimeLifecycleStatus.DEGRADED
+        healthState == RuntimeHealthState.HEALTHY -> RuntimeLifecycleStatus.HEALTHY
+        healthState == RuntimeHealthState.UNSUPPORTED -> RuntimeLifecycleStatus.UNSUPPORTED
+        else -> RuntimeLifecycleStatus.INITIALIZED
+    }
+
+    fun canTransition(from: RuntimeLifecycleStatus, to: RuntimeLifecycleStatus): Boolean {
+        if (from == to) return true
+        return when (from) {
+            RuntimeLifecycleStatus.NOT_INSTALLED -> to in setOf(
+                RuntimeLifecycleStatus.INSTALLED,
+                RuntimeLifecycleStatus.INITIALIZING,
+                RuntimeLifecycleStatus.UNSUPPORTED,
+                RuntimeLifecycleStatus.ERROR,
+            )
+            RuntimeLifecycleStatus.INSTALLED -> to in setOf(
+                RuntimeLifecycleStatus.INITIALIZING,
+                RuntimeLifecycleStatus.INITIALIZED,
+                RuntimeLifecycleStatus.HEALTHY,
+                RuntimeLifecycleStatus.DEGRADED,
+                RuntimeLifecycleStatus.DISABLED,
+                RuntimeLifecycleStatus.NOT_INSTALLED,
+                RuntimeLifecycleStatus.UNSUPPORTED,
+                RuntimeLifecycleStatus.ERROR,
+            )
+            RuntimeLifecycleStatus.INITIALIZING -> to in setOf(
+                RuntimeLifecycleStatus.INITIALIZED,
+                RuntimeLifecycleStatus.HEALTHY,
+                RuntimeLifecycleStatus.DEGRADED,
+                RuntimeLifecycleStatus.ERROR,
+                RuntimeLifecycleStatus.UNSUPPORTED,
+                RuntimeLifecycleStatus.INSTALLED,
+            )
+            RuntimeLifecycleStatus.INITIALIZED -> to in setOf(
+                RuntimeLifecycleStatus.HEALTHY,
+                RuntimeLifecycleStatus.DEGRADED,
+                RuntimeLifecycleStatus.ERROR,
+                RuntimeLifecycleStatus.DISABLED,
+                RuntimeLifecycleStatus.NOT_INSTALLED,
+                RuntimeLifecycleStatus.INITIALIZING,
+                RuntimeLifecycleStatus.INSTALLED,
+            )
+            RuntimeLifecycleStatus.HEALTHY -> to in setOf(
+                RuntimeLifecycleStatus.DEGRADED,
+                RuntimeLifecycleStatus.ERROR,
+                RuntimeLifecycleStatus.DISABLED,
+                RuntimeLifecycleStatus.NOT_INSTALLED,
+                RuntimeLifecycleStatus.INITIALIZING,
+                RuntimeLifecycleStatus.INSTALLED,
+            )
+            RuntimeLifecycleStatus.DEGRADED -> to in setOf(
+                RuntimeLifecycleStatus.HEALTHY,
+                RuntimeLifecycleStatus.ERROR,
+                RuntimeLifecycleStatus.DISABLED,
+                RuntimeLifecycleStatus.NOT_INSTALLED,
+                RuntimeLifecycleStatus.INITIALIZING,
+                RuntimeLifecycleStatus.INSTALLED,
+            )
+            RuntimeLifecycleStatus.ERROR -> to in setOf(
+                RuntimeLifecycleStatus.INITIALIZING,
+                RuntimeLifecycleStatus.INITIALIZED,
+                RuntimeLifecycleStatus.HEALTHY,
+                RuntimeLifecycleStatus.DEGRADED,
+                RuntimeLifecycleStatus.DISABLED,
+                RuntimeLifecycleStatus.NOT_INSTALLED,
+                RuntimeLifecycleStatus.UNSUPPORTED,
+                RuntimeLifecycleStatus.INSTALLED,
+            )
+            RuntimeLifecycleStatus.DISABLED -> to in setOf(
+                RuntimeLifecycleStatus.INSTALLED,
+                RuntimeLifecycleStatus.INITIALIZING,
+                RuntimeLifecycleStatus.NOT_INSTALLED,
+            )
+            RuntimeLifecycleStatus.UNSUPPORTED -> to in setOf(
+                RuntimeLifecycleStatus.NOT_INSTALLED,
+                RuntimeLifecycleStatus.INITIALIZING,
+            )
+        }
+    }
+}
+
 data class ExtensionCompatibilityStatus(
     val isRunnable: Boolean,
     val ecosystemLevel: EcosystemCompatibilityLevel,
     val runtimeInstalled: Boolean,
+    val runtimeStatus: RuntimeLifecycleStatus,
     val summary: String,
 )
 
@@ -154,10 +315,14 @@ class ExtensionPermissionManager(
         )
     }
 
-    fun requirePermission(manifest: ExtensionManifest, permission: String) {
+    fun requireApproved(manifest: ExtensionManifest) {
         if (!manifest.isApprovedByUser) {
             throw SecurityException("Extension '${manifest.name}' is not approved by user.")
         }
+    }
+
+    fun requirePermission(manifest: ExtensionManifest, permission: String) {
+        requireApproved(manifest)
         if (permission !in manifest.permissions) {
             throw SecurityException("Extension '${manifest.name}' lacks permission '$permission'.")
         }
@@ -190,8 +355,8 @@ class ExtensionSandbox(
     }
 
     fun resolvePrivateStorageDir(extensionId: String, version: String): File {
-        val safeId = extensionId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        val safeVersion = version.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val safeId = extensionId.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "ext" }
+        val safeVersion = version.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "1.0.0" }
         val target = File(File(rootDir, safeId), safeVersion).canonicalFile
         val rootCanonical = rootDir.canonicalFile
         require(target.path.startsWith(rootCanonical.path + File.separator)) {
@@ -200,8 +365,19 @@ class ExtensionSandbox(
         return target.apply { mkdirs() }
     }
 
+    fun resolveStagingDir(extensionId: String): File {
+        val safeId = extensionId.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "ext" }
+        val target = File(File(rootDir, ".staging"), safeId).canonicalFile
+        val rootCanonical = rootDir.canonicalFile
+        require(target.path.startsWith(rootCanonical.path + File.separator)) {
+            "Path traversal blocked outside staging sandbox."
+        }
+        if (target.exists()) target.deleteRecursively()
+        return target.apply { mkdirs() }
+    }
+
     fun deleteExtensionStorage(extensionId: String) {
-        val safeId = extensionId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val safeId = extensionId.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "ext" }
         val target = File(rootDir, safeId).canonicalFile
         if (target.path.startsWith(rootDir.canonicalPath + File.separator) && target.exists()) {
             target.deleteRecursively()
@@ -222,6 +398,8 @@ class ExtensionSandbox(
         url: String,
         allowPrivateLan: Boolean = false,
         maxBytes: Int = 1_500_000,
+        extraHeaders: Map<String, String> = emptyMap(),
+        retries: Int = 1,
     ): String {
         val check = NetworkSecurityUtils.validatePublicHttpsUrl(
             rawUrl = url,
@@ -232,44 +410,74 @@ class ExtensionSandbox(
             is UrlValidationResult.Rejected -> throw SecurityException("Blocked URL: ${check.reason}")
         }
         return withContext(Dispatchers.IO) {
-            val req = Request.Builder()
-                .url(validUrl)
-                .header("User-Agent", "AKARI-Android/1.0")
-                .get()
-                .build()
-            okHttpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    throw IllegalStateException("HTTP ${resp.code} from $validUrl")
-                }
-                val body = resp.body ?: return@use ""
-                val stream = body.byteStream()
-                val buf = ByteArray(8192)
-                var total = 0
-                val out = java.io.ByteArrayOutputStream()
-                while (true) {
-                    val read = stream.read(buf)
-                    if (read <= 0) break
-                    total += read
-                    if (total > maxBytes) {
-                        throw SecurityException("Response exceeded ${maxBytes / 1024} KB sandbox limit.")
+            var lastError: Throwable? = null
+            val attempts = retries.coerceIn(0, 2) + 1
+            for (attempt in 1..attempts) {
+                try {
+                    val reqBuilder = Request.Builder()
+                        .url(validUrl)
+                        .header("User-Agent", "AKARI-Android/1.0")
+                        .get()
+                    extraHeaders.forEach { (k, v) ->
+                        if (k.isNotBlank() && !k.contains('\n') && !k.contains('\r')) {
+                            reqBuilder.header(k, v)
+                        }
                     }
-                    out.write(buf, 0, read)
+                    okHttpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                        if (resp.code == 401 || resp.code == 403) {
+                            throw SecurityException("Authentication failed (HTTP ${resp.code}) for ${manifest.name}.")
+                        }
+                        if (resp.code >= 500 && attempt < attempts) {
+                            throw RetryableHttpException(resp.code)
+                        }
+                        if (!resp.isSuccessful) {
+                            throw IllegalStateException("HTTP ${resp.code} from ${resp.request.url.host}")
+                        }
+                        val body = resp.body ?: return@use ""
+                        val stream = body.byteStream()
+                        val buf = ByteArray(8192)
+                        var total = 0
+                        val out = ByteArrayOutputStream()
+                        while (true) {
+                            val read = stream.read(buf)
+                            if (read <= 0) break
+                            total += read
+                            if (total > maxBytes) {
+                                throw SecurityException("Response exceeded ${maxBytes / 1024} KB sandbox limit.")
+                            }
+                            out.write(buf, 0, read)
+                        }
+                        return@withContext out.toString(Charsets.UTF_8.name())
+                    }
+                } catch (err: Throwable) {
+                    lastError = err
+                    val shouldRetry = attempt < attempts && (err is RetryableHttpException || err is java.io.InterruptedIOException)
+                    if (!shouldRetry) {
+                        val safeMsg = KeystoreCryptoVault.redactSensitiveText(err.localizedMessage ?: err::class.simpleName.orEmpty())
+                        if (err is SecurityException) throw SecurityException(safeMsg, err)
+                        throw IllegalStateException(safeMsg, err)
+                    }
                 }
-                out.toString(Charsets.UTF_8.name())
             }
+            val safeMsg = KeystoreCryptoVault.redactSensitiveText(lastError?.localizedMessage ?: "Network fetch failed")
+            throw IllegalStateException(safeMsg, lastError)
         }
     }
+
+    private class RetryableHttpException(code: Int) : IllegalStateException("HTTP $code")
 }
 
 class ExtensionCompatibilityResolver(
     private val runtimeStateRepository: RuntimeStateRepository,
+    private val inProcessInitProvider: (String) -> RuntimeInitState = { RuntimeInitState.UNINITIALIZED },
 ) {
     suspend fun resolve(manifest: ExtensionManifest): ExtensionCompatibilityStatus {
         val eco = EcosystemRegistry.findById(manifest.ecosystem)
             ?: return ExtensionCompatibilityStatus(
                 isRunnable = false,
-                ecosystemLevel = EcosystemCompatibilityLevel.REGISTERED,
+                ecosystemLevel = EcosystemCompatibilityLevel.UNSUPPORTED,
                 runtimeInstalled = false,
+                runtimeStatus = RuntimeLifecycleStatus.UNSUPPORTED,
                 summary = "Unknown ecosystem '${manifest.ecosystem}'.",
             )
         val runtimeDesc = ExtensionRuntimeRegistry.findById(manifest.runtimeId)
@@ -278,27 +486,71 @@ class ExtensionCompatibilityResolver(
                 isRunnable = false,
                 ecosystemLevel = eco.compatibilityLevel,
                 runtimeInstalled = false,
+                runtimeStatus = RuntimeLifecycleStatus.UNSUPPORTED,
                 summary = "No runtime registered for ${eco.name}.",
             )
 
         val state = runtimeStateRepository.getById(runtimeDesc.id)
-        val installed = state?.isInstalled ?: runtimeDesc.isRequired
-        val runnable = installed &&
-            manifest.isApprovedByUser &&
+        val installState = if (state != null) {
+            RuntimeStateMachine.parseInstallState(state)
+        } else if (runtimeDesc.isRequired) {
+            RuntimeInstallState.INSTALLED
+        } else {
+            RuntimeInstallState.NOT_INSTALLED
+        }
+        val initState = RuntimeStateMachine.parseInitState(state, inProcessInitProvider(runtimeDesc.id))
+        val healthState = RuntimeStateMachine.parseHealthState(state)
+        val isEnabled = state?.isEnabled ?: true
+        val effectiveStatus = RuntimeStateMachine.resolveEffectiveStatus(
+            installState = installState,
+            initState = initState,
+            healthState = healthState,
+            isEnabled = isEnabled,
+        )
+        val installed = installState == RuntimeInstallState.INSTALLED
+        val capabilitySupported = runtimeDesc.capabilityLevel != RuntimeCapabilityLevel.VALIDATION_ONLY &&
+            runtimeDesc.capabilityLevel != RuntimeCapabilityLevel.UNSUPPORTED &&
+            eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR &&
+            eco.runtimeKind != RuntimeKind.WASM_SANDBOX_BRIDGE &&
             eco.compatibilityLevel != EcosystemCompatibilityLevel.REGISTERED &&
-            eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR
+            eco.compatibilityLevel != EcosystemCompatibilityLevel.UNSUPPORTED
+
+        val runtimeReadyOrLazy = effectiveStatus in setOf(
+            RuntimeLifecycleStatus.INSTALLED,
+            RuntimeLifecycleStatus.INITIALIZED,
+            RuntimeLifecycleStatus.HEALTHY,
+            RuntimeLifecycleStatus.DEGRADED,
+        )
+
+        val runnable = installed &&
+            isEnabled &&
+            manifest.isApprovedByUser &&
+            manifest.isEnabled &&
+            capabilitySupported &&
+            runtimeReadyOrLazy
 
         val summary = when {
             !manifest.isApprovedByUser -> "Pending explicit user approval."
+            !manifest.isEnabled -> "Extension disabled."
             eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR ->
-                "APK DEX execution disabled by policy; connect Suwayomi-Server or convert via AI Builder."
-            !installed -> "Required runtime '${runtimeDesc.name}' is not installed."
-            else -> "Ready via ${runtimeDesc.name} (${eco.compatibilityLevel.name})."
+                "APK DEX execution disabled by policy; use Suwayomi-Server or AI Builder."
+            eco.runtimeKind == RuntimeKind.WASM_SANDBOX_BRIDGE || runtimeDesc.capabilityLevel == RuntimeCapabilityLevel.VALIDATION_ONLY ->
+                "WASM runtime is validation-only; in-app WASM/WASI execution unsupported. Use Sumidoku server."
+            eco.compatibilityLevel == EcosystemCompatibilityLevel.UNSUPPORTED ->
+                "Ecosystem '${eco.name}' format is unsupported for direct execution."
+            !installed -> "Runtime '${runtimeDesc.name}' is not installed."
+            !isEnabled -> "Runtime '${runtimeDesc.name}' is disabled."
+            effectiveStatus == RuntimeLifecycleStatus.ERROR ->
+                "Runtime '${runtimeDesc.name}' reported an error: ${state?.lastError ?: "Check Runtime Manager"}"
+            effectiveStatus == RuntimeLifecycleStatus.INSTALLED ->
+                "Runtime '${runtimeDesc.name}' installed (lazy init on first use)."
+            else -> "Ready via ${runtimeDesc.name} (${effectiveStatus.name})."
         }
         return ExtensionCompatibilityStatus(
             isRunnable = runnable,
             ecosystemLevel = eco.compatibilityLevel,
             runtimeInstalled = installed,
+            runtimeStatus = effectiveStatus,
             summary = summary,
         )
     }
@@ -329,7 +581,7 @@ class ExtensionHealthMonitor(
             id = manifest.id,
             status = status,
             errorCount = nextCount,
-            lastError = error.localizedMessage ?: error::class.simpleName,
+            lastError = KeystoreCryptoVault.redactSensitiveText(error.localizedMessage ?: error::class.simpleName.orEmpty()),
             enabled = if (isolate) false else manifest.isEnabled,
         )
     }
@@ -337,7 +589,7 @@ class ExtensionHealthMonitor(
     suspend fun repairExtension(manifest: ExtensionManifest) {
         extensionRepository.updateHealth(
             id = manifest.id,
-            status = "HEALTHY",
+            status = "UNVERIFIED",
             errorCount = 0,
             lastError = null,
             enabled = true,
@@ -349,28 +601,57 @@ class ExtensionLifecycleManager(
     private val extensionRepository: ExtensionRepository,
     private val sandbox: ExtensionSandbox,
 ) {
+    private val json = kotlinx.serialization.json.Json { prettyPrint = true }
+
     suspend fun installOrUpdate(
         manifest: ExtensionManifest,
         packageFiles: Map<String, ByteArray> = emptyMap(),
-    ) {
-        val dir = sandbox.resolvePrivateStorageDir(manifest.id, manifest.version)
-        withContext(Dispatchers.IO) {
-            File(dir, "manifest.json").writeText(
-                kotlinx.serialization.json.Json { prettyPrint = true }
-                    .encodeToString(ExtensionManifest.serializer(), manifest),
-            )
-            packageFiles.forEach { (relName, bytes) ->
-                val cleanRel = relName.replace('\\', '/').trimStart('/')
-                if (!cleanRel.contains("..") && cleanRel.isNotBlank()) {
-                    val outFile = File(dir, cleanRel).canonicalFile
-                    if (outFile.path.startsWith(dir.canonicalPath + File.separator)) {
-                        outFile.parentFile?.mkdirs()
-                        outFile.writeBytes(bytes)
+    ): Result<ExtensionManifest> {
+        if (!manifest.isApprovedByUser) {
+            return Result.failure(SecurityException("Extension '${manifest.name}' requires explicit user approval before installation."))
+        }
+        val sec = ExtensionSecurityValidator.validate(manifest)
+        if (!sec.isValid) {
+            return Result.failure(SecurityException("Validation failed: ${sec.errors.joinToString("; ")}"))
+        }
+
+        val previous = extensionRepository.getById(manifest.id)
+        val stagingDir = sandbox.resolveStagingDir(manifest.id)
+        val targetDir = sandbox.resolvePrivateStorageDir(manifest.id, manifest.version)
+
+        return runCatching {
+            withContext(Dispatchers.IO) {
+                File(stagingDir, "manifest.json").writeText(
+                    json.encodeToString(ExtensionManifest.serializer(), manifest),
+                )
+                packageFiles.forEach { (relName, bytes) ->
+                    val cleanRel = relName.replace('\\', '/').trimStart('/')
+                    require(!cleanRel.contains("..") && !cleanRel.contains('\u0000') && cleanRel.isNotBlank()) {
+                        "Unsafe path '$relName' blocked during package extraction."
                     }
+                    val outFile = File(stagingDir, cleanRel).canonicalFile
+                    require(outFile.path.startsWith(stagingDir.canonicalPath + File.separator)) {
+                        "Path traversal blocked outside staging sandbox."
+                    }
+                    outFile.parentFile?.mkdirs()
+                    outFile.writeBytes(bytes)
                 }
+
+                // Promote staging -> target atomically inside sandbox
+                if (targetDir.exists()) {
+                    targetDir.listFiles()?.forEach { it.deleteRecursively() }
+                }
+                stagingDir.copyRecursively(targetDir, overwrite = true)
+                stagingDir.deleteRecursively()
+            }
+            extensionRepository.installApproved(manifest)
+            manifest
+        }.onFailure {
+            runCatching { stagingDir.deleteRecursively() }
+            if (previous == null) {
+                runCatching { sandbox.deleteExtensionStorage(manifest.id) }
             }
         }
-        extensionRepository.installApproved(manifest)
     }
 
     suspend fun setEnabled(extensionId: String, enabled: Boolean) {

@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -49,7 +48,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,6 +62,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactTextButton
+import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariStatusPill
 import akari.feature.aicore.AITaskType
@@ -98,12 +99,13 @@ fun AIWorkspaceScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = AkariCompactUi.TopBarHeight,
                 title = {
                     Column {
-                        Text("AI Workspace", style = MaterialTheme.typography.titleLarge)
+                        Text("AI Workspace", style = MaterialTheme.typography.titleMedium)
                         Text(
                             text = activeModel.displayName,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -111,19 +113,19 @@ fun AIWorkspaceScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("ai_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("ai_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                     }
                 },
                 actions = {
                     Box {
-                        IconButton(onClick = { showHistoryMenu = true }) {
-                            Icon(Icons.Default.History, contentDescription = "Conversations")
+                        IconButton(onClick = { showHistoryMenu = true }, modifier = Modifier.size(38.dp)) {
+                            Icon(Icons.Default.History, contentDescription = "Conversations", modifier = Modifier.size(18.dp))
                         }
                         DropdownMenu(expanded = showHistoryMenu, onDismissRequest = { showHistoryMenu = false }) {
                             DropdownMenuItem(
-                                text = { Text("New Conversation") },
-                                leadingIcon = { Icon(Icons.Default.AddComment, contentDescription = null) },
+                                text = { Text("New Conversation", style = MaterialTheme.typography.bodySmall) },
+                                leadingIcon = { Icon(Icons.Default.AddComment, contentDescription = null, modifier = Modifier.size(16.dp)) },
                                 onClick = {
                                     viewModel.startNewConversation()
                                     showHistoryMenu = false
@@ -131,10 +133,10 @@ fun AIWorkspaceScreen(
                             )
                             conversations.forEach { conv ->
                                 DropdownMenuItem(
-                                    text = { Text(conv.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    text = { Text(conv.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     trailingIcon = {
-                                        IconButton(onClick = { viewModel.deleteConversation(conv.id) }) {
-                                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete")
+                                        IconButton(onClick = { viewModel.deleteConversation(conv.id) }, modifier = Modifier.size(32.dp)) {
+                                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(16.dp))
                                         }
                                     },
                                     onClick = {
@@ -154,11 +156,12 @@ fun AIWorkspaceScreen(
                                 Toast.makeText(context, "Transcript copied as Markdown", Toast.LENGTH_SHORT).show()
                             }
                         },
+                        modifier = Modifier.size(38.dp),
                     ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = "Export Transcript")
+                        Icon(Icons.Default.ContentCopy, contentDescription = "Export Transcript", modifier = Modifier.size(18.dp))
                     }
-                    IconButton(onClick = onOpenAiSettings, modifier = Modifier.testTag("ai_settings_btn")) {
-                        Icon(Icons.Default.Settings, contentDescription = "AI Settings")
+                    IconButton(onClick = onOpenAiSettings, modifier = Modifier.size(38.dp).testTag("ai_settings_btn")) {
+                        Icon(Icons.Default.Settings, contentDescription = "AI Settings", modifier = Modifier.size(18.dp))
                     }
                 },
             )
@@ -174,23 +177,24 @@ fun AIWorkspaceScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = AkariCompactUi.ScreenPadding, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box {
                     AssistChip(
                         onClick = { showModelMenu = true },
-                        label = { Text(if (activeModel.isLocal) "Offline Local" else "Cloud: ${activeModel.id}") },
-                        leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text(if (activeModel.isLocal) "Offline Local" else "Cloud: ${activeModel.id}", style = MaterialTheme.typography.labelSmall) },
+                        leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                        modifier = Modifier.height(28.dp),
                     )
                     DropdownMenu(expanded = showModelMenu, onDismissRequest = { showModelMenu = false }) {
                         viewModel.availableModels.forEach { model ->
                             DropdownMenuItem(
                                 text = {
                                     Column {
-                                        Text(model.displayName, style = MaterialTheme.typography.bodyMedium)
-                                        Text(model.costNotice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(model.displayName, style = MaterialTheme.typography.bodySmall)
+                                        Text(model.costNotice, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 },
                                 onClick = {
@@ -205,12 +209,13 @@ fun AIWorkspaceScreen(
                 Box {
                     AssistChip(
                         onClick = { showAttachMenu = true },
-                        label = { Text(attachedEntry?.title?.take(16) ?: "Attach Series") },
-                        leadingIcon = { Icon(Icons.Default.Book, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text(attachedEntry?.title?.take(16) ?: "Attach Series", style = MaterialTheme.typography.labelSmall) },
+                        leadingIcon = { Icon(Icons.Default.Book, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                        modifier = Modifier.height(28.dp),
                     )
                     DropdownMenu(expanded = showAttachMenu, onDismissRequest = { showAttachMenu = false }) {
                         DropdownMenuItem(
-                            text = { Text("No Context") },
+                            text = { Text("No Context", style = MaterialTheme.typography.bodySmall) },
                             onClick = {
                                 viewModel.attachLibraryEntry(null)
                                 showAttachMenu = false
@@ -218,7 +223,7 @@ fun AIWorkspaceScreen(
                         )
                         libraryEntries.forEach { entry ->
                             DropdownMenuItem(
-                                text = { Text("${entry.mediaType.name}: ${entry.title}") },
+                                text = { Text("${entry.mediaType.name}: ${entry.title}", style = MaterialTheme.typography.bodySmall) },
                                 onClick = {
                                     viewModel.attachLibraryEntry(entry)
                                     showAttachMenu = false
@@ -237,7 +242,8 @@ fun AIWorkspaceScreen(
                     FilterChip(
                         selected = activeTask == task,
                         onClick = { viewModel.setTaskType(task) },
-                        label = { Text(label) },
+                        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                        modifier = Modifier.height(28.dp),
                     )
                 }
             }
@@ -247,10 +253,10 @@ fun AIWorkspaceScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .padding(horizontal = AkariCompactUi.ScreenPadding, vertical = 3.dp),
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(AkariCompactUi.CardPadding),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -259,8 +265,8 @@ fun AIWorkspaceScreen(
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = { viewModel.grantCloudConsent(true) }) {
-                            Text("Allow")
+                        AkariCompactTextButton(onClick = { viewModel.grantCloudConsent(true) }) {
+                            Text("Allow", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -271,8 +277,8 @@ fun AIWorkspaceScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(AkariCompactUi.ScreenPadding),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (messages.isEmpty() && streamingState is WorkspaceStreamingState.Idle) {
                     item {
@@ -285,7 +291,7 @@ fun AIWorkspaceScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             listOf(
                                 "Summarize the latest chapter notes",
@@ -294,7 +300,8 @@ fun AIWorkspaceScreen(
                             ).forEach { preset ->
                                 AssistChip(
                                     onClick = { inputText = preset },
-                                    label = { Text(preset) },
+                                    label = { Text(preset, style = MaterialTheme.typography.labelSmall) },
+                                    modifier = Modifier.height(28.dp),
                                 )
                             }
                         }
@@ -313,19 +320,19 @@ fun AIWorkspaceScreen(
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainerHigh
                             },
-                            shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier.widthIn(max = 320.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.widthIn(max = 300.dp),
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
+                            Column(modifier = Modifier.padding(10.dp)) {
                                 Text(
                                     text = if (isUser) "You" else msg.providerUsed,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(3.dp))
                                 Text(
                                     text = msg.content,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                 )
                             }
                         }
@@ -337,16 +344,16 @@ fun AIWorkspaceScreen(
                         item {
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
+                                Column(modifier = Modifier.padding(10.dp)) {
                                     AkariStatusPill(label = sState.providerLabel, icon = Icons.Default.AutoAwesome)
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(6.dp))
                                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                                     if (sState.partialText.isNotEmpty()) {
-                                        Spacer(Modifier.height(8.dp))
-                                        Text(sState.partialText, style = MaterialTheme.typography.bodyMedium)
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(sState.partialText, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
@@ -358,8 +365,8 @@ fun AIWorkspaceScreen(
                                 Text(
                                     text = sState.message,
                                     color = MaterialTheme.colorScheme.onErrorContainer,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.padding(14.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(10.dp),
                                 )
                             }
                         }
@@ -372,25 +379,26 @@ fun AIWorkspaceScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 OutlinedTextField(
                     value = inputText,
                     onValueChange = { inputText = it },
-                    placeholder = { Text("Ask AKARI AI…") },
+                    placeholder = { Text("Ask AKARI AI…", style = MaterialTheme.typography.bodySmall) },
+                    textStyle = MaterialTheme.typography.bodySmall,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("ai_prompt_input"),
                     maxLines = 4,
                 )
                 if (streamingState is WorkspaceStreamingState.Streaming) {
-                    IconButton(onClick = { viewModel.cancelGeneration() }) {
-                        Icon(Icons.Default.StopCircle, contentDescription = "Cancel")
+                    IconButton(onClick = { viewModel.cancelGeneration() }, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Default.StopCircle, contentDescription = "Cancel", modifier = Modifier.size(19.dp))
                     }
                 } else {
-                    Button(
+                    AkariCompactButton(
                         onClick = {
                             val text = inputText
                             inputText = ""
@@ -399,7 +407,7 @@ fun AIWorkspaceScreen(
                         enabled = inputText.isNotBlank(),
                         modifier = Modifier.testTag("ai_send_btn"),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", modifier = Modifier.size(AkariCompactUi.IconSize))
                     }
                 }
             }

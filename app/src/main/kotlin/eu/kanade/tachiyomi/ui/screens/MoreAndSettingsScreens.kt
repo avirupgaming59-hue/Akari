@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,11 +20,11 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Public
@@ -31,11 +32,9 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,7 +45,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +55,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -67,6 +66,10 @@ import akari.core.database.BookmarkRepository
 import akari.core.database.HistoryRepository
 import akari.core.database.LibraryRepository
 import akari.core.database.SettingsRepository
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactTextButton
+import akari.core.designsystem.AkariCompactTonalButton
+import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariStatusPill
 import akari.core.media.AkariThemePreset
@@ -102,10 +105,10 @@ fun MoreTab(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Tools & Settings", style = MaterialTheme.typography.titleLarge)
+        Text("Tools & Settings", style = MaterialTheme.typography.titleMedium)
 
         MoreNavCard("Ecosystem Manager (33)", "Catalog, JS, OPDS & server adapters", Icons.Default.Public, "more_ecosystem", onOpenEcosystemManager)
         MoreNavCard("Runtime Manager (8)", "Manage sandboxed runtime engines", Icons.Default.Memory, "more_runtime", onOpenRuntimeManager)
@@ -122,62 +125,67 @@ fun MoreTab(
         MoreNavCard("Diagnostics", "Database & runtime health checks", Icons.Default.Security, "more_diagnostics", onOpenDiagnostics)
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Palette, contentDescription = null)
-                    Text("Appearance & Theme Studio", style = MaterialTheme.typography.titleMedium)
+            Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text("Appearance & Theme Studio", style = MaterialTheme.typography.titleSmall)
                 }
 
                 val currentPreset = settings?.themePreset ?: AkariThemePreset.TOKYO_NIGHT
                 val currentMode = settings?.themeMode ?: ThemeMode.SYSTEM
                 val currentAmoled = settings?.isAmoled ?: false
 
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AkariThemePreset.entries.forEach { preset ->
                         FilterChip(
                             selected = currentPreset == preset,
                             onClick = { scope.launch { settingsRepository.updateTheme(preset, currentMode, currentAmoled) } },
-                            label = { Text(preset.name.replace('_', ' ')) },
+                            label = { Text(preset.name.replace('_', ' '), style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.height(28.dp),
                         )
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ThemeMode.entries.forEach { mode ->
                         FilterChip(
                             selected = currentMode == mode,
                             onClick = { scope.launch { settingsRepository.updateTheme(currentPreset, mode, currentAmoled) } },
-                            label = { Text(mode.name) },
+                            label = { Text(mode.name, style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.height(28.dp),
                         )
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Pure Black AMOLED Surface")
+                    Text("Pure Black AMOLED Surface", style = MaterialTheme.typography.bodySmall)
                     Switch(
                         checked = currentAmoled,
                         onCheckedChange = { scope.launch { settingsRepository.updateTheme(currentPreset, currentMode, it) } },
+                        modifier = Modifier.scale(0.8f),
                     )
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Show Floating Feature Hub")
+                    Text("Show Floating Feature Hub", style = MaterialTheme.typography.bodySmall)
                     Switch(
                         checked = settings?.floatingHubVisible ?: true,
                         onCheckedChange = { scope.launch { settingsRepository.setFloatingHubVisible(it) } },
+                        modifier = Modifier.scale(0.8f),
                     )
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Require Biometric App Lock")
+                    Text("Require Biometric App Lock", style = MaterialTheme.typography.bodySmall)
                     Switch(
                         checked = settings?.biometricLockEnabled ?: false,
                         onCheckedChange = { scope.launch { settingsRepository.setBiometricLock(it) } },
+                        modifier = Modifier.scale(0.8f),
                     )
                 }
 
-                Text("App Language", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("App Language", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("system" to "System", "en" to "English", "bn" to "বাংলা").forEach { (tag, label) ->
                         FilterChip(
                             selected = (settings?.appLanguageTag ?: "system") == tag,
@@ -187,7 +195,8 @@ fun MoreTab(
                                 else LocaleListCompat.forLanguageTags(tag)
                                 AppCompatDelegate.setApplicationLocales(locales)
                             },
-                            label = { Text(label) },
+                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.height(28.dp),
                         )
                     }
                 }
@@ -197,21 +206,22 @@ fun MoreTab(
         MoreNavCard("About AKARI & Open-Source Attribution", "Apache-2.0 License · Mihon upstream credits", Icons.Default.Info, "more_about") {
             showAboutDialog = true
         }
-        Spacer(Modifier.height(72.dp))
+        Spacer(Modifier.height(52.dp))
     }
 
     if (showAboutDialog) {
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
-            title = { Text("About AKARI") },
+            title = { Text("About AKARI", style = MaterialTheme.typography.titleMedium) },
             text = {
                 Text(
                     "AKARI is a standalone local-first Android media, web intelligence, and hybrid AI application.\n\n" +
                         "Licensed under Apache-2.0. Preserves upstream Mihon / Tachiyomi attribution per LICENSE and NOTICE.md.",
+                    style = MaterialTheme.typography.bodySmall,
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showAboutDialog = false }) { Text("Close") }
+                AkariCompactTextButton(onClick = { showAboutDialog = false }) { Text("Close", style = MaterialTheme.typography.labelMedium) }
             },
         )
     }
@@ -230,11 +240,11 @@ private fun MoreNavCard(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).testTag(tag),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(icon, contentDescription = title, tint = MaterialTheme.colorScheme.primary)
+            Icon(icon, contentDescription = title, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -265,10 +275,11 @@ fun AISettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("AI Providers & Models") },
+                expandedHeight = AkariCompactUi.TopBarHeight,
+                title = { Text("AI Providers & Models", style = MaterialTheme.typography.titleSmall) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("ai_settings_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("ai_settings_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                     }
                 },
             )
@@ -279,15 +290,15 @@ fun AISettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AkariStatusPill(
                 label = "Session Requests: ${aiEngine.usageTracker.currentSessionCount()} · Tokens: ${settings?.aiTokensUsedTotal ?: 0}",
                 icon = Icons.Default.AutoAwesome,
             )
 
-            Text("Select Active Provider & Model", style = MaterialTheme.typography.titleMedium)
+            Text("Select Active Provider & Model", style = MaterialTheme.typography.titleSmall)
             aiEngine.registry.allModels().forEach { model ->
                 val selected = settings?.selectedAiProviderId == model.providerId && settings?.selectedAiModelId == model.id
                 Card(
@@ -298,7 +309,7 @@ fun AISettingsScreen(
                         scope.launch { settingsRepository.selectAiProvider(model.providerId, model.id) }
                     },
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(modifier = Modifier.padding(10.dp)) {
                         Text(model.displayName, style = MaterialTheme.typography.titleSmall)
                         Text(model.costNotice, style = MaterialTheme.typography.bodySmall)
                     }
@@ -306,25 +317,27 @@ fun AISettingsScreen(
             }
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Custom / OpenAI-Compatible Endpoint (BYOK)", style = MaterialTheme.typography.titleMedium)
+                Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Custom / OpenAI-Compatible Endpoint (BYOK)", style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(
                         value = baseUrl,
                         onValueChange = { baseUrl = it },
-                        label = { Text("HTTPS Base URL") },
+                        label = { Text("HTTPS Base URL", style = MaterialTheme.typography.labelSmall) },
+                        textStyle = MaterialTheme.typography.bodySmall,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
                         value = byokApiKey,
                         onValueChange = { byokApiKey = it },
-                        label = { Text(if (hasStoredKey) "Key Stored in Keystore (Enter to replace)" else "API Key (Encrypted in Keystore)") },
+                        label = { Text(if (hasStoredKey) "Key Stored in Keystore (Enter to replace)" else "API Key (Encrypted in Keystore)", style = MaterialTheme.typography.labelSmall) },
+                        textStyle = MaterialTheme.typography.bodySmall,
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("byok_key_input"),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AkariCompactButton(
                             onClick = {
                                 scope.launch {
                                     settingsRepository.setCustomOpenAiUrl(baseUrl)
@@ -338,35 +351,35 @@ fun AISettingsScreen(
                             },
                             modifier = Modifier.testTag("save_byok_btn"),
                         ) {
-                            Text("Save")
+                            Text("Save", style = MaterialTheme.typography.labelMedium)
                         }
                         if (hasStoredKey) {
-                            FilledTonalButton(
+                            AkariCompactTonalButton(
                                 onClick = {
                                     cryptoVault.deleteSecret(OpenAiCompatibleAIProvider.SECRET_API_KEY_ID)
                                     hasStoredKey = false
                                     statusText = "Stored BYOK API key wiped from Keystore."
                                 },
                             ) {
-                                Text("Wipe Key")
+                                Text("Wipe Key", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
                 }
             }
 
-            FilledTonalButton(
+            AkariCompactTonalButton(
                 onClick = {
                     scope.launch { healthList = aiEngine.healthMonitor.checkAll() }
                 },
                 modifier = Modifier.fillMaxWidth().testTag("check_ai_health_btn"),
             ) {
-                Text("Run Provider Health Check")
+                Text("Run Provider Health Check", style = MaterialTheme.typography.labelMedium)
             }
 
             healthList.forEach { h ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                    Column(modifier = Modifier.padding(10.dp)) {
                         Text("${h.displayName}: ${if (h.isAvailable) "ONLINE" else "UNAVAILABLE"}", style = MaterialTheme.typography.titleSmall)
                         Text(h.statusDetail, style = MaterialTheme.typography.bodySmall)
                     }
@@ -376,7 +389,7 @@ fun AISettingsScreen(
             statusText?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -395,10 +408,11 @@ fun PrivacyDashboardScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Privacy & Security Dashboard") },
+                expandedHeight = AkariCompactUi.TopBarHeight,
+                title = { Text("Privacy & Security Dashboard", style = MaterialTheme.typography.titleSmall) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("privacy_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("privacy_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                     }
                 },
             )
@@ -409,49 +423,49 @@ fun PrivacyDashboardScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Strict Offline-Only Lock", style = MaterialTheme.typography.titleMedium)
+                            Text("Strict Offline-Only Lock", style = MaterialTheme.typography.titleSmall)
                             Text("Blocks all cloud AI providers and forces on-device execution.", style = MaterialTheme.typography.bodySmall)
                         }
                         Switch(
                             checked = settings?.offlineOnlyMode ?: false,
                             onCheckedChange = { scope.launch { settingsRepository.setOfflineOnlyMode(it) } },
-                            modifier = Modifier.testTag("privacy_offline_switch"),
+                            modifier = Modifier.scale(0.8f).testTag("privacy_offline_switch"),
                         )
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Cloud AI Consent", style = MaterialTheme.typography.titleMedium)
+                            Text("Cloud AI Consent", style = MaterialTheme.typography.titleSmall)
                             Text("Allows sending prompts/pages to Gemini or configured BYOK provider.", style = MaterialTheme.typography.bodySmall)
                         }
                         Switch(
                             checked = settings?.cloudAiConsentGranted ?: false,
                             onCheckedChange = { scope.launch { settingsRepository.setCloudAiConsent(it) } },
-                            modifier = Modifier.testTag("privacy_consent_switch"),
+                            modifier = Modifier.scale(0.8f).testTag("privacy_consent_switch"),
                         )
                     }
                 }
             }
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Android Keystore Encrypted Vault", style = MaterialTheme.typography.titleMedium)
+                Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Android Keystore Encrypted Vault", style = MaterialTheme.typography.titleSmall)
                     Text("Stored keys (${secretIds.size}): ${secretIds.joinToString().ifBlank { "None" }}", style = MaterialTheme.typography.bodySmall)
                     Text("Hardware-backed AES-256-GCM secrets are never included in .akaribk backups.", style = MaterialTheme.typography.labelSmall)
-                    FilledTonalButton(
+                    AkariCompactTonalButton(
                         onClick = {
                             cryptoVault.clearAllSecrets()
                             secretIds = cryptoVault.listStoredSecretIds()
                         },
                         enabled = secretIds.isNotEmpty(),
                     ) {
-                        Text("Wipe All Vault Secrets")
+                        Text("Wipe All Vault Secrets", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -477,16 +491,17 @@ fun HistoryBookmarksScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("History & Bookmarks") },
+                expandedHeight = AkariCompactUi.TopBarHeight,
+                title = { Text("History & Bookmarks", style = MaterialTheme.typography.titleSmall) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("history_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("history_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                     }
                 },
                 actions = {
                     if (selectedTab == 0 && history.isNotEmpty()) {
-                        IconButton(onClick = { scope.launch { historyRepository.clearAll() } }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Clear All History")
+                        IconButton(onClick = { scope.launch { historyRepository.clearAll() } }, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Default.Delete, contentDescription = "Clear All History", modifier = Modifier.size(19.dp))
                         }
                     }
                 },

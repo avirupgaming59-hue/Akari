@@ -38,7 +38,7 @@ import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material.icons.outlined.ZoomOut
-import androidx.compose.material3.Button
+import akari.core.designsystem.AkariCompactButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -372,8 +372,8 @@ internal fun InteractiveMangaPageHost(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.error,
                 )
-                Button(onClick = { retryNonce++ }) {
-                    Text("Retry")
+                AkariCompactButton(onClick = { retryNonce++ }) {
+                    Text("Retry", style = MaterialTheme.typography.labelMedium)
                 }
             }
         } else if (slices.isNotEmpty()) {
@@ -453,12 +453,12 @@ internal fun InteractiveMangaPageHost(
                     contentColor = Color.White,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(12.dp),
+                        .padding(8.dp),
                 ) {
                     Text(
                         text = "${(scale * 100).roundToInt()}%",
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                     )
                 }
             }
@@ -467,16 +467,16 @@ internal fun InteractiveMangaPageHost(
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(12.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { applyZoom(scale - 0.5f) }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.ZoomOut, contentDescription = "Zoom out")
+                    IconButton(onClick = { applyZoom(scale - 0.5f) }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Outlined.ZoomOut, contentDescription = "Zoom out", modifier = Modifier.size(16.dp))
                     }
-                    IconButton(onClick = { applyZoom(scale + 0.5f) }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.ZoomIn, contentDescription = "Zoom in")
+                    IconButton(onClick = { applyZoom(scale + 0.5f) }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Outlined.ZoomIn, contentDescription = "Zoom in", modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -603,7 +603,7 @@ internal fun ReaderPageInfoBar(
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
         )
     }
 }
@@ -665,46 +665,46 @@ internal fun PageActionsBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 4.dp),
         ) {
             Text(
                 text = "Page $pageNumber Actions",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
             ListItem(
-                headlineContent = { Text("Save page") },
-                supportingContent = { Text("Export PNG without overwriting existing files") },
-                leadingContent = { Icon(Icons.Outlined.SaveAlt, contentDescription = null) },
+                headlineContent = { Text("Save page", style = MaterialTheme.typography.bodyMedium) },
+                supportingContent = { Text("Export PNG without overwriting existing files", style = MaterialTheme.typography.bodySmall) },
+                leadingContent = { Icon(Icons.Outlined.SaveAlt, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.clickable { onSavePage(); onDismiss() }.testTag("action_save_page"),
             )
             ListItem(
-                headlineContent = { Text("Share page") },
-                leadingContent = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                headlineContent = { Text("Share page", style = MaterialTheme.typography.bodyMedium) },
+                leadingContent = { Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.clickable { onSharePage(); onDismiss() }.testTag("action_share_page"),
             )
             ListItem(
-                headlineContent = { Text("Copy page") },
-                leadingContent = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                headlineContent = { Text("Copy page", style = MaterialTheme.typography.bodyMedium) },
+                leadingContent = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.clickable { onCopyPage(); onDismiss() }.testTag("action_copy_page"),
             )
             ListItem(
-                headlineContent = { Text("Set as cover") },
-                leadingContent = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                headlineContent = { Text("Set as cover", style = MaterialTheme.typography.bodyMedium) },
+                leadingContent = { Icon(Icons.Outlined.Image, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.clickable { onSetAsCover(); onDismiss() }.testTag("action_set_cover"),
             )
             ListItem(
-                headlineContent = { Text("Refresh chapter") },
-                leadingContent = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
+                headlineContent = { Text("Refresh chapter", style = MaterialTheme.typography.bodyMedium) },
+                leadingContent = { Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.clickable { onRefreshChapter(); onDismiss() },
             )
             ListItem(
-                headlineContent = { Text("Reader settings") },
-                leadingContent = { Icon(Icons.Outlined.Bookmark, contentDescription = null) },
+                headlineContent = { Text("Reader settings", style = MaterialTheme.typography.bodyMedium) },
+                leadingContent = { Icon(Icons.Outlined.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.clickable { onDismiss(); onOpenSettings() },
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
         }
     }
 }

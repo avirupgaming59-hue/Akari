@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,18 +35,15 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +61,9 @@ import akari.core.database.HistoryRepository
 import akari.core.database.LibraryRepository
 import akari.core.database.ReadingProgressRepository
 import akari.core.database.SettingsRepository
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactTextButton
+import akari.core.designsystem.AkariCompactTonalButton
 import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariHeroBanner
 import akari.core.designsystem.AkariStatusPill
@@ -96,8 +97,8 @@ fun HomeTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         item {
             AkariHeroBanner(
@@ -111,25 +112,25 @@ fun HomeTab(
         item {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 AssistChip(
                     onClick = onOpenBrowser,
-                    leadingIcon = { Icon(Icons.Default.Public, contentDescription = null) },
-                    label = { Text("Browser & DOM") },
-                    modifier = Modifier.testTag("home_chip_browser"),
+                    leadingIcon = { Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                    label = { Text("Browser & DOM", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(28.dp).testTag("home_chip_browser"),
                 )
                 AssistChip(
                     onClick = onOpenAiWorkspace,
-                    leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
-                    label = { Text("AI Workspace") },
-                    modifier = Modifier.testTag("home_chip_ai"),
+                    leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                    label = { Text("AI Workspace", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(28.dp).testTag("home_chip_ai"),
                 )
                 AssistChip(
                     onClick = onOpenBackup,
-                    leadingIcon = { Icon(Icons.Default.Shield, contentDescription = null) },
-                    label = { Text("Encrypted Backup") },
-                    modifier = Modifier.testTag("home_chip_backup"),
+                    leadingIcon = { Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                    label = { Text("Encrypted Backup", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(28.dp).testTag("home_chip_backup"),
                 )
             }
         }
@@ -137,7 +138,7 @@ fun HomeTab(
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 StatCard(title = "Manga", count = mangaCount, icon = Icons.Default.MenuBook, modifier = Modifier.weight(1f))
                 StatCard(title = "Novels", count = novelCount, icon = Icons.Default.Book, modifier = Modifier.weight(1f))
@@ -146,7 +147,7 @@ fun HomeTab(
         }
 
         item {
-            Text("Continue", style = MaterialTheme.typography.titleMedium)
+            Text("Continue", style = MaterialTheme.typography.titleSmall)
         }
 
         if (history.isEmpty()) {
@@ -161,19 +162,19 @@ fun HomeTab(
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     history.take(8).forEach { item ->
                         val type = runCatching { MediaType.valueOf(item.mediaType) }.getOrDefault(MediaType.MANGA)
                         Card(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                             modifier = Modifier
-                                .width(220.dp)
+                                .width(184.dp)
                                 .clickable { onOpenReader(item.libraryEntryId, item.chapterId, type) },
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 AkariStatusPill(label = type.name, icon = Icons.Default.PlayArrow)
-                                Text(item.mediaTitle, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.mediaTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(item.chapterTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                         }
@@ -184,12 +185,12 @@ fun HomeTab(
 
         if (bookmarks.isNotEmpty()) {
             item {
-                Text("Bookmarked Chapters (${bookmarks.size})", style = MaterialTheme.typography.titleMedium)
+                Text("Bookmarked Chapters (${bookmarks.size})", style = MaterialTheme.typography.titleSmall)
             }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     bookmarks.take(6).forEach { bm ->
                         AssistChip(
@@ -197,14 +198,15 @@ fun HomeTab(
                                 val parent = entries.firstOrNull { it.id == bm.libraryEntryId }
                                 onOpenReader(bm.libraryEntryId, bm.id, parent?.mediaType ?: MediaType.MANGA)
                             },
-                            leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null) },
-                            label = { Text(bm.title) },
+                            leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                            label = { Text(bm.title, style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.height(28.dp),
                         )
                     }
                 }
             }
         }
-        item { Spacer(Modifier.height(64.dp)) }
+        item { Spacer(Modifier.height(48.dp)) }
     }
 }
 
@@ -219,10 +221,10 @@ private fun StatCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = modifier,
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(icon, contentDescription = title, tint = MaterialTheme.colorScheme.primary)
-            Text(count.toString(), style = MaterialTheme.typography.headlineSmall)
-            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(modifier = Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Icon(icon, contentDescription = title, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+            Text(count.toString(), style = MaterialTheme.typography.titleLarge)
+            Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -259,36 +261,37 @@ fun MediaLibraryTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Filter ${mediaType.name.lowercase()} library…") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            placeholder = { Text("Filter ${mediaType.name.lowercase()} library…", style = MaterialTheme.typography.bodySmall) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(17.dp)) },
+            textStyle = MaterialTheme.typography.bodySmall,
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("library_search_${mediaType.name.lowercase()}"),
         )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(
+            AkariCompactButton(
                 onClick = { showUnifiedAddSheet = true },
                 modifier = Modifier.weight(1f).testTag("add_media_btn_${mediaType.name.lowercase()}"),
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add $mediaLabel")
-                Text(" Add $mediaLabel")
+                Icon(Icons.Default.Add, contentDescription = "Add $mediaLabel", modifier = Modifier.size(15.dp))
+                Text(" Add $mediaLabel", style = MaterialTheme.typography.labelMedium)
             }
-            FilledTonalButton(
+            AkariCompactTonalButton(
                 onClick = onOpenEcosystemManager,
                 modifier = Modifier.testTag("quick_eco_${mediaType.name.lowercase()}"),
             ) {
-                Icon(Icons.Default.Extension, contentDescription = "Sources")
-                Text(" Sources (${compatibleExtCount.size})")
+                Icon(Icons.Default.Extension, contentDescription = "Sources", modifier = Modifier.size(15.dp))
+                Text(" Sources (${compatibleExtCount.size})", style = MaterialTheme.typography.labelMedium)
             }
         }
 
@@ -304,9 +307,9 @@ fun MediaLibraryTab(
             )
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 160.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                columns = GridCells.Adaptive(minSize = 140.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(filtered, key = { it.id }) { entry ->
@@ -317,8 +320,8 @@ fun MediaLibraryTab(
                             .clickable { selectedEntry = entry }
                             .testTag("library_card_${entry.id}"),
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(entry.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
                                 text = entry.author.ifBlank { "Local Shelf" },
                                 style = MaterialTheme.typography.bodySmall,
@@ -381,7 +384,7 @@ fun MediaLibraryTab(
                 }
             },
             confirmButton = {
-                Button(
+                AkariCompactButton(
                     enabled = titleInput.isNotBlank(),
                     onClick = {
                         val entryId = UUID.randomUUID().toString()
@@ -407,11 +410,11 @@ fun MediaLibraryTab(
                     },
                     modifier = Modifier.testTag("confirm_create_entry_btn"),
                 ) {
-                    Text("Save")
+                    Text("Save", style = MaterialTheme.typography.labelMedium)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) { Text("Cancel") }
+                AkariCompactTextButton(onClick = { showCreateDialog = false }) { Text("Cancel", style = MaterialTheme.typography.labelMedium) }
             },
         )
     }
@@ -424,8 +427,8 @@ fun MediaLibraryTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 600.dp)
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -433,7 +436,7 @@ fun MediaLibraryTab(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(currentDetail.title, style = MaterialTheme.typography.titleLarge)
+                        Text(currentDetail.title, style = MaterialTheme.typography.titleMedium)
                         Text(currentDetail.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(
@@ -443,12 +446,13 @@ fun MediaLibraryTab(
                                 selectedEntry = null
                             }
                         },
+                        modifier = Modifier.size(36.dp),
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete Series")
+                        Icon(Icons.Default.Delete, contentDescription = "Delete Series", modifier = Modifier.size(18.dp))
                     }
                 }
 
-                Text("Chapters / Episodes (${chapters.size})", style = MaterialTheme.typography.titleMedium)
+                Text("Chapters / Episodes (${chapters.size})", style = MaterialTheme.typography.titleSmall)
                 chapters.forEach { ch ->
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -458,7 +462,7 @@ fun MediaLibraryTab(
                         },
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            modifier = Modifier.fillMaxWidth().padding(10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -473,12 +477,12 @@ fun MediaLibraryTab(
                                 Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
                             if (ch.isBookmarked) {
-                                Icon(Icons.Default.Bookmark, contentDescription = "Bookmarked", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Default.Bookmark, contentDescription = "Bookmarked", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(16.dp))
             }
         }
     }

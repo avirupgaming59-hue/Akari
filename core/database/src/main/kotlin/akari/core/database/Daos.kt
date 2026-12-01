@@ -164,6 +164,9 @@ interface RuntimeStateDao {
     @Query("SELECT * FROM runtime_states WHERE runtimeId = :id LIMIT 1")
     suspend fun getById(id: String): RuntimeStateEntity?
 
+    @Query("SELECT * FROM runtime_states")
+    suspend fun getAllSnapshot(): List<RuntimeStateEntity>
+
     @Upsert
     suspend fun upsert(state: RuntimeStateEntity)
 

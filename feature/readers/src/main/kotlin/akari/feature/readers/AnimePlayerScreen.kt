@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
@@ -54,6 +55,7 @@ import akari.core.common.UrlValidationResult
 import akari.core.database.BookmarkRepository
 import akari.core.database.LibraryRepository
 import akari.core.database.ReadingProgressRepository
+import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariStatusPill
 import akari.core.media.ChapterOrEpisode
@@ -172,12 +174,13 @@ fun AnimePlayerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = AkariCompactUi.TopBarHeight,
                 title = {
                     Column {
-                        Text(entry?.title ?: "Anime Player", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(entry?.title ?: "Anime Player", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             text = episode?.title ?: "Episode",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -185,8 +188,8 @@ fun AnimePlayerScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("anime_player_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("anime_player_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                     }
                 },
                 actions = {
@@ -196,11 +199,12 @@ fun AnimePlayerScreen(
                             isBookmarked = next
                             episode?.let { ep -> scope.launch { bookmarkRepository.toggleBookmark(ep.id, next) } }
                         },
-                        modifier = Modifier.testTag("anime_bookmark_btn"),
+                        modifier = Modifier.size(40.dp).testTag("anime_bookmark_btn"),
                     ) {
                         Icon(
                             imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                             contentDescription = "Toggle Bookmark",
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 },
@@ -211,8 +215,8 @@ fun AnimePlayerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (playableUri != null) {
                 Box(
@@ -240,7 +244,7 @@ fun AnimePlayerScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AkariStatusPill(label = "Media3 ExoPlayer", icon = Icons.Default.PlayArrow)
@@ -253,19 +257,19 @@ fun AnimePlayerScreen(
                             .build()
                         exoPlayer.trackSelectionParameters = params
                     },
-                    leadingIcon = { Icon(Icons.Default.Subtitles, contentDescription = null) },
-                    label = { Text(if (subtitlesEnabled) "Subs On" else "Subs Off") },
-                    modifier = Modifier.testTag("anime_subtitles_chip"),
+                    leadingIcon = { Icon(Icons.Default.Subtitles, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                    label = { Text(if (subtitlesEnabled) "Subs On" else "Subs Off", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(28.dp).testTag("anime_subtitles_chip"),
                 )
             }
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Default.Speed, contentDescription = null)
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text("Playback Speed", style = MaterialTheme.typography.titleSmall)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { speed ->
                             FilterChip(
                                 selected = playbackSpeed == speed,
@@ -273,13 +277,14 @@ fun AnimePlayerScreen(
                                     playbackSpeed = speed
                                     exoPlayer.playbackParameters = PlaybackParameters(speed)
                                 },
-                                label = { Text("${speed}x") },
+                                label = { Text("${speed}x", style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.height(28.dp),
                             )
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

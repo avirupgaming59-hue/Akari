@@ -166,19 +166,19 @@ fun FloatingFeatureHub(
         val maxWPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val maxHPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
         val bottomInsetPx = with(density) { navInsets.calculateBottomPadding().toPx() }
-        val fabPx = with(density) { 52.dp.toPx() }
+        val fabPx = with(density) { 42.dp.toPx() }
 
         var dragX by remember(offsetXFraction, maxWPx) { mutableFloatStateOf((offsetXFraction * maxWPx).coerceIn(16f, (maxWPx - fabPx - 16f).coerceAtLeast(16f))) }
         var dragY by remember(offsetYFraction, maxHPx) { mutableFloatStateOf((offsetYFraction * maxHPx).coerceIn(100f, (maxHPx - fabPx - bottomInsetPx - 88f).coerceAtLeast(100f))) }
 
         SmallFloatingActionButton(
             onClick = { showSheet = true },
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(13.dp),
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier
                 .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
-                .size(48.dp)
+                .size(40.dp)
                 .pointerInput(maxWPx, maxHPx) {
                     detectDragGestures(
                         onDragEnd = {
@@ -198,6 +198,7 @@ fun FloatingFeatureHub(
             Icon(
                 imageVector = Icons.Default.Apps,
                 contentDescription = stringResource(R.string.hub_title),
+                modifier = Modifier.size(19.dp),
             )
         }
     }
@@ -215,19 +216,20 @@ fun FloatingFeatureHub(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.hub_title), style = MaterialTheme.typography.titleLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.hub_title), style = MaterialTheme.typography.titleMedium)
                 }
 
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text(stringResource(R.string.hub_search_hint)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    placeholder = { Text(stringResource(R.string.hub_search_hint), style = MaterialTheme.typography.bodySmall) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(17.dp)) },
+                    textStyle = MaterialTheme.typography.bodySmall,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("hub_search_input"),
                 )
@@ -236,12 +238,12 @@ fun FloatingFeatureHub(
                 grouped.forEach { (catResId, items) ->
                     Text(
                         text = stringResource(catResId),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         items.forEach { tool ->
                             AssistChip(
@@ -249,14 +251,14 @@ fun FloatingFeatureHub(
                                     showSheet = false
                                     onSelectDestination(tool.id)
                                 },
-                                leadingIcon = { Icon(tool.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                label = { Text(tool.title) },
-                                modifier = Modifier.testTag(tool.testTag),
+                                leadingIcon = { Icon(tool.icon, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                                label = { Text(tool.title, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.height(28.dp).testTag(tool.testTag),
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(16.dp))
             }
         }
     }

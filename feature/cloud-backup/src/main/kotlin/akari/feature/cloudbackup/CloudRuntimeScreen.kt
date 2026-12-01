@@ -1,5 +1,6 @@
 package akari.feature.cloudbackup
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -16,11 +18,9 @@ import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +45,9 @@ import akari.core.common.UrlValidationResult
 import akari.core.database.CloudJobEntity
 import akari.core.database.CloudJobRepository
 import akari.core.database.SettingsRepository
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactTonalButton
+import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariStatusPill
 import kotlinx.coroutines.Dispatchers
@@ -75,10 +78,11 @@ fun CloudRuntimeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Cloud Runtime & Workers") },
+                expandedHeight = AkariCompactUi.TopBarHeight,
+                title = { Text("Cloud Runtime & Workers", style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("cloud_runtime_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("cloud_runtime_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                     }
                 },
             )
@@ -89,8 +93,8 @@ fun CloudRuntimeScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(AkariCompactUi.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AkariStatusPill(
                 label = "Zero-Cost Optional Worker · HTTPS + SSRF Protected",
@@ -98,29 +102,34 @@ fun CloudRuntimeScreen(
             )
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Remote Worker / Self-Hosted Endpoint", style = MaterialTheme.typography.titleMedium)
+                Column(modifier = Modifier.padding(AkariCompactUi.CardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Remote Worker / Self-Hosted Endpoint", style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(
                         value = endpointInput,
                         onValueChange = { endpointInput = it },
                         label = { Text("HTTPS Worker URL (Optional)") },
-                        placeholder = { Text("https://worker.example.org/health") },
+                        placeholder = { Text("https://worker.example.org/health", style = MaterialTheme.typography.bodySmall) },
                         singleLine = true,
+                        textStyle = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.fillMaxWidth().testTag("cloud_endpoint_input"),
                     )
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         listOf("HEALTH_PROBE", "EXTENSION_DRY_RUN", "BACKUP_SYNC").forEach { kind ->
                             FilterChip(
                                 selected = selectedJobType == kind,
                                 onClick = { selectedJobType = kind },
-                                label = { Text(kind) },
+                                label = { Text(kind, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.height(28.dp),
                             )
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AkariCompactTonalButton(
                             onClick = {
                                 scope.launch {
                                     when (val check = NetworkSecurityUtils.validatePublicHttpsUrl(endpointInput)) {
@@ -135,10 +144,10 @@ fun CloudRuntimeScreen(
                                 }
                             },
                         ) {
-                            Text("Save Endpoint")
+                            Text("Save Endpoint", style = MaterialTheme.typography.labelMedium)
                         }
 
-                        Button(
+                        AkariCompactButton(
                             onClick = {
                                 scope.launch {
                                     val url = endpointInput.trim()
@@ -181,8 +190,8 @@ fun CloudRuntimeScreen(
                             },
                             modifier = Modifier.testTag("dispatch_cloud_job_btn"),
                         ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null)
-                            Text(" Probe / Dispatch")
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                            Text(" Probe / Dispatch", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -192,7 +201,7 @@ fun CloudRuntimeScreen(
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
 
-            Text("Execution & Health History (${jobs.size})", style = MaterialTheme.typography.titleMedium)
+            Text("Execution & Health History (${jobs.size})", style = MaterialTheme.typography.titleSmall)
             if (jobs.isEmpty()) {
                 AkariEmptyState(
                     icon = Icons.Default.CloudQueue,
@@ -203,7 +212,7 @@ fun CloudRuntimeScreen(
                 jobs.forEach { job ->
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            modifier = Modifier.fillMaxWidth().padding(AkariCompactUi.CardPadding),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -212,14 +221,14 @@ fun CloudRuntimeScreen(
                                 Text(job.runtimeEndpoint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 Text(job.logs, style = MaterialTheme.typography.bodySmall)
                             }
-                            IconButton(onClick = { scope.launch { cloudJobRepository.deleteJob(job.id) } }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete job")
+                            IconButton(onClick = { scope.launch { cloudJobRepository.deleteJob(job.id) } }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete job", modifier = Modifier.size(18.dp))
                             }
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

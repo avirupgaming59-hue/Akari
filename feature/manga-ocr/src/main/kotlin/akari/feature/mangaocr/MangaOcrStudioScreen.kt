@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,12 +29,10 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -51,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -62,6 +62,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import akari.core.database.GlossaryRepository
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactTonalButton
+import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariStatusPill
 import akari.feature.aicore.AIExecutionEngine
@@ -114,10 +117,11 @@ fun MangaOcrStudioScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Manga OCR & Translation") },
+                expandedHeight = AkariCompactUi.TopBarHeight,
+                title = { Text("Manga OCR & Translation", style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("ocr_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("ocr_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                     }
                 },
             )
@@ -128,8 +132,8 @@ fun MangaOcrStudioScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(AkariCompactUi.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -138,52 +142,54 @@ fun MangaOcrStudioScreen(
             ) {
                 AkariStatusPill(label = "On-Device ML Kit OCR", icon = Icons.Default.Translate)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Overlay", style = MaterialTheme.typography.labelMedium)
-                    Switch(checked = showOverlay, onCheckedChange = { showOverlay = it })
+                    Text("Overlay", style = MaterialTheme.typography.labelSmall)
+                    Switch(checked = showOverlay, onCheckedChange = { showOverlay = it }, modifier = Modifier.scale(0.8f))
                 }
             }
 
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 OcrScriptMode.entries.forEach { mode ->
                     FilterChip(
                         selected = scriptMode == mode,
                         onClick = { scriptMode = mode },
-                        label = { Text(mode.label) },
+                        label = { Text(mode.label, style = MaterialTheme.typography.labelSmall) },
+                        modifier = Modifier.height(28.dp),
                     )
                 }
             }
 
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 listOf("English", "Bengali", "Japanese").forEach { lang ->
                     FilterChip(
                         selected = targetLanguage == lang,
                         onClick = { targetLanguage = lang },
-                        label = { Text("To: $lang") },
+                        label = { Text("To: $lang", style = MaterialTheme.typography.labelSmall) },
+                        modifier = Modifier.height(28.dp),
                     )
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AkariCompactButton(
                     onClick = {
                         photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     },
                     modifier = Modifier.testTag("ocr_pick_image_btn"),
                 ) {
-                    Icon(Icons.Default.PhotoLibrary, contentDescription = null)
-                    Text(" Pick Manga Page")
+                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                    Text(" Pick Manga Page", style = MaterialTheme.typography.labelMedium)
                 }
 
-                FilledTonalButton(
+                AkariCompactTonalButton(
                     enabled = selectedBitmap != null && !isProcessing,
                     onClick = {
-                        val bmp = selectedBitmap ?: return@FilledTonalButton
+                        val bmp = selectedBitmap ?: return@AkariCompactTonalButton
                         scope.launch {
                             isProcessing = true
                             runCatching {
@@ -206,7 +212,7 @@ fun MangaOcrStudioScreen(
                     },
                     modifier = Modifier.testTag("ocr_run_btn"),
                 ) {
-                    Text("Run On-Device OCR")
+                    Text("Run On-Device OCR", style = MaterialTheme.typography.labelMedium)
                 }
             }
 
@@ -229,7 +235,7 @@ fun MangaOcrStudioScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(340.dp)
+                        .height(300.dp)
                         .onSizeChanged { previewSize = it },
                 ) {
                     Image(
@@ -264,7 +270,7 @@ fun MangaOcrStudioScreen(
             }
 
             if (regions.isNotEmpty()) {
-                FilledTonalButton(
+                AkariCompactTonalButton(
                     onClick = {
                         scope.launch {
                             isProcessing = true
@@ -288,13 +294,13 @@ fun MangaOcrStudioScreen(
                         }
                     },
                 ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null)
-                    Text(" Translate Regions via AI Core")
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                    Text(" Translate Regions via AI Core", style = MaterialTheme.typography.labelMedium)
                 }
 
                 regions.forEachIndexed { idx, reg ->
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(modifier = Modifier.padding(AkariCompactUi.CardPadding), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Original: ${reg.originalText}", style = MaterialTheme.typography.labelSmall)
                             OutlinedTextField(
                                 value = reg.translatedText,
@@ -302,9 +308,10 @@ fun MangaOcrStudioScreen(
                                     regions = regions.toMutableList().also { it[idx] = reg.copy(translatedText = updated) }
                                 },
                                 label = { Text("Translation ($targetLanguage)") },
+                                textStyle = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            FilledTonalButton(
+                            AkariCompactTonalButton(
                                 onClick = {
                                     scope.launch {
                                         glossaryRepository.saveCorrection(
@@ -318,8 +325,8 @@ fun MangaOcrStudioScreen(
                                     }
                                 },
                             ) {
-                                Icon(Icons.Default.Save, contentDescription = null)
-                                Text(" Save to Glossary")
+                                Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                                Text(" Save to Glossary", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -327,7 +334,7 @@ fun MangaOcrStudioScreen(
             }
 
             if (glossary.isNotEmpty()) {
-                Text("Saved Translation Memory (${glossary.size})", style = MaterialTheme.typography.titleMedium)
+                Text("Saved Translation Memory (${glossary.size})", style = MaterialTheme.typography.titleSmall)
                 glossary.take(8).forEach { entry ->
                     Text(
                         "• ${entry.sourceText} → ${entry.translatedText} (${entry.targetLang})",
@@ -335,7 +342,7 @@ fun MangaOcrStudioScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

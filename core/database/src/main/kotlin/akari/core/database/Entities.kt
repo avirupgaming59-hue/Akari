@@ -134,12 +134,18 @@ data class EcosystemStateEntity(
 @Entity(tableName = "runtime_states")
 data class RuntimeStateEntity(
     @PrimaryKey val runtimeId: String,
-    val isInstalled: Boolean = true,
+    val isInstalled: Boolean = false,
     val isInitialized: Boolean = false,
     val installedVersion: String = "1.0.0",
-    val healthStatus: String = "READY",
+    val healthStatus: String = "NOT_INSTALLED",
     val lastCheckedAt: Long = 0L,
     val diagnosticsLog: String = "",
+    val installState: String = "NOT_INSTALLED",
+    val initState: String = "UNINITIALIZED",
+    val healthState: String = "UNKNOWN",
+    val isEnabled: Boolean = true,
+    val lastVerifiedAt: Long = 0L,
+    val lastError: String? = null,
 )
 
 @Entity(

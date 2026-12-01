@@ -69,6 +69,7 @@ class AkariAppGraph(context: Context) {
             extensionRepository = extensionRepository,
             runtimeStateRepository = runtimeStateRepository,
             catalogCacheRepository = catalogCacheRepository,
+            cryptoVault = cryptoVault,
         )
     }
 

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -22,11 +23,9 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,6 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import akari.core.database.LibraryRepository
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactTonalButton
+import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariStatusPill
 import akari.core.media.CatalogMediaItem
@@ -139,15 +141,16 @@ fun SourceCatalogBrowserScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(manifest?.name ?: "Source Catalog") },
+                expandedHeight = AkariCompactUi.TopBarHeight,
+                title = { Text(manifest?.name ?: "Source Catalog", style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("catalog_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("catalog_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                     }
                 },
                 actions = {
-                    IconButton(onClick = { scope.launch { loadCatalog(searchQuery) } }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh Catalog")
+                    IconButton(onClick = { scope.launch { loadCatalog(searchQuery) } }, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh Catalog", modifier = Modifier.size(19.dp))
                     }
                 },
             )
@@ -157,11 +160,11 @@ fun SourceCatalogBrowserScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = AkariCompactUi.ScreenPadding, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             manifest?.let { ext ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AkariStatusPill(label = ext.ecosystem, icon = Icons.Default.Public)
                     AkariStatusPill(label = ext.runtimeId, icon = Icons.Default.Build)
                 }
@@ -170,21 +173,22 @@ fun SourceCatalogBrowserScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search ${manifest?.name ?: "source"} catalog…") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    placeholder = { Text("Search ${manifest?.name ?: "source"} catalog…", style = MaterialTheme.typography.bodySmall) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f).testTag("catalog_search_input"),
                 )
-                Button(
+                AkariCompactButton(
                     onClick = { scope.launch { loadCatalog(searchQuery) } },
                     modifier = Modifier.testTag("catalog_search_btn"),
                 ) {
-                    Text("Search")
+                    Text("Search", style = MaterialTheme.typography.labelMedium)
                 }
             }
 
@@ -198,19 +202,19 @@ fun SourceCatalogBrowserScreen(
 
             errorMessage?.let { err ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                    Column(modifier = Modifier.padding(AkariCompactUi.CardPadding), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(16.dp))
                             Text("Catalog Execution Notice", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
                         }
                         Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(onClick = { scope.launch { loadCatalog(searchQuery) } }) {
-                                Text("Retry")
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AkariCompactTonalButton(onClick = { scope.launch { loadCatalog(searchQuery) } }) {
+                                Text("Retry", style = MaterialTheme.typography.labelMedium)
                             }
                             manifest?.let { ext ->
-                                Button(onClick = { onOpenExtensionBuilder(ext.baseUrl, ext.ecosystem) }) {
-                                    Text("Adjust Selectors")
+                                AkariCompactButton(onClick = { onOpenExtensionBuilder(ext.baseUrl, ext.ecosystem) }) {
+                                    Text("Adjust Selectors", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
@@ -226,9 +230,9 @@ fun SourceCatalogBrowserScreen(
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 160.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    columns = GridCells.Adaptive(minSize = 140.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     items(catalogItems, key = { it.id }) { item ->
@@ -249,7 +253,7 @@ fun SourceCatalogBrowserScreen(
                                 }
                                 .testTag("catalog_item_${item.id}"),
                         ) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(modifier = Modifier.padding(AkariCompactUi.CardPadding), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 if (item.author.isNotBlank()) {
                                     Text(item.author, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -271,20 +275,20 @@ fun SourceCatalogBrowserScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(detail.item.title, style = MaterialTheme.typography.titleLarge)
+                Text(detail.item.title, style = MaterialTheme.typography.titleMedium)
                 Text(
                     "${detail.item.mediaType.name} · Source: ${manifest?.name ?: detail.item.sourceExtensionId}",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 if (detail.description.isNotBlank()) {
-                    Text(detail.description, style = MaterialTheme.typography.bodyMedium)
+                    Text(detail.description, style = MaterialTheme.typography.bodySmall)
                 }
 
-                Button(
+                AkariCompactButton(
                     onClick = {
                         scope.launch {
                             val entryId = UUID.randomUUID().toString()
@@ -323,15 +327,15 @@ fun SourceCatalogBrowserScreen(
                     },
                     modifier = Modifier.fillMaxWidth().testTag("catalog_add_to_library_btn"),
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Text(" Add to AKARI Library")
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                    Text(" Add to AKARI Library", style = MaterialTheme.typography.labelMedium)
                 }
 
-                Text("Available Chapters / Episodes (${detail.chapters.size})", style = MaterialTheme.typography.titleMedium)
+                Text("Available Chapters / Episodes (${detail.chapters.size})", style = MaterialTheme.typography.titleSmall)
                 detail.chapters.take(25).forEach { ch ->
                     Text("• ${ch.title}", style = MaterialTheme.typography.bodySmall)
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(16.dp))
             }
         }
     }

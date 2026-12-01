@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,17 +26,14 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import akari.core.common.SafStorageHelper
 import akari.core.database.LibraryRepository
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactOutlinedButton
+import akari.core.designsystem.AkariCompactTonalButton
 import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariStatusPill
 import akari.core.media.ChapterOrEpisode
@@ -213,12 +214,12 @@ fun UnifiedAddMediaSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = "Add ${mediaType.name.lowercase().replaceFirstChar { it.uppercase() }}",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
             )
 
             Text(
@@ -230,30 +231,34 @@ fun UnifiedAddMediaSheet(
             OutlinedTextField(
                 value = extQuery,
                 onValueChange = { extQuery = it },
-                placeholder = { Text("Search ${mediaType.name.lowercase()} sources…") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                placeholder = { Text("Search ${mediaType.name.lowercase()} sources…", style = MaterialTheme.typography.bodySmall) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(17.dp)) },
+                textStyle = MaterialTheme.typography.bodySmall,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("unified_add_ext_search"),
             )
 
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 FilterChip(
                     selected = filterMode == ExtensionFilterMode.ALL,
                     onClick = { filterMode = ExtensionFilterMode.ALL },
-                    label = { Text("All (${allExtensions.size})") },
+                    label = { Text("All (${allExtensions.size})", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(28.dp),
                 )
                 FilterChip(
                     selected = filterMode == ExtensionFilterMode.READY,
                     onClick = { filterMode = ExtensionFilterMode.READY },
-                    label = { Text("Ready") },
+                    label = { Text("Ready", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(28.dp),
                 )
                 FilterChip(
                     selected = filterMode == ExtensionFilterMode.DISABLED_OR_ISSUES,
                     onClick = { filterMode = ExtensionFilterMode.DISABLED_OR_ISSUES },
-                    label = { Text("Issues") },
+                    label = { Text("Issues", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(28.dp),
                 )
             }
 
@@ -269,27 +274,27 @@ fun UnifiedAddMediaSheet(
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    FilledTonalButton(
+                    AkariCompactTonalButton(
                         onClick = {
                             onDismiss()
                             onOpenEcosystemManager()
                         },
                         modifier = Modifier.weight(1f).testTag("empty_ext_eco_btn"),
                     ) {
-                        Icon(Icons.Default.Public, contentDescription = null)
-                        Text(" Ecosystems (33)")
+                        Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Text(" Ecosystems (33)", style = MaterialTheme.typography.labelSmall)
                     }
-                    OutlinedButton(
+                    AkariCompactOutlinedButton(
                         onClick = {
                             onDismiss()
                             onOpenExtensionManager()
                         },
                         modifier = Modifier.weight(1f).testTag("empty_ext_manage_btn"),
                     ) {
-                        Icon(Icons.Default.Build, contentDescription = null)
-                        Text(" Manage / AI Build")
+                        Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Text(" Manage / AI Build", style = MaterialTheme.typography.labelSmall)
                     }
                 }
             } else {
@@ -307,11 +312,11 @@ fun UnifiedAddMediaSheet(
                             .testTag("add_sheet_ext_${ext.id}"),
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(9.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("${ext.name} v${ext.version}", style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     "${ext.ecosystem} · ${ext.runtimeId}",
@@ -328,11 +333,11 @@ fun UnifiedAddMediaSheet(
                                 )
                             }
                             if (!isUsable && compat?.runtimeInstalled == false) {
-                                OutlinedButton(onClick = {
+                                AkariCompactOutlinedButton(onClick = {
                                     onDismiss()
                                     onOpenRuntimeManager()
                                 }) {
-                                    Text("Fix Runtime")
+                                    Text("Fix Runtime", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -342,37 +347,37 @@ fun UnifiedAddMediaSheet(
 
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                OutlinedButton(
+                AkariCompactOutlinedButton(
                     onClick = { extPackageLauncher.launch(arrayOf("*/*")) },
                     modifier = Modifier.testTag("add_sheet_import_ext_btn"),
                 ) {
-                    Icon(Icons.Default.FolderOpen, contentDescription = null)
-                    Text(" Import Extension (.akari/.zip/.json)")
+                    Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text(" Import Extension (.akari/.zip/.json)", style = MaterialTheme.typography.labelSmall)
                 }
-                OutlinedButton(
+                AkariCompactOutlinedButton(
                     onClick = {
                         onDismiss()
                         onOpenEcosystemManager()
                     },
                 ) {
-                    Icon(Icons.Default.Public, contentDescription = null)
-                    Text(" Browse Ecosystems")
+                    Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text(" Browse Ecosystems", style = MaterialTheme.typography.labelSmall)
                 }
-                OutlinedButton(
+                AkariCompactOutlinedButton(
                     onClick = {
                         onDismiss()
                         onOpenExtensionManager()
                     },
                 ) {
-                    Icon(Icons.Default.Settings, contentDescription = null)
-                    Text(" Manage Extensions")
+                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text(" Manage Extensions", style = MaterialTheme.typography.labelSmall)
                 }
             }
 
             // VISUAL DIVIDER BETWEEN EXTENSIONS AND LOCAL SAF IMPORT
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
 
             // SECTION 2: LOCAL MEDIA IMPORT (SAF)
             Text(
@@ -392,9 +397,9 @@ fun UnifiedAddMediaSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Button(
+                AkariCompactButton(
                     onClick = {
                         val mimes = when (mediaType) {
                             MediaType.MANGA -> arrayOf("application/vnd.comicbook+zip", "application/zip", "image/*", "*/*")
@@ -405,30 +410,30 @@ fun UnifiedAddMediaSheet(
                     },
                     modifier = Modifier.weight(1f).testTag("saf_import_${mediaType.name.lowercase()}"),
                 ) {
-                    Icon(Icons.Default.FolderOpen, contentDescription = null)
-                    Text(" Pick Files")
+                    Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text(" Pick Files", style = MaterialTheme.typography.labelMedium)
                 }
-                FilledTonalButton(
+                AkariCompactTonalButton(
                     onClick = { folderLauncher.launch(null) },
                     modifier = Modifier.weight(1f).testTag("saf_folder_${mediaType.name.lowercase()}"),
                 ) {
-                    Icon(Icons.Default.CreateNewFolder, contentDescription = null)
-                    Text(" Pick Folder")
+                    Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text(" Pick Folder", style = MaterialTheme.typography.labelMedium)
                 }
             }
 
-            OutlinedButton(
+            AkariCompactOutlinedButton(
                 onClick = {
                     onDismiss()
                     onCreateOfflineShelf()
                 },
                 modifier = Modifier.fillMaxWidth().testTag("create_entry_${mediaType.name.lowercase()}"),
             ) {
-                Icon(Icons.Default.Add, contentDescription = null)
-                Text(" Create Local Offline Shelf Entry")
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                Text(" Create Local Offline Shelf Entry", style = MaterialTheme.typography.labelMedium)
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(14.dp))
         }
     }
 
@@ -439,11 +444,14 @@ fun UnifiedAddMediaSheet(
             onApproveInstall = { approved ->
                 scope.launch {
                     runtimeManager.seedRequiredRuntimes()
-                    runtimeManager.lifecycleManager.installOrUpdate(
+                    val res = runtimeManager.lifecycleManager.installOrUpdate(
                         manifest = approved,
                         packageFiles = inspection.extractedFiles,
                     )
-                    importFeedback = "Installed '${approved.name}' from device storage."
+                    importFeedback = res.fold(
+                        onSuccess = { "Installed '${approved.name}' from device storage." },
+                        onFailure = { err -> "Install blocked: ${err.localizedMessage}" },
+                    )
                     pendingSafPackage = null
                 }
             },

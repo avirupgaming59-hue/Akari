@@ -51,12 +51,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,9 +68,81 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import akari.core.database.MangaReaderSettingsRepository
 import akari.core.database.MangaScopedSettingsState
+import akari.core.designsystem.AkariCompactTextButton
 import akari.core.media.MangaReaderCategory
 import akari.core.media.MangaReaderSettingsScope
+import kotlinx.coroutines.launch
+
+/**
+ * Unified 10-category bottom Reader Settings Drawer with horizontally scrollable
+ * category tabs and persistent 3-scope state integration (`This Manga > Device > Global`).
+ */
+@Composable
+fun ReaderSettingsDrawer(
+    visible: Boolean,
+    entryId: String,
+    mangaTitle: String,
+    mangaSettingsRepository: MangaReaderSettingsRepository,
+    pageCacheManager: MangaPageCacheManager,
+    modifier: Modifier = Modifier,
+    initialCategory: MangaReaderCategory = MangaReaderCategory.READING_MODES,
+    selectedScope: MangaReaderSettingsScope = MangaReaderSettingsScope.MANGA,
+    onSelectScope: (MangaReaderSettingsScope) -> Unit = {},
+    onStatusMessage: (String) -> Unit = {},
+    onDismiss: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val scopedState by mangaSettingsRepository.observeEffectiveSettings(entryId)
+        .collectAsStateWithLifecycle(initialValue = MangaScopedSettingsState())
+    val einkInfo = remember { EInkHardwareDetector.detect() }
+
+    var selectedCategory by remember { mutableStateOf(initialCategory) }
+    var activeScope by remember(selectedScope) { mutableStateOf(selectedScope) }
+
+    ReaderSettingsDrawerOverlay(
+        visible = visible,
+        mangaTitle = mangaTitle,
+        scopedState = scopedState,
+        selectedCategory = selectedCategory,
+        selectedScope = activeScope,
+        einkInfo = einkInfo,
+        cacheSizeKb = pageCacheManager.currentSizeKb(),
+        cacheBudgetKb = pageCacheManager.maxBudgetKb(),
+        onSelectCategory = { selectedCategory = it },
+        onSelectScope = {
+            activeScope = it
+            onSelectScope(it)
+        },
+        onResetManga = {
+            scope.launch {
+                mangaSettingsRepository.resetManga(entryId)
+                onStatusMessage("Reset overrides for this manga")
+            }
+        },
+        onResetDevice = {
+            scope.launch {
+                mangaSettingsRepository.resetDeviceOverride()
+                onStatusMessage("Cleared device overrides")
+            }
+        },
+        onClearCacheNow = {
+            pageCacheManager.evictAll()
+            onStatusMessage("Trimmed page memory cache")
+        },
+        onMutate = { updateGlobal, updateOverride ->
+            scope.launch {
+                mangaSettingsRepository.updateInScope(entryId, activeScope) { global, override ->
+                    updateGlobal(global) to updateOverride(override)
+                }
+            }
+        },
+        onDismiss = onDismiss,
+        modifier = modifier,
+    )
+}
 
 @Composable
 fun ReaderSettingsDrawerOverlay(
@@ -89,6 +161,7 @@ fun ReaderSettingsDrawerOverlay(
     onClearCacheNow: () -> Unit,
     onMutate: SettingsMutator,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var expandedSheet by remember { mutableStateOf(false) }
 
@@ -100,11 +173,12 @@ fun ReaderSettingsDrawerOverlay(
         visible = visible,
         enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
         exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
+        modifier = modifier,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val maxHeightDp = maxHeight
             val targetSheetHeight by animateDpAsState(
-                targetValue = if (expandedSheet) maxHeightDp * 0.86f else (maxHeightDp * 0.48f).coerceAtLeast(310.dp),
+                targetValue = if (expandedSheet) maxHeightDp * 0.80f else (maxHeightDp * 0.43f).coerceAtLeast(265.dp),
                 label = "drawer_height",
             )
             val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -113,7 +187,7 @@ fun ReaderSettingsDrawerOverlay(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.36f))
+                    .background(Color.Black.copy(alpha = 0.34f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -122,13 +196,13 @@ fun ReaderSettingsDrawerOverlay(
             )
 
             Surface(
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
                 tonalElevation = 6.dp,
-                shadowElevation = 12.dp,
+                shadowElevation = 10.dp,
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .widthIn(max = 680.dp)
+                    .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .height(targetSheetHeight)
                     // Isolate touches inside drawer from underlying reader tap/drag layer
@@ -146,7 +220,7 @@ fun ReaderSettingsDrawerOverlay(
                         .fillMaxSize()
                         .padding(bottom = navBarBottom),
                 ) {
-                    // Drag Handle + Header
+                    // Drag Handle + Compact Header
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -165,17 +239,17 @@ fun ReaderSettingsDrawerOverlay(
                                     },
                                 )
                             }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
                     ) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.CenterHorizontally)
-                                .width(36.dp)
-                                .height(4.dp)
+                                .width(28.dp)
+                                .height(3.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)),
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -184,12 +258,12 @@ fun ReaderSettingsDrawerOverlay(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Reader Settings",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
                                     text = mangaTitle.ifBlank { "Manga" },
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -197,42 +271,47 @@ fun ReaderSettingsDrawerOverlay(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (selectedScope == MangaReaderSettingsScope.MANGA && scopedState.hasMangaOverride) {
-                                    TextButton(
+                                    AkariCompactTextButton(
                                         onClick = onResetManga,
                                         modifier = Modifier.testTag("reset_manga_settings_btn"),
                                     ) {
-                                        Text("Reset", style = MaterialTheme.typography.labelMedium)
+                                        Text("Reset", style = MaterialTheme.typography.labelSmall)
                                     }
                                 } else if (selectedScope == MangaReaderSettingsScope.DEVICE && scopedState.hasDeviceOverride) {
-                                    TextButton(
+                                    AkariCompactTextButton(
                                         onClick = onResetDevice,
                                         modifier = Modifier.testTag("reset_device_settings_btn"),
                                     ) {
-                                        Text("Reset", style = MaterialTheme.typography.labelMedium)
+                                        Text("Reset", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                                 IconButton(
                                     onClick = { expandedSheet = !expandedSheet },
-                                    modifier = Modifier.size(48.dp),
+                                    modifier = Modifier.size(36.dp),
                                 ) {
                                     Icon(
                                         imageVector = if (expandedSheet) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowUp,
                                         contentDescription = if (expandedSheet) "Collapse" else "Expand",
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
                                 IconButton(
                                     onClick = onDismiss,
-                                    modifier = Modifier.size(48.dp).testTag("close_reader_settings_btn"),
+                                    modifier = Modifier.size(36.dp).testTag("close_reader_settings_btn"),
                                 ) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "Close")
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "Close",
+                                        modifier = Modifier.size(17.dp),
+                                    )
                                 }
                             }
                         }
 
-                        // 3-Scope Switcher: Global Default | Device Override | This Manga
+                        // 3-Scope Switcher: Global | Device | This Manga
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             ScopeChip(
                                 label = "Global",
@@ -266,33 +345,33 @@ fun ReaderSettingsDrawerOverlay(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         MangaReaderCategory.entries.forEach { cat ->
                             val isSelected = selectedCategory == cat
                             Surface(
                                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                                 contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(9.dp),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(9.dp))
                                     .clickable { onSelectCategory(cat) }
                                     .testTag("category_tab_${cat.name}"),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Icon(
                                         imageVector = iconForCategory(cat),
                                         contentDescription = cat.title,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(13.dp),
                                     )
                                     Text(
                                         text = cat.shortLabel,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                                         maxLines = 1,
                                     )
@@ -310,8 +389,8 @@ fun ReaderSettingsDrawerOverlay(
                             .fillMaxWidth()
                             .weight(1f)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         ReaderSettingsCategoryContent(
                             category = selectedCategory,
@@ -322,7 +401,7 @@ fun ReaderSettingsDrawerOverlay(
                             onClearCacheNow = onClearCacheNow,
                             onMutate = onMutate,
                         )
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(10.dp))
                     }
                 }
             }
@@ -342,29 +421,29 @@ private fun ScopeChip(
     Surface(
         color = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         modifier = modifier
-            .height(36.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .height(28.dp)
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .testTag(testTag),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1,
             )
             if (hasOverrideBadge) {
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(4.dp))
                 Box(
                     modifier = Modifier
-                        .size(6.dp)
+                        .size(5.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(MaterialTheme.colorScheme.primary),
                 )

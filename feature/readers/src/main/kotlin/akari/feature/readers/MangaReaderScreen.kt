@@ -11,6 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
@@ -67,6 +69,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.KeyEventType
@@ -89,6 +92,8 @@ import akari.core.database.LibraryRepository
 import akari.core.database.MangaReaderSettingsRepository
 import akari.core.database.MangaScopedSettingsState
 import akari.core.database.ReadingProgressRepository
+import akari.core.designsystem.AkariCompactTextButton
+import akari.core.designsystem.AkariCompactUi
 import akari.core.media.ChapterOrEpisode
 import akari.core.media.LibraryEntry
 import akari.core.media.MangaNavigationMethod
@@ -615,7 +620,7 @@ fun MangaReaderScreen(
                         settings = settings,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = if (showChrome) navBarBottom + 96.dp else navBarBottom + 10.dp),
+                            .padding(bottom = if (showChrome) navBarBottom + 78.dp else navBarBottom + 8.dp),
                     )
                 }
 
@@ -627,6 +632,7 @@ fun MangaReaderScreen(
                     modifier = Modifier.align(Alignment.TopCenter),
                 ) {
                     TopAppBar(
+                        expandedHeight = AkariCompactUi.TopBarHeight,
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                         ),
@@ -634,14 +640,14 @@ fun MangaReaderScreen(
                             Column {
                                 Text(
                                     text = entry?.title ?: "Manga",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = "${activeChapter?.title ?: ""} · ${currentPageInChapter + 1}/${activeChapterPageCount.coerceAtLeast(1)}",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -649,8 +655,8 @@ fun MangaReaderScreen(
                             }
                         },
                         navigationIcon = {
-                            IconButton(onClick = onNavigateBack, modifier = Modifier.size(48.dp).testTag("manga_reader_back_btn")) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("manga_reader_back_btn")) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                             }
                         },
                         actions = {
@@ -660,11 +666,12 @@ fun MangaReaderScreen(
                                     isBookmarked = next
                                     activeChapter?.let { ch -> scope.launch { bookmarkRepository.toggleBookmark(ch.id, next) } }
                                 },
-                                modifier = Modifier.size(48.dp).testTag("manga_bookmark_btn"),
+                                modifier = Modifier.size(40.dp).testTag("manga_bookmark_btn"),
                             ) {
                                 Icon(
                                     imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                                     contentDescription = "Bookmark",
+                                    modifier = Modifier.size(19.dp),
                                 )
                             }
                             IconButton(
@@ -676,15 +683,15 @@ fun MangaReaderScreen(
                                         ocrStatus = null
                                     }
                                 },
-                                modifier = Modifier.size(48.dp).testTag("manga_ocr_toggle_btn"),
+                                modifier = Modifier.size(40.dp).testTag("manga_ocr_toggle_btn"),
                             ) {
-                                Icon(Icons.Default.Translate, contentDescription = "OCR Translate")
+                                Icon(Icons.Default.Translate, contentDescription = "OCR Translate", modifier = Modifier.size(19.dp))
                             }
                             IconButton(
                                 onClick = { showSettingsDrawer = true },
-                                modifier = Modifier.size(48.dp).testTag("manga_reader_settings_btn"),
+                                modifier = Modifier.size(40.dp).testTag("manga_reader_settings_btn"),
                             ) {
-                                Icon(Icons.Outlined.Tune, contentDescription = "Reader Settings")
+                                Icon(Icons.Outlined.Tune, contentDescription = "Reader Settings", modifier = Modifier.size(19.dp))
                             }
                         },
                     )
@@ -706,16 +713,18 @@ fun MangaReaderScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = navBottom + 8.dp),
+                                .padding(start = 12.dp, end = 12.dp, top = 5.dp, bottom = navBottom + 5.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    FilterChip(
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    QuickModePill(
+                                        label = "RTL",
                                         selected = settings.readingMode == MangaReadingMode.RTL,
+                                        testTag = "manga_dir_rtl",
                                         onClick = {
                                             scope.launch {
                                                 mangaSettingsRepository.updateInScope(entryId, drawerScope) { s, o ->
@@ -723,11 +732,11 @@ fun MangaReaderScreen(
                                                 }
                                             }
                                         },
-                                        label = { Text("RTL") },
-                                        modifier = Modifier.testTag("manga_dir_rtl"),
                                     )
-                                    FilterChip(
+                                    QuickModePill(
+                                        label = "LTR",
                                         selected = settings.readingMode == MangaReadingMode.LTR,
+                                        testTag = "manga_dir_ltr",
                                         onClick = {
                                             scope.launch {
                                                 mangaSettingsRepository.updateInScope(entryId, drawerScope) { s, o ->
@@ -735,11 +744,11 @@ fun MangaReaderScreen(
                                                 }
                                             }
                                         },
-                                        label = { Text("LTR") },
-                                        modifier = Modifier.testTag("manga_dir_ltr"),
                                     )
-                                    FilterChip(
+                                    QuickModePill(
+                                        label = "Webtoon",
                                         selected = settings.readingMode == MangaReadingMode.WEBTOON,
+                                        testTag = "manga_dir_webtoon",
                                         onClick = {
                                             scope.launch {
                                                 mangaSettingsRepository.updateInScope(entryId, drawerScope) { s, o ->
@@ -747,15 +756,13 @@ fun MangaReaderScreen(
                                                 }
                                             }
                                         },
-                                        label = { Text("Webtoon") },
-                                        modifier = Modifier.testTag("manga_dir_webtoon"),
                                     )
                                 }
-                                TextButton(
+                                AkariCompactTextButton(
                                     onClick = { showSettingsDrawer = true },
                                     modifier = Modifier.testTag("quick_open_drawer_btn"),
                                 ) {
-                                    Text("Settings")
+                                    Text("Settings", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                             if (displayItems.size > 1) {
@@ -769,6 +776,7 @@ fun MangaReaderScreen(
                                         }
                                     },
                                     valueRange = 0f..displayItems.lastIndex.toFloat(),
+                                    modifier = Modifier.height(26.dp),
                                 )
                             }
                             ocrStatus?.let {
@@ -779,39 +787,17 @@ fun MangaReaderScreen(
                 }
 
                 // Unified Bottom Reader Settings Drawer
-                ReaderSettingsDrawerOverlay(
+                ReaderSettingsDrawer(
                     visible = showSettingsDrawer,
+                    entryId = entryId,
                     mangaTitle = entry?.title ?: "Manga",
-                    scopedState = scopedState,
-                    selectedCategory = drawerCategory,
+                    mangaSettingsRepository = mangaSettingsRepository,
+                    pageCacheManager = pageCacheManager,
+                    initialCategory = drawerCategory,
                     selectedScope = drawerScope,
-                    einkInfo = einkInfo,
-                    cacheSizeKb = pageCacheManager.currentSizeKb(),
-                    cacheBudgetKb = pageCacheManager.maxBudgetKb(),
-                    onSelectCategory = { drawerCategory = it },
                     onSelectScope = { drawerScope = it },
-                    onResetManga = {
-                        scope.launch {
-                            mangaSettingsRepository.resetManga(entryId)
-                            snackbarHostState.showSnackbar("Reset overrides for this manga")
-                        }
-                    },
-                    onResetDevice = {
-                        scope.launch {
-                            mangaSettingsRepository.resetDeviceOverride()
-                            snackbarHostState.showSnackbar("Cleared device overrides")
-                        }
-                    },
-                    onClearCacheNow = {
-                        pageCacheManager.evictAll()
-                        scope.launch { snackbarHostState.showSnackbar("Trimmed page memory cache") }
-                    },
-                    onMutate = { updateGlobal, updateOverride ->
-                        scope.launch {
-                            mangaSettingsRepository.updateInScope(entryId, drawerScope) { global, override ->
-                                updateGlobal(global) to updateOverride(override)
-                            }
-                        }
+                    onStatusMessage = { msg ->
+                        scope.launch { snackbarHostState.showSnackbar(msg) }
                     },
                     onDismiss = { showSettingsDrawer = false },
                 )
@@ -933,6 +919,42 @@ private fun RenderPagedItem(
             )
         }
         is MangaDisplayItem.ChapterDivider -> Unit
+    }
+}
+
+@Composable
+private fun QuickModePill(
+    label: String,
+    selected: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier
+            .height(28.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .border(
+                width = 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(8.dp),
+            )
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 9.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                maxLines = 1,
+            )
+        }
     }
 }
 

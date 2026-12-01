@@ -340,8 +340,18 @@ class RuntimeStateRepository(private val db: AkariDatabase) {
     private val dao = db.runtimeStateDao()
     fun observeAll(): Flow<List<RuntimeStateEntity>> = dao.observeAll()
     suspend fun getById(runtimeId: String): RuntimeStateEntity? = dao.getById(runtimeId)
+    suspend fun getAllSnapshot(): List<RuntimeStateEntity> = dao.getAllSnapshot()
     suspend fun upsert(state: RuntimeStateEntity) = dao.upsert(state)
     suspend fun upsertAll(states: List<RuntimeStateEntity>) = dao.upsertAll(states)
+    suspend fun transitionState(
+        runtimeId: String,
+        transform: (RuntimeStateEntity?) -> RuntimeStateEntity,
+    ): RuntimeStateEntity = db.withTransaction {
+        val current = dao.getById(runtimeId)
+        val next = transform(current)
+        dao.upsert(next)
+        next
+    }
 }
 
 class CatalogCacheRepository(private val db: AkariDatabase) {

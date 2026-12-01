@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -29,22 +30,18 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,6 +60,11 @@ import akari.core.common.UrlValidationResult
 import akari.core.database.EcosystemStateEntity
 import akari.core.database.EcosystemStateRepository
 import akari.core.database.ExtensionRepository
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactOutlinedButton
+import akari.core.designsystem.AkariCompactTextButton
+import akari.core.designsystem.AkariCompactTonalButton
+import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariStatusPill
 import akari.core.media.EcosystemCompatibilityLevel
 import akari.core.media.EcosystemDefinition
@@ -142,8 +145,8 @@ fun EcosystemManagerScreen(
                         baseUrl = base,
                         permissions = listOf(ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS, ExtensionPermissionManager.PERM_DOM_EXTRACT),
                         scriptBody = "// Synced from ${eco.name} repository\nconst akariSource = { id: \"$id\", listSelector: \"article, .item\", titleSelector: \"h1, h2, a\", chapterSelector: \"a[href]\" };",
-                        isEnabled = !isApkOnly,
-                        isApprovedByUser = !isApkOnly,
+                        isEnabled = false,
+                        isApprovedByUser = false,
                         healthStatus = if (isApkOnly) "CATALOG_ONLY_APK" else "CATALOG_SYNCED",
                         repositoryUrl = repoUrl.ifBlank { eco.upstreamUrl },
                         runtimeId = eco.runtimeId,
@@ -169,9 +172,9 @@ fun EcosystemManagerScreen(
                     if (eco.requiresCompanionServer) add(ExtensionPermissionManager.PERM_COMPANION_LAN)
                 },
                 scriptBody = "// ${eco.name} adapter feed\nconst akariSource = { id: \"${eco.id.lowercase()}_official_feed\", listSelector: \"article, entry, .item\", titleSelector: \"title, h1, h2\", chapterSelector: \"a[href], link[href]\" };",
-                isEnabled = true,
-                isApprovedByUser = true,
-                healthStatus = "CATALOG_VERIFIED",
+                isEnabled = false,
+                isApprovedByUser = false,
+                healthStatus = "CATALOG_SYNCED",
                 repositoryUrl = targetBase,
                 runtimeId = eco.runtimeId,
                 installSource = "ECOSYSTEM_CATALOG",
@@ -256,15 +259,16 @@ fun EcosystemManagerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Ecosystem Manager (${EcosystemRegistry.allEcosystems.size})") },
+                expandedHeight = AkariCompactUi.TopBarHeight,
+                title = { Text("Ecosystem Manager (${EcosystemRegistry.allEcosystems.size})", style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("ecosystem_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp).testTag("ecosystem_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(19.dp))
                     }
                 },
                 actions = {
-                    IconButton(onClick = onOpenRuntimeManager, modifier = Modifier.testTag("open_runtime_from_eco_btn")) {
-                        Icon(Icons.Default.Memory, contentDescription = "Runtime Manager")
+                    IconButton(onClick = onOpenRuntimeManager, modifier = Modifier.size(40.dp).testTag("open_runtime_from_eco_btn")) {
+                        Icon(Icons.Default.Memory, contentDescription = "Runtime Manager", modifier = Modifier.size(19.dp))
                     }
                 },
             )
@@ -274,58 +278,63 @@ fun EcosystemManagerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = AkariCompactUi.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search all 33 Manga, Novel, Anime & JS ecosystems…") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                placeholder = { Text("Search all 33 Manga, Novel, Anime & JS ecosystems…", style = MaterialTheme.typography.bodySmall) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.fillMaxWidth().testTag("ecosystem_search_input"),
             )
 
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 FilterChip(
                     selected = mediaFilter == null,
                     onClick = { mediaFilter = null },
-                    label = { Text("All (${EcosystemRegistry.allEcosystems.size})") },
+                    label = { Text("All (${EcosystemRegistry.allEcosystems.size})", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(28.dp),
                 )
                 MediaType.entries.forEach { mt ->
                     FilterChip(
                         selected = mediaFilter == mt,
                         onClick = { mediaFilter = if (mediaFilter == mt) null else mt },
-                        label = { Text(mt.name) },
-                        modifier = Modifier.testTag("eco_filter_${mt.name.lowercase()}"),
+                        label = { Text(mt.name, style = MaterialTheme.typography.labelSmall) },
+                        modifier = Modifier.height(28.dp).testTag("eco_filter_${mt.name.lowercase()}"),
                     )
                 }
             }
 
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 FilterChip(
                     selected = compatFilter == null,
                     onClick = { compatFilter = null },
-                    label = { Text("Any Status") },
+                    label = { Text("Any Status", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(28.dp),
                 )
                 listOf(
                     EcosystemCompatibilityLevel.REGISTERED to "Registered",
                     EcosystemCompatibilityLevel.CATALOG_AVAILABLE to "Catalog Available",
                     EcosystemCompatibilityLevel.RUNTIME_AVAILABLE to "Runtime Available",
-                    EcosystemCompatibilityLevel.INSTALL_SUPPORTED to "Installable",
+                    EcosystemCompatibilityLevel.INSTALLABLE to "Installable",
                     EcosystemCompatibilityLevel.EXECUTION_VERIFIED to "Execution Verified",
                     EcosystemCompatibilityLevel.FULLY_COMPATIBLE to "Fully Compatible",
+                    EcosystemCompatibilityLevel.UNSUPPORTED to "Unsupported",
                 ).forEach { (lvl, label) ->
                     FilterChip(
                         selected = compatFilter == lvl,
                         onClick = { compatFilter = if (compatFilter == lvl) null else lvl },
-                        label = { Text(label) },
+                        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                        modifier = Modifier.height(28.dp),
                     )
                 }
             }
@@ -336,7 +345,7 @@ fun EcosystemManagerScreen(
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(filteredEcosystems, key = { it.id }) { eco ->
                     val ecoState = stateMap[eco.id]
@@ -348,14 +357,14 @@ fun EcosystemManagerScreen(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                         modifier = Modifier.fillMaxWidth().testTag("eco_card_${eco.id}"),
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(modifier = Modifier.padding(AkariCompactUi.CardPadding), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("${eco.shortCode} · ${eco.name}", style = MaterialTheme.typography.titleMedium)
+                                    Text("${eco.shortCode} · ${eco.name}", style = MaterialTheme.typography.titleSmall)
                                     Text(
                                         "${eco.supportedMediaTypes.joinToString(" · ")} · ${eco.extensionFormat.name}",
                                         style = MaterialTheme.typography.labelSmall,
@@ -367,12 +376,13 @@ fun EcosystemManagerScreen(
                                     onCheckedChange = { checked ->
                                         scope.launch { ecosystemStateRepository.setEnabled(eco.id, checked) }
                                     },
+                                    modifier = Modifier.scale(0.8f),
                                 )
                             }
 
                             FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 AkariStatusPill(
                                     label = eco.compatibilityLevel.displayLabel(),
@@ -404,17 +414,17 @@ fun EcosystemManagerScreen(
                             }
 
                             if (!ecoState?.lastError.isNullOrBlank()) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(14.dp))
                                     Text(ecoState?.lastError.orEmpty(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                                 }
                             }
 
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                FilledTonalButton(
+                                AkariCompactTonalButton(
                                     enabled = enabled,
                                     onClick = {
                                         catalogPreviewItems = buildInstallableFeedForEcosystem(
@@ -426,28 +436,28 @@ fun EcosystemManagerScreen(
                                     },
                                     modifier = Modifier.testTag("eco_browse_${eco.id}"),
                                 ) {
-                                    Icon(Icons.Default.Public, contentDescription = null)
-                                    Text(" Catalog (${installedForEco.size})")
+                                    Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                                    Text(" Catalog (${installedForEco.size})", style = MaterialTheme.typography.labelMedium)
                                 }
-                                OutlinedButton(
+                                AkariCompactOutlinedButton(
                                     onClick = {
                                         scope.launch {
                                             refreshCatalog(eco, ecoState?.customRepoUrl.orEmpty())
                                         }
                                     },
                                 ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null)
-                                    Text(" Refresh")
+                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                                    Text(" Refresh", style = MaterialTheme.typography.labelMedium)
                                 }
-                                OutlinedButton(onClick = { selectedDetailEco = eco }) {
-                                    Icon(Icons.Default.Info, contentDescription = null)
-                                    Text(" Compatibility")
+                                AkariCompactOutlinedButton(onClick = { selectedDetailEco = eco }) {
+                                    Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                                    Text(" Compatibility", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
                     }
                 }
-                item { Spacer(Modifier.height(72.dp)) }
+                item { Spacer(Modifier.height(48.dp)) }
             }
         }
     }
@@ -456,11 +466,11 @@ fun EcosystemManagerScreen(
         val runtimeDesc = ExtensionRuntimeRegistry.findById(eco.runtimeId)
         AlertDialog(
             onDismissRequest = { selectedDetailEco = null },
-            title = { Text("${eco.name} Compatibility") },
+            title = { Text("${eco.name} Compatibility", style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text("Status: ${eco.compatibilityLevel.displayLabel()}", style = MaterialTheme.typography.titleSmall)
                     Text("Supported Media: ${eco.supportedMediaTypes.joinToString()}", style = MaterialTheme.typography.bodySmall)
@@ -474,18 +484,18 @@ fun EcosystemManagerScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                AkariCompactButton(onClick = {
                     val targetUrl = eco.defaultRepoUrl.ifBlank { "https://example.org" }
                     val builderEco = if (eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR) "AKARI_JS" else eco.id
                     selectedDetailEco = null
                     onOpenExtensionBuilder(targetUrl, builderEco)
                 }) {
-                    Icon(Icons.Default.Build, contentDescription = null)
-                    Text(" Open AI Builder")
+                    Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                    Text(" Open AI Builder", style = MaterialTheme.typography.labelMedium)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { selectedDetailEco = null }) { Text("Close") }
+                AkariCompactTextButton(onClick = { selectedDetailEco = null }) { Text("Close", style = MaterialTheme.typography.labelMedium) }
             },
         )
     }
@@ -502,38 +512,39 @@ fun EcosystemManagerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("${eco.name} Catalog & Extensions", style = MaterialTheme.typography.titleLarge)
+                Text("${eco.name} Catalog & Extensions", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
                     value = repoUrlInput,
                     onValueChange = { repoUrlInput = it },
                     label = { Text(if (eco.requiresCompanionServer) "Companion Server URL" else "Repository / Feed HTTPS URL") },
                     singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { scope.launch { refreshCatalog(eco, repoUrlInput) } }) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                        Text(" Sync Catalog")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AkariCompactButton(onClick = { scope.launch { refreshCatalog(eco, repoUrlInput) } }) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
+                        Text(" Sync Catalog", style = MaterialTheme.typography.labelMedium)
                     }
                     if (eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR) {
-                        OutlinedButton(onClick = {
+                        AkariCompactOutlinedButton(onClick = {
                             catalogSheetEco = null
                             onOpenExtensionBuilder("https://example.org", "AKARI_JS")
                         }) {
-                            Text("Build AKARI_JS Alternative")
+                            Text("Build AKARI_JS Alternative", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
 
                 if (installedForEco.isNotEmpty()) {
-                    Text("Installed (${installedForEco.size})", style = MaterialTheme.typography.titleMedium)
+                    Text("Installed (${installedForEco.size})", style = MaterialTheme.typography.titleSmall)
                     installedForEco.forEach { ext ->
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(AkariCompactUi.CardPadding),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -541,15 +552,15 @@ fun EcosystemManagerScreen(
                                     Text("${ext.name} v${ext.version}", style = MaterialTheme.typography.titleSmall)
                                     Text("${ext.healthStatus} · ${ext.baseUrl}", style = MaterialTheme.typography.labelSmall)
                                 }
-                                IconButton(onClick = { scope.launch { runtimeManager.lifecycleManager.uninstall(ext.id) } }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Uninstall")
+                                IconButton(onClick = { scope.launch { runtimeManager.lifecycleManager.uninstall(ext.id) } }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Uninstall", modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
                     }
                 }
 
-                Text("Available Catalog Entries (${catalogPreviewItems.size})", style = MaterialTheme.typography.titleMedium)
+                Text("Available Catalog Entries (${catalogPreviewItems.size})", style = MaterialTheme.typography.titleSmall)
                 if (catalogPreviewItems.isEmpty()) {
                     Text(
                         "Enter a valid HTTPS repository or companion endpoint above and tap Sync Catalog, or import an .akari/.zip/.json file via SAF.",
@@ -560,7 +571,7 @@ fun EcosystemManagerScreen(
                         val alreadyInstalled = installedForEco.any { it.id == cand.id }
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(AkariCompactUi.CardPadding),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -569,30 +580,39 @@ fun EcosystemManagerScreen(
                                     Text("${cand.ecosystem} · ${cand.baseUrl}", style = MaterialTheme.typography.labelSmall)
                                 }
                                 val canInstallDirectly = eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR &&
-                                    eco.compatibilityLevel != EcosystemCompatibilityLevel.REGISTERED
-                                FilledTonalButton(
+                                    eco.runtimeKind != RuntimeKind.WASM_SANDBOX_BRIDGE &&
+                                    eco.compatibilityLevel != EcosystemCompatibilityLevel.REGISTERED &&
+                                    eco.compatibilityLevel != EcosystemCompatibilityLevel.UNSUPPORTED
+                                AkariCompactTonalButton(
                                     enabled = canInstallDirectly,
                                     onClick = {
                                         scope.launch {
-                                            runtimeManager.lifecycleManager.installOrUpdate(cand)
-                                            syncStatusNote = "Installed '${cand.name}' into ${eco.name}."
+                                            val approved = cand.copy(
+                                                isApprovedByUser = true,
+                                                isEnabled = true,
+                                                healthStatus = "UNVERIFIED",
+                                            )
+                                            runtimeManager.lifecycleManager.installOrUpdate(approved)
+                                                .onSuccess { syncStatusNote = "Installed '${approved.name}' into ${eco.name}." }
+                                                .onFailure { err -> syncStatusNote = "Install blocked: ${err.localizedMessage}" }
                                         }
                                     },
                                 ) {
-                                    Icon(Icons.Default.Download, contentDescription = null)
+                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(AkariCompactUi.IconSize))
                                     Text(
                                         when {
                                             !canInstallDirectly -> " Catalog Only"
                                             alreadyInstalled -> " Update"
                                             else -> " Install"
                                         },
+                                        style = MaterialTheme.typography.labelMedium,
                                     )
                                 }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
@@ -602,9 +622,10 @@ private fun EcosystemCompatibilityLevel.displayLabel(): String = when (this) {
     EcosystemCompatibilityLevel.REGISTERED -> "Registered"
     EcosystemCompatibilityLevel.CATALOG_AVAILABLE -> "Catalog Available"
     EcosystemCompatibilityLevel.RUNTIME_AVAILABLE -> "Runtime Available"
-    EcosystemCompatibilityLevel.INSTALL_SUPPORTED -> "Installable"
+    EcosystemCompatibilityLevel.INSTALLABLE -> "Installable"
     EcosystemCompatibilityLevel.EXECUTION_VERIFIED -> "Execution Verified"
     EcosystemCompatibilityLevel.FULLY_COMPATIBLE -> "Fully Compatible"
+    EcosystemCompatibilityLevel.UNSUPPORTED -> "Unsupported"
 }
 
 private fun ExtensionManifest.titleName(): String = "$name v$version"

@@ -24,7 +24,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyncCheckpointEntity::class,
         MangaReaderOverrideEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AkariDatabase : RoomDatabase() {
@@ -132,13 +132,44 @@ abstract class AkariDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE runtime_states ADD COLUMN installState TEXT NOT NULL DEFAULT 'NOT_INSTALLED'")
+                db.execSQL("ALTER TABLE runtime_states ADD COLUMN initState TEXT NOT NULL DEFAULT 'UNINITIALIZED'")
+                db.execSQL("ALTER TABLE runtime_states ADD COLUMN healthState TEXT NOT NULL DEFAULT 'UNKNOWN'")
+                db.execSQL("ALTER TABLE runtime_states ADD COLUMN isEnabled INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE runtime_states ADD COLUMN lastVerifiedAt INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE runtime_states ADD COLUMN lastError TEXT")
+
+                db.execSQL(
+                    """
+                    UPDATE runtime_states
+                    SET installState = CASE WHEN isInstalled = 1 THEN 'INSTALLED' ELSE 'NOT_INSTALLED' END,
+                        initState = 'UNINITIALIZED',
+                        isInitialized = 0,
+                        healthState = CASE
+                            WHEN isInstalled = 0 THEN 'UNKNOWN'
+                            WHEN healthStatus = 'DEGRADED' THEN 'DEGRADED'
+                            WHEN healthStatus = 'ERROR' THEN 'ERROR'
+                            ELSE 'UNKNOWN'
+                        END,
+                        healthStatus = CASE
+                            WHEN isInstalled = 0 THEN 'NOT_INSTALLED'
+                            WHEN healthStatus = 'DISABLED' THEN 'DISABLED'
+                            ELSE 'INSTALLED'
+                        END
+                    """.trimIndent(),
+                )
+            }
+        }
+
         fun create(context: Context): AkariDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 AkariDatabase::class.java,
                 DB_NAME,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
 
         fun createInMemory(context: Context): AkariDatabase =

@@ -115,9 +115,10 @@ enum class EcosystemCompatibilityLevel {
     REGISTERED,
     CATALOG_AVAILABLE,
     RUNTIME_AVAILABLE,
-    INSTALL_SUPPORTED,
+    INSTALLABLE,
     EXECUTION_VERIFIED,
     FULLY_COMPATIBLE,
+    UNSUPPORTED,
 }
 
 @Serializable
@@ -142,6 +143,53 @@ enum class RuntimeKind {
     REPO_JSON_ADAPTER,
     COMPANION_SERVER_BRIDGE,
     APK_METADATA_INSPECTOR,
+}
+
+@Serializable
+enum class RuntimeInstallState {
+    NOT_INSTALLED,
+    INSTALLED,
+    UNSUPPORTED,
+}
+
+@Serializable
+enum class RuntimeInitState {
+    UNINITIALIZED,
+    INITIALIZING,
+    INITIALIZED,
+    ERROR,
+}
+
+@Serializable
+enum class RuntimeHealthState {
+    UNKNOWN,
+    HEALTHY,
+    DEGRADED,
+    ERROR,
+    UNSUPPORTED,
+    DISABLED,
+}
+
+@Serializable
+enum class RuntimeLifecycleStatus {
+    NOT_INSTALLED,
+    INSTALLED,
+    INITIALIZING,
+    INITIALIZED,
+    HEALTHY,
+    DEGRADED,
+    ERROR,
+    UNSUPPORTED,
+    DISABLED,
+}
+
+@Serializable
+enum class RuntimeCapabilityLevel {
+    FULL_EXECUTION,
+    LIMITED_BRIDGE,
+    VALIDATION_ONLY,
+    CATALOG_ONLY,
+    UNSUPPORTED,
 }
 
 @Serializable
@@ -174,6 +222,8 @@ data class RuntimeDescriptor(
     val memoryLimitMb: Int,
     val timeoutMs: Long,
     val description: String,
+    val capabilityLevel: RuntimeCapabilityLevel = RuntimeCapabilityLevel.FULL_EXECUTION,
+    val capabilityNote: String = "",
 )
 
 @Serializable

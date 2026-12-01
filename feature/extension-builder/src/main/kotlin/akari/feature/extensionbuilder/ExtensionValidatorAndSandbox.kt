@@ -2,7 +2,9 @@ package akari.feature.extensionbuilder
 
 import akari.core.common.NetworkSecurityUtils
 import akari.core.common.UrlValidationResult
+import akari.core.media.EcosystemCompatibilityLevel
 import akari.core.media.ExtensionManifest
+import akari.core.media.RuntimeCapabilityLevel
 import akari.core.media.RuntimeKind
 import org.jsoup.Jsoup
 import java.security.MessageDigest
@@ -71,8 +73,15 @@ object ExtensionSecurityValidator {
         val eco = EcosystemRegistry.findById(manifest.ecosystem)
         if (eco == null) {
             errors += "Unsupported ecosystem '${manifest.ecosystem}'."
-        } else if (eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR) {
-            warnings += "${eco.name} uses APK DEX format; convert source to AKARI_JS/AKARI_DOM or connect Suwayomi-Server for execution."
+        } else {
+            if (eco.compatibilityLevel == EcosystemCompatibilityLevel.UNSUPPORTED) {
+                errors += "Ecosystem '${eco.name}' is unsupported for direct execution."
+            }
+            if (eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR) {
+                warnings += "${eco.name} uses APK DEX format; convert source to AKARI_JS/AKARI_DOM or connect Suwayomi-Server for execution."
+            } else if (eco.runtimeKind == RuntimeKind.WASM_SANDBOX_BRIDGE || manifest.runtimeId == "wasm_sandbox_bridge") {
+                warnings += "WASM runtime is validation-only; in-app WASI/Aidoku execution is not supported."
+            }
         }
 
         val allowLan = ExtensionPermissionManager.PERM_COMPANION_LAN in manifest.permissions &&
@@ -175,12 +184,24 @@ object ExtensionSecurityValidator {
 
         val runtimeDesc = ExtensionRuntimeRegistry.findById(manifest.runtimeId)
         val eco = EcosystemRegistry.findById(manifest.ecosystem)
-        val runtimeOk = runtimeDesc != null && eco != null && eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR
+        val runtimeOk = runtimeDesc != null &&
+            eco != null &&
+            eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR &&
+            eco.runtimeKind != RuntimeKind.WASM_SANDBOX_BRIDGE &&
+            eco.compatibilityLevel != EcosystemCompatibilityLevel.UNSUPPORTED &&
+            runtimeDesc.capabilityLevel != RuntimeCapabilityLevel.VALIDATION_ONLY &&
+            runtimeDesc.capabilityLevel != RuntimeCapabilityLevel.UNSUPPORTED
         stages += BuildStageStatus(
             stageName = "2. Runtime Compatibility",
             passed = runtimeOk,
-            detail = if (runtimeOk) "Bound to ${runtimeDesc!!.name} (${runtimeDesc.memoryLimitMb}MB cap)"
-            else "Incompatible or unmapped runtime '${manifest.runtimeId}'.",
+            detail = when {
+                runtimeOk -> "Bound to ${runtimeDesc!!.name} (${runtimeDesc.memoryLimitMb}MB cap)"
+                runtimeDesc?.capabilityLevel == RuntimeCapabilityLevel.VALIDATION_ONLY ->
+                    "Runtime '${runtimeDesc.name}' is validation-only and cannot execute generated extensions."
+                eco?.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR ->
+                    "APK DEX execution is disabled; use AKARI_JS, AKARI_DOM, or Suwayomi."
+                else -> "Incompatible or unmapped runtime '${manifest.runtimeId}'."
+            },
         )
 
         val sandbox = runSandboxDryTest(manifest, sampleHtml)
