@@ -6,7 +6,7 @@ enum class EcosystemCompatibilityMode(val badgeLabel: String) {
     LIVE_SERVER_CLIENT("Live Server Client"),
     DECLARATIVE_RULE_RUNNER("Live Declarative Engine"),
     REPO_INDEX_PARSER("Repo Index + Adapter Bridge"),
-    IMMERSION_BRIDGE("Immersion & Anki Bridge")
+    IMMERSION_BRIDGE("Immersion & Anki Bridge"),
 }
 
 data class EcosystemDescriptor(
@@ -19,7 +19,7 @@ data class EcosystemDescriptor(
     val mediaTypes: List<MediaType>,
     val compatibilityMode: EcosystemCompatibilityMode,
     val runtimeBoundaryNote: String,
-    val sampleUrlOrInputHint: String
+    val sampleUrlOrInputHint: String,
 )
 
 object EcosystemRegistry {
@@ -37,7 +37,7 @@ object EcosystemRegistry {
             runtimeBoundaryNote = "Parses official Mihon index.min.json repos and registers safe HTTPS baseUrl catalogs." +
                 "Native APK DEX bytecode is never dynamically loaded per Play Policy; route full APK" +
                 "sources via Suwayomi Server.",
-            sampleUrlOrInputHint = "https://example.org/repo/index.min.json"
+            sampleUrlOrInputHint = "https://example.org/repo/index.min.json",
         ),
         EcosystemDescriptor(
             rank = 2,
@@ -50,7 +50,7 @@ object EcosystemRegistry {
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Tachiyomi index.min.json repo catalogs and extracts source endpoints & language" +
                 "metadata without executing third-party APKs.",
-            sampleUrlOrInputHint = "https://example.org/tachiyomi/index.min.json"
+            sampleUrlOrInputHint = "https://example.org/tachiyomi/index.min.json",
         ),
         EcosystemDescriptor(
             rank = 3,
@@ -63,7 +63,7 @@ object EcosystemRegistry {
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Aniyomi anime & manga index.min.json repos. Direct stream URLs play in Media3;" +
                 "APK extractors require a companion server or direct HLS/MP4 bindings.",
-            sampleUrlOrInputHint = "https://example.org/aniyomi/index.min.json"
+            sampleUrlOrInputHint = "https://example.org/aniyomi/index.min.json",
         ),
         EcosystemDescriptor(
             rank = 4,
@@ -76,7 +76,7 @@ object EcosystemRegistry {
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Aidoku index.min.json and source.json metadata. Full .aix WASM modules bridge" +
                 "cleanly through a user-hosted Sumidoku server.",
-            sampleUrlOrInputHint = "https://example.org/aidoku/index.min.json"
+            sampleUrlOrInputHint = "https://example.org/aidoku/index.min.json",
         ),
         EcosystemDescriptor(
             rank = 5,
@@ -89,7 +89,7 @@ object EcosystemRegistry {
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Paperback versioning.json repositories (sources[], websiteBaseURL, tags," +
                 "contentRating). iOS JS bundles are never executed on-device.",
-            sampleUrlOrInputHint = "https://example.org/paperback/versioning.json"
+            sampleUrlOrInputHint = "https://example.org/paperback/versioning.json",
         ),
         EcosystemDescriptor(
             rank = 6,
@@ -101,7 +101,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA, MediaType.ANIME, MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Mangayomi unified Manga/Anime/Novel JSON indices (itemType 0/1/2) and registers safe HTTPS source endpoints.",
-            sampleUrlOrInputHint = "https://example.org/mangayomi/index.json"
+            sampleUrlOrInputHint = "https://example.org/mangayomi/index.json",
         ),
         EcosystemDescriptor(
             rank = 7,
@@ -113,7 +113,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Venera sources.json indexes and declarative source metadata safely without running untrusted JS scripts.",
-            sampleUrlOrInputHint = "https://example.org/venera/sources.json"
+            sampleUrlOrInputHint = "https://example.org/venera/sources.json",
         ),
         EcosystemDescriptor(
             rank = 8,
@@ -125,7 +125,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses VeneraNext v2 sources.json feeds and extracts safe HTTPS catalog descriptors.",
-            sampleUrlOrInputHint = "https://example.org/veneranext/sources.json"
+            sampleUrlOrInputHint = "https://example.org/veneranext/sources.json",
         ),
         EcosystemDescriptor(
             rank = 9,
@@ -137,7 +137,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Kototoro parser JSON descriptors and repo manifests into AKARI's source registry.",
-            sampleUrlOrInputHint = "https://example.org/kototoro/index.min.json"
+            sampleUrlOrInputHint = "https://example.org/kototoro/index.min.json",
         ),
         EcosystemDescriptor(
             rank = 10,
@@ -149,7 +149,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Imports Kotatsu parser source descriptors (domain, locale, contentType) as safe HTTPS catalog entries.",
-            sampleUrlOrInputHint = "https://example.org/kotatsu/sources.json"
+            sampleUrlOrInputHint = "https://example.org/kotatsu/sources.json",
         ),
         EcosystemDescriptor(
             rank = 11,
@@ -162,7 +162,7 @@ object EcosystemRegistry {
             compatibilityMode = EcosystemCompatibilityMode.LIVE_SERVER_CLIENT,
             runtimeBoundaryNote = "Full live client for Suwayomi-Server: connects over HTTPS (or localhost) via" +
                 "GraphQL/OPDS to browse server manga, chapters, and pages directly inside AKARI.",
-            sampleUrlOrInputHint = "https://suwayomi.example.org (or http://localhost:4567)"
+            sampleUrlOrInputHint = "https://suwayomi.example.org (or http://localhost:4567)",
         ),
         EcosystemDescriptor(
             rank = 12,
@@ -174,7 +174,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA, MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Nyora repo JSON manifests and registers HTTPS source descriptors after user consent.",
-            sampleUrlOrInputHint = "https://example.org/nyora/sources.json"
+            sampleUrlOrInputHint = "https://example.org/nyora/sources.json",
         ),
         EcosystemDescriptor(
             rank = 13,
@@ -187,7 +187,7 @@ object EcosystemRegistry {
             compatibilityMode = EcosystemCompatibilityMode.DECLARATIVE_RULE_RUNNER,
             runtimeBoundaryNote = "Full declarative BookSource JSON parser & live HTTPS search bridge for Legado novel" +
                 "sources (bookSourceName, bookSourceUrl, searchUrl).",
-            sampleUrlOrInputHint = "Paste Legado bookSource JSON or https://example.org/bookSource.json"
+            sampleUrlOrInputHint = "Paste Legado bookSource JSON or https://example.org/bookSource.json",
         ),
         EcosystemDescriptor(
             rank = 14,
@@ -199,7 +199,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses IReader novel repository index JSON and extracts site endpoints and language codes safely.",
-            sampleUrlOrInputHint = "https://example.org/ireader/index.min.json"
+            sampleUrlOrInputHint = "https://example.org/ireader/index.min.json",
         ),
         EcosystemDescriptor(
             rank = 15,
@@ -211,7 +211,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses LNReader plugins.min.json indexes (id, name, site, lang, version, iconUrl) without executing raw JS plugin bundles.",
-            sampleUrlOrInputHint = "https://example.org/lnreader/plugins.min.json"
+            sampleUrlOrInputHint = "https://example.org/lnreader/plugins.min.json",
         ),
         EcosystemDescriptor(
             rank = 16,
@@ -223,7 +223,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Shosetsu index.json repository manifests (scripts[], libraries[], md5 metadata) without executing Lua bytecode.",
-            sampleUrlOrInputHint = "https://example.org/shosetsu/index.json"
+            sampleUrlOrInputHint = "https://example.org/shosetsu/index.json",
         ),
         EcosystemDescriptor(
             rank = 17,
@@ -235,7 +235,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.ANIME, MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Sora module.json descriptors (sourceName, baseUrl, searchBaseUrl) as declarative AKARI catalog entries.",
-            sampleUrlOrInputHint = "https://example.org/sora/module.json"
+            sampleUrlOrInputHint = "https://example.org/sora/module.json",
         ),
         EcosystemDescriptor(
             rank = 18,
@@ -247,7 +247,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA, MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Tsundoku JSON catalog indices and registers safe HTTPS endpoints.",
-            sampleUrlOrInputHint = "https://example.org/tsundoku/index.min.json"
+            sampleUrlOrInputHint = "https://example.org/tsundoku/index.min.json",
         ),
         EcosystemDescriptor(
             rank = 19,
@@ -261,7 +261,7 @@ object EcosystemRegistry {
             runtimeBoundaryNote = "Parses CloudStream repo.json and automatically resolves HTTPS pluginLists into" +
                 "plugins.json provider catalogs. Compiled .cs3 DEX plugins are not loaded per Play" +
                 "Policy.",
-            sampleUrlOrInputHint = "https://example.org/cloudstream/repo.json"
+            sampleUrlOrInputHint = "https://example.org/cloudstream/repo.json",
         ),
         EcosystemDescriptor(
             rank = 20,
@@ -274,7 +274,7 @@ object EcosystemRegistry {
             compatibilityMode = EcosystemCompatibilityMode.DECLARATIVE_RULE_RUNNER,
             runtimeBoundaryNote = "Full live TVBox config parser: extracts sites[], parses[], and lives[] (HTTPS M3U8/MP4 &" +
                 "M3U playlists) directly into Browse -> Anime for Media3 playback.",
-            sampleUrlOrInputHint = "https://example.org/tvbox/box.json"
+            sampleUrlOrInputHint = "https://example.org/tvbox/box.json",
         ),
         EcosystemDescriptor(
             rank = 21,
@@ -286,7 +286,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA, MediaType.ANIME, MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses HakuNeko website connector metadata (id, label, url, tags) into AKARI's trusted catalog registry.",
-            sampleUrlOrInputHint = "https://example.org/hakuneko/websites.json"
+            sampleUrlOrInputHint = "https://example.org/hakuneko/websites.json",
         ),
         EcosystemDescriptor(
             rank = 22,
@@ -298,7 +298,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Full Mihon/Komikku index.min.json repo compatibility with zero-trust permission review.",
-            sampleUrlOrInputHint = "https://example.org/komikku/index.min.json"
+            sampleUrlOrInputHint = "https://example.org/komikku/index.min.json",
         ),
         EcosystemDescriptor(
             rank = 23,
@@ -310,7 +310,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Cimoc source descriptor JSON (title, type, cid, url) into declarative HTTPS entries.",
-            sampleUrlOrInputHint = "https://example.org/cimoc/sources.json"
+            sampleUrlOrInputHint = "https://example.org/cimoc/sources.json",
         ),
         EcosystemDescriptor(
             rank = 24,
@@ -322,7 +322,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Houdoku extension metadata JSON (id, name, url, version, languages) safely.",
-            sampleUrlOrInputHint = "https://example.org/houdoku/extensions.json"
+            sampleUrlOrInputHint = "https://example.org/houdoku/extensions.json",
         ),
         EcosystemDescriptor(
             rank = 25,
@@ -334,7 +334,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA, MediaType.NOVEL, MediaType.ANIME),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses UMA unified plugin descriptors and maps media types & HTTPS search endpoints into AKARI.",
-            sampleUrlOrInputHint = "https://example.org/uma/plugins.json"
+            sampleUrlOrInputHint = "https://example.org/uma/plugins.json",
         ),
         EcosystemDescriptor(
             rank = 26,
@@ -347,7 +347,7 @@ object EcosystemRegistry {
             compatibilityMode = EcosystemCompatibilityMode.IMMERSION_BRIDGE,
             runtimeBoundaryNote = "Native Fushi-style immersion bridge: import Fushi vocabulary JSON into AKARI Glossary" +
                 "and export mined terms/excerpts as Anki TSV.",
-            sampleUrlOrInputHint = "Paste Fushi vocabulary JSON or export TSV from Glossary"
+            sampleUrlOrInputHint = "Paste Fushi vocabulary JSON or export TSV from Glossary",
         ),
         EcosystemDescriptor(
             rank = 27,
@@ -360,7 +360,7 @@ object EcosystemRegistry {
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Anymex multi-ecosystem extension lists (Mangayomi index.json, Sora module.json," +
                 "Aniyomi index.min.json) in one unified bridge.",
-            sampleUrlOrInputHint = "https://example.org/anymex/index.json"
+            sampleUrlOrInputHint = "https://example.org/anymex/index.json",
         ),
         EcosystemDescriptor(
             rank = 28,
@@ -372,7 +372,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.ANIME, MediaType.MANGA, MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Dantotsu/Aniyomi repo indices and links discovered anime/manga with AKARI's AniList catalog.",
-            sampleUrlOrInputHint = "https://example.org/dantotsu/index.min.json"
+            sampleUrlOrInputHint = "https://example.org/dantotsu/index.min.json",
         ),
         EcosystemDescriptor(
             rank = 29,
@@ -384,7 +384,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.ANIME, MediaType.MANGA, MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Dartotsu extension repositories across Manga, Anime, and Novel schemas.",
-            sampleUrlOrInputHint = "https://example.org/dartotsu/index.json"
+            sampleUrlOrInputHint = "https://example.org/dartotsu/index.json",
         ),
         EcosystemDescriptor(
             rank = 30,
@@ -396,7 +396,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA),
             compatibilityMode = EcosystemCompatibilityMode.REPO_INDEX_PARSER,
             runtimeBoundaryNote = "Parses Usagi parser catalogs and registers safe HTTPS endpoints for manga discovery.",
-            sampleUrlOrInputHint = "https://example.org/usagi/sources.json"
+            sampleUrlOrInputHint = "https://example.org/usagi/sources.json",
         ),
         EcosystemDescriptor(
             rank = 31,
@@ -408,7 +408,7 @@ object EcosystemRegistry {
             mediaTypes = listOf(MediaType.MANGA, MediaType.NOVEL),
             compatibilityMode = EcosystemCompatibilityMode.LIVE_SERVER_CLIENT,
             runtimeBoundaryNote = "Live Moku/Tsunagu companion bridge: connects to user-hosted Tsunagu OPDS/JSON servers or parses Moku source catalogs.",
-            sampleUrlOrInputHint = "https://tsunagu.example.org/opds"
+            sampleUrlOrInputHint = "https://tsunagu.example.org/opds",
         ),
         EcosystemDescriptor(
             rank = 32,
@@ -421,7 +421,7 @@ object EcosystemRegistry {
             compatibilityMode = EcosystemCompatibilityMode.IMMERSION_BRIDGE,
             runtimeBoundaryNote = "Native Manatan-style immersion bridge: pairs AKARI Gemini Manga OCR & Novel tap-lookup" +
                 "with Anki-compatible TSV/JSON mining deck export.",
-            sampleUrlOrInputHint = "Export mined OCR/Novel glossary as Manatan/Anki TSV"
+            sampleUrlOrInputHint = "Export mined OCR/Novel glossary as Manatan/Anki TSV",
         ),
         EcosystemDescriptor(
             rank = 33,
@@ -434,8 +434,8 @@ object EcosystemRegistry {
             compatibilityMode = EcosystemCompatibilityMode.LIVE_SERVER_CLIENT,
             runtimeBoundaryNote = "Live OPDS/REST client for self-hosted Sumidoku servers (running Aidoku WASM sources" +
                 "remotely while keeping AKARI Play-compliant).",
-            sampleUrlOrInputHint = "https://sumidoku.example.org/opds (or http://localhost:8080/opds)"
-        )
+            sampleUrlOrInputHint = "https://sumidoku.example.org/opds (or http://localhost:8080/opds)",
+        ),
     )
 
     fun findById(id: String): EcosystemDescriptor? = all.find { it.id == id }

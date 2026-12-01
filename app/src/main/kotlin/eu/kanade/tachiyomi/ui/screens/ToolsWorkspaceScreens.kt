@@ -1,5 +1,27 @@
 package eu.kanade.tachiyomi.ui.screens
 
+import akari.core.common.KeystoreCryptoVault
+import akari.core.database.DownloadRepository
+import akari.core.database.EcosystemStateRepository
+import akari.core.database.ExtensionRepository
+import akari.core.database.HistoryRepository
+import akari.core.database.LibraryRepository
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactOutlinedButton
+import akari.core.designsystem.AkariCompactTonalButton
+import akari.core.designsystem.AkariCompactUi
+import akari.core.designsystem.AkariEmptyState
+import akari.core.designsystem.AkariStatusPill
+import akari.core.designsystem.JetBrainsMonoFontFamily
+import akari.core.media.ExtensionManifest
+import akari.core.media.MediaType
+import akari.feature.aicore.AIExecutionEngine
+import akari.feature.extensionbuilder.DeclarativeJsoupRuntimeAdapter
+import akari.feature.extensionbuilder.EcosystemRegistry
+import akari.feature.extensionbuilder.ExtensionCompatibilityStatus
+import akari.feature.extensionbuilder.ExtensionRuntimeManager
+import akari.feature.extensionbuilder.ExtensionRuntimeRegistry
+import akari.feature.extensionbuilder.QuickJsRuntimeAdapter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -57,28 +79,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import akari.core.common.KeystoreCryptoVault
-import akari.core.database.DownloadRepository
-import akari.core.database.EcosystemStateRepository
-import akari.core.database.ExtensionRepository
-import akari.core.database.HistoryRepository
-import akari.core.database.LibraryRepository
-import akari.core.designsystem.AkariCompactButton
-import akari.core.designsystem.AkariCompactOutlinedButton
-import akari.core.designsystem.AkariCompactTonalButton
-import akari.core.designsystem.AkariCompactUi
-import akari.core.designsystem.AkariEmptyState
-import akari.core.designsystem.AkariStatusPill
-import akari.core.designsystem.JetBrainsMonoFontFamily
-import akari.core.media.ExtensionManifest
-import akari.core.media.MediaType
-import akari.feature.aicore.AIExecutionEngine
-import akari.feature.extensionbuilder.DeclarativeJsoupRuntimeAdapter
-import akari.feature.extensionbuilder.EcosystemRegistry
-import akari.feature.extensionbuilder.ExtensionCompatibilityStatus
-import akari.feature.extensionbuilder.ExtensionRuntimeRegistry
-import akari.feature.extensionbuilder.ExtensionRuntimeManager
-import akari.feature.extensionbuilder.QuickJsRuntimeAdapter
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)

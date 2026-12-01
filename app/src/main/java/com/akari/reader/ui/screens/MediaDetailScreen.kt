@@ -76,7 +76,7 @@ fun MediaDetailScreen(
     availableCategories: List<String> = listOf("Default"),
     onBack: () -> Unit,
     onToggleLibrary: (String, Boolean) -> Unit,
-    onOpenChapter: (mediaId: String, chapterId: String, mediaType: MediaType) -> Unit
+    onOpenChapter: (mediaId: String, chapterId: String, mediaType: MediaType) -> Unit,
 ) {
     val strings = LocalAkariStrings.current
     val media by readerViewModel.selectedMedia.collectAsStateWithLifecycle()
@@ -102,7 +102,7 @@ fun MediaDetailScreen(
                     Text(
                         text = if (selectionMode) "${selectedChapterIds.size} selected" else (media?.title ?: "Details"),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
@@ -125,7 +125,7 @@ fun MediaDetailScreen(
                             onClick = {
                                 readerViewModel.markChaptersRead(selectedChapterIds.toList(), true)
                                 selectedChapterIds = emptySet()
-                            }
+                            },
                         ) {
                             Icon(Icons.Filled.DoneAll, contentDescription = "Mark selected read")
                         }
@@ -135,7 +135,7 @@ fun MediaDetailScreen(
                                 val chosen = chapters.filter { it.id in selectedChapterIds }
                                 readerViewModel.queueBulkDownloads(currentMedia, chosen)
                                 selectedChapterIds = emptySet()
-                            }
+                            },
                         ) {
                             Icon(Icons.Filled.Download, contentDescription = "Download selected")
                         }
@@ -145,7 +145,7 @@ fun MediaDetailScreen(
                                 Icon(
                                     imageVector = if (m.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
                                     contentDescription = if (m.isFavorite) "Unfavorite" else "Favorite",
-                                    tint = if (m.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = if (m.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -153,9 +153,9 @@ fun MediaDetailScreen(
                             Icon(Icons.Filled.Refresh, contentDescription = "Refresh chapters")
                         }
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         val currentMedia = media
         if (currentMedia == null) {
@@ -163,7 +163,7 @@ fun MediaDetailScreen(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
+                    .padding(padding),
             ) {
                 CircularProgressIndicator()
             }
@@ -171,8 +171,11 @@ fun MediaDetailScreen(
         }
 
         val totalWords = remember(currentMedia.wordCount, chapters) {
-            if (currentMedia.wordCount > 0) currentMedia.wordCount
-            else chapters.sumOf { ch -> ch.textContent.split(Regex("\\s+")).count { it.isNotBlank() } }
+            if (currentMedia.wordCount > 0) {
+                currentMedia.wordCount
+            } else {
+                chapters.sumOf { ch -> ch.textContent.split(Regex("\\s+")).count { it.isNotBlank() } }
+            }
         }
         val estMinutes = remember(totalWords, chapters) {
             val fromChapters = chapters.sumOf { it.estimatedReadMinutes }
@@ -184,15 +187,15 @@ fun MediaDetailScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 8.dp,
-                bottom = 100.dp
+                bottom = 100.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
         ) {
             item {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (currentMedia.coverUrl.isNotBlank()) {
                         AsyncImage(
@@ -201,26 +204,26 @@ fun MediaDetailScreen(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(116.dp, 168.dp)
-                                .clip(MaterialTheme.shapes.medium)
+                                .clip(MaterialTheme.shapes.medium),
                         )
                     }
                     Column(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     ) {
                         Text(
                             text = currentMedia.title,
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
                         Text(
                             text = "${currentMedia.author} • ${currentMedia.sourceName}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
                         )
                         if (currentMedia.mediaType == MediaType.NOVEL && totalWords > 0) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                AssistChip(onClick = {}, label = { Text("${totalWords} words") })
+                                AssistChip(onClick = {}, label = { Text("$totalWords words") })
                                 AssistChip(onClick = {}, label = { Text("~${estMinutes}m read") })
                             }
                         }
@@ -229,7 +232,7 @@ fun MediaDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 5,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -238,14 +241,14 @@ fun MediaDetailScreen(
             item {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (currentMedia.inLibrary) {
                         OutlinedButton(
                             onClick = { onToggleLibrary(currentMedia.id, false) },
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("toggle_library_button")
+                                .testTag("toggle_library_button"),
                         ) {
                             Icon(Icons.Filled.BookmarkAdded, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(6.dp))
@@ -256,7 +259,7 @@ fun MediaDetailScreen(
                             onClick = { onToggleLibrary(currentMedia.id, true) },
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("toggle_library_button")
+                                .testTag("toggle_library_button"),
                         ) {
                             Icon(Icons.Filled.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(6.dp))
@@ -272,7 +275,7 @@ fun MediaDetailScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("start_reading_button")
+                                .testTag("start_reading_button"),
                         ) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.size(4.dp))
@@ -288,12 +291,12 @@ fun MediaDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
+                        .horizontalScroll(rememberScrollState()),
                 ) {
                     AssistChip(
                         onClick = { showCategoryDialog = true },
                         leadingIcon = { Icon(Icons.Filled.Category, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        label = { Text(currentMedia.categoriesCsv.ifBlank { currentMedia.category }) }
+                        label = { Text(currentMedia.categoriesCsv.ifBlank { currentMedia.category }) },
                     )
                     val activeStatus = runCatching { ReadingStatus.valueOf(currentMedia.readingStatus) }
                         .getOrDefault(ReadingStatus.UNSET)
@@ -301,7 +304,7 @@ fun MediaDetailScreen(
                         FilterChip(
                             selected = activeStatus == st,
                             onClick = { readerViewModel.updateReadingStatus(currentMedia.id, st) },
-                            label = { Text(st.label) }
+                            label = { Text(st.label) },
                         )
                     }
                 }
@@ -314,13 +317,13 @@ fun MediaDetailScreen(
                 item {
                     com.akari.reader.ui.components.AkariSquareCard(
                         containerColor = tokens.colors.secondarySurface,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = "AniList catalog entry: episode list is ready for watch tracking. Open any episode to" +
                                 "attach a local file, Google Drive video, or HTTPS stream.",
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(12.dp)
+                            modifier = Modifier.padding(12.dp),
                         )
                     }
                 }
@@ -330,12 +333,12 @@ fun MediaDetailScreen(
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = "${strings.chaptersAndEpisodes} (${chapters.size})",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
                     )
                     if (chapters.isNotEmpty() && !selectionMode) {
                         OutlinedButton(onClick = { selectedChapterIds = chapters.map { it.id }.toSet() }) {
@@ -353,7 +356,7 @@ fun MediaDetailScreen(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp)
+                            .padding(24.dp),
                     ) {
                         CircularProgressIndicator()
                     }
@@ -365,7 +368,7 @@ fun MediaDetailScreen(
                     Text(
                         text = error!!,
                         color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
@@ -390,7 +393,7 @@ fun MediaDetailScreen(
                     onToggleRead = {
                         readerViewModel.markChaptersRead(listOf(chapter.id), !chapter.isRead)
                     },
-                    onDownload = { readerViewModel.queueDownload(currentMedia, chapter) }
+                    onDownload = { readerViewModel.queueDownload(currentMedia, chapter) },
                 )
             }
         }
@@ -412,13 +415,13 @@ fun MediaDetailScreen(
                                 .fillMaxWidth()
                                 .clickable {
                                     chosen = if (cat in chosen) chosen - cat else chosen + cat
-                                }
+                                },
                         ) {
                             Checkbox(
                                 checked = cat in chosen,
                                 onCheckedChange = {
                                     chosen = if (cat in chosen) chosen - cat else chosen + cat
-                                }
+                                },
                             )
                             Text(cat)
                         }
@@ -430,7 +433,7 @@ fun MediaDetailScreen(
                     onClick = {
                         readerViewModel.updateMediaCategories(currentMedia.id, chosen.toList().ifEmpty { listOf("Default") })
                         showCategoryDialog = false
-                    }
+                    },
                 ) {
                     Text("Apply")
                 }
@@ -439,7 +442,7 @@ fun MediaDetailScreen(
                 OutlinedButton(onClick = { showCategoryDialog = false }) {
                     Text("Cancel")
                 }
-            }
+            },
         )
     }
 }
@@ -453,7 +456,7 @@ private fun ChapterRow(
     onClick: () -> Unit,
     onToggleSelect: () -> Unit,
     onToggleRead: () -> Unit,
-    onDownload: () -> Unit
+    onDownload: () -> Unit,
 ) {
     val tokens = com.akari.reader.ui.theme.LocalAkariDesignTokens.current
     com.akari.reader.ui.components.AkariSquareCard(
@@ -462,19 +465,19 @@ private fun ChapterRow(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("chapter_row_${chapter.id}")
+            .testTag("chapter_row_${chapter.id}"),
     ) {
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             if (selectionMode) {
                 Checkbox(
                     checked = isSelected,
-                    onCheckedChange = { onToggleSelect() }
+                    onCheckedChange = { onToggleSelect() },
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -487,7 +490,7 @@ private fun ChapterRow(
                         MaterialTheme.colorScheme.onSurface
                     },
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 val metaText = buildString {
                     append(if (chapter.isRead) "Read" else "Unread")
@@ -498,7 +501,7 @@ private fun ChapterRow(
                 Text(
                     text = metaText,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -507,7 +510,7 @@ private fun ChapterRow(
                     Icon(
                         imageVector = Icons.Filled.DoneAll,
                         contentDescription = if (chapter.isRead) "Mark unread" else "Mark read",
-                        tint = if (chapter.isRead) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (chapter.isRead) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 IconButton(onClick = onDownload) {
@@ -518,7 +521,7 @@ private fun ChapterRow(
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        },
                     )
                 }
             }

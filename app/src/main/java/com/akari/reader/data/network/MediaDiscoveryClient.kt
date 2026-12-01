@@ -62,7 +62,9 @@ class MediaDiscoveryClient {
                         }
                         val coverUrl = if (coverFile.isNotBlank()) {
                             "https://uploads.mangadex.org/covers/$id/$coverFile.256.jpg"
-                        } else ""
+                        } else {
+                            ""
+                        }
                         add(
                             MediaItemEntity(
                                 id = "mangadex_$id",
@@ -73,8 +75,8 @@ class MediaDiscoveryClient {
                                 sourceId = "source_mangadex",
                                 sourceName = "MangaDex",
                                 coverUrl = coverUrl,
-                                externalUrl = "https://mangadex.org/title/$id"
-                            )
+                                externalUrl = "https://mangadex.org/title/$id",
+                            ),
                         )
                     }
                 }
@@ -108,8 +110,8 @@ class MediaDiscoveryClient {
                                 mediaId = "mangadex_$cleanId",
                                 chapterNumber = chNum,
                                 title = chTitle,
-                                contentUrlOrPath = chId
-                            )
+                                contentUrlOrPath = chId,
+                            ),
                         )
                     }
                 }
@@ -161,7 +163,9 @@ class MediaDiscoveryClient {
                         val authorsArr = book.optJSONArray("authors") ?: JSONArray()
                         val author = if (authorsArr.length() > 0) {
                             authorsArr.getJSONObject(0).optString("name", "Unknown")
-                        } else "Public Domain"
+                        } else {
+                            "Public Domain"
+                        }
                         val formats = book.optJSONObject("formats")
                         val coverUrl = formats?.optString("image/jpeg").orEmpty()
                         val textUrl = formats?.optString("text/plain; charset=utf-8")
@@ -182,8 +186,8 @@ class MediaDiscoveryClient {
                                     sourceId = "source_gutendex",
                                     sourceName = "Gutendex",
                                     coverUrl = coverUrl,
-                                    externalUrl = textUrl
-                                )
+                                    externalUrl = textUrl,
+                                ),
                             )
                         }
                     }
@@ -214,7 +218,7 @@ class MediaDiscoveryClient {
                         title = ch.title,
                         contentUrlOrPath = textUrl,
                         textContent = ch.content,
-                        isDownloaded = true
+                        isDownloaded = true,
                     )
                 }
             }
@@ -240,9 +244,12 @@ class MediaDiscoveryClient {
             """.trimIndent()
             val payload = JSONObject().apply {
                 put("query", gql)
-                put("variables", JSONObject().apply {
-                    put("search", query.ifBlank { "anime" })
-                })
+                put(
+                    "variables",
+                    JSONObject().apply {
+                        put("search", query.ifBlank { "anime" })
+                    },
+                )
             }
             val req = Request.Builder()
                 .url("https://graphql.anilist.co")
@@ -265,7 +272,9 @@ class MediaDiscoveryClient {
                         val studioNodes = m.optJSONObject("studios")?.optJSONArray("nodes")
                         val studio = if (studioNodes != null && studioNodes.length() > 0) {
                             studioNodes.getJSONObject(0).optString("name", "AniList")
-                        } else "AniList"
+                        } else {
+                            "AniList"
+                        }
                         val desc = m.optString("description", "")
                             .replace(Regex("<[^>]*>"), "")
                             .take(400)
@@ -281,8 +290,8 @@ class MediaDiscoveryClient {
                                 sourceName = "AniList",
                                 coverUrl = cover,
                                 externalUrl = m.optString("siteUrl", ""),
-                                unreadCount = m.optInt("episodes", 1).coerceAtLeast(1)
-                            )
+                                unreadCount = m.optInt("episodes", 1).coerceAtLeast(1),
+                            ),
                         )
                     }
                 }

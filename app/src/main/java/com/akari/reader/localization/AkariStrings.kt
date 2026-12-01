@@ -60,7 +60,7 @@ data class AkariStrings(
     val updateExtension: String = "Update",
     val verifyExecution: String = "Verify Execution",
     val openInBrowse: String = "Open in Browse",
-    val uninstallExtension: String = "Uninstall"
+    val uninstallExtension: String = "Uninstall",
 ) {
     fun toJsonMapString(): String {
         val map = mapOf(
@@ -108,13 +108,16 @@ data class AkariStrings(
             "systemDefault" to systemDefault,
             "floatingAiOrb" to floatingAiOrb,
             "readerPreferences" to readerPreferences,
-            "noticesAndLicenses" to noticesAndLicenses
+            "noticesAndLicenses" to noticesAndLicenses,
         )
         return prettyJson.encodeToString(map)
     }
 
     companion object {
-        private val prettyJson = Json { prettyPrint = true; ignoreUnknownKeys = true }
+        private val prettyJson = Json {
+            prettyPrint = true
+            ignoreUnknownKeys = true
+        }
 
         val English = AkariStrings()
 
@@ -171,7 +174,7 @@ data class AkariStrings(
             updateExtension = "আপডেট করুন",
             verifyExecution = "এক্সিকিউশন পরীক্ষা",
             openInBrowse = "ব্রাউজে খুলুন",
-            uninstallExtension = "আনইনস্টল"
+            uninstallExtension = "আনইনস্টল",
         )
 
         val Japanese = AkariStrings(
@@ -219,7 +222,7 @@ data class AkariStrings(
             systemDefault = "システム設定",
             floatingAiOrb = "フローティング AI ボタン",
             readerPreferences = "リーダー設定",
-            noticesAndLicenses = "ライセンス・謝辞"
+            noticesAndLicenses = "ライセンス・謝辞",
         )
 
         fun resolve(code: String, customPacksJson: Map<String, String>): AkariStrings {
@@ -279,7 +282,7 @@ data class AkariStrings(
                     systemDefault = str("systemDefault", base.systemDefault),
                     floatingAiOrb = str("floatingAiOrb", base.floatingAiOrb),
                     readerPreferences = str("readerPreferences", base.readerPreferences),
-                    noticesAndLicenses = str("noticesAndLicenses", base.noticesAndLicenses)
+                    noticesAndLicenses = str("noticesAndLicenses", base.noticesAndLicenses),
                 )
             }.getOrDefault(base)
         }

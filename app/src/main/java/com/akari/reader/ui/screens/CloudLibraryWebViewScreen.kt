@@ -57,14 +57,16 @@ import com.akari.reader.ui.viewmodel.MainViewModel
 @Composable
 fun CloudLibraryWebViewScreen(
     mainViewModel: MainViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     val storagePrefs by mainViewModel.storagePreferences.collectAsStateWithLifecycle()
     val configuredUrl = storagePrefs.cloudLibraryOriginUrl.trim()
     val parsedOrigin = remember(configuredUrl) {
         if (configuredUrl.startsWith("https://", ignoreCase = true)) {
             runCatching { Uri.parse(configuredUrl) }.getOrNull()
-        } else null
+        } else {
+            null
+        }
     }
     val allowedHost = parsedOrigin?.host.orEmpty()
 
@@ -93,7 +95,7 @@ fun CloudLibraryWebViewScreen(
                         Text(
                             text = if (allowedHost.isNotBlank()) "Locked HTTPS origin: $allowedHost" else "Server URL not configured",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 },
@@ -108,14 +110,14 @@ fun CloudLibraryWebViewScreen(
                             Icon(Icons.Filled.Refresh, contentDescription = "Reload page")
                         }
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(padding),
         ) {
             if (blockedBanner != null) {
                 AkariSquareCard(
@@ -123,19 +125,19 @@ fun CloudLibraryWebViewScreen(
                     borderColor = MaterialTheme.colorScheme.error,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp)
+                        .padding(12.dp),
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(12.dp)
+                        modifier = Modifier.padding(12.dp),
                     ) {
                         Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
                         Text(
                             text = blockedBanner.orEmpty(),
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                         OutlinedButton(onClick = { blockedBanner = null }) {
                             Text("Dismiss")
@@ -149,16 +151,16 @@ fun CloudLibraryWebViewScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(20.dp)
+                        .padding(20.dp),
                 ) {
                     AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(16.dp)
+                            modifier = Modifier.padding(16.dp),
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Text("Hardened Cloud Library Setup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -167,7 +169,7 @@ fun CloudLibraryWebViewScreen(
                                 text = "Configure an HTTPS origin URL for your personal Cloud Library backend. Local file" +
                                     "access, content URIs, mixed HTTP content, invalid SSL certificates, and external domain" +
                                     "redirects are strictly blocked.",
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                             OutlinedTextField(
                                 value = urlDraft,
@@ -176,12 +178,12 @@ fun CloudLibraryWebViewScreen(
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("cloud_origin_url_input")
+                                    .testTag("cloud_origin_url_input"),
                             )
                             Button(
                                 onClick = { mainViewModel.setCloudLibrarySettings(urlDraft, "") },
                                 enabled = urlDraft.startsWith("https://", ignoreCase = true) && !Uri.parse(urlDraft).host.isNullOrBlank(),
-                                modifier = Modifier.testTag("cloud_origin_save_button")
+                                modifier = Modifier.testTag("cloud_origin_save_button"),
                             ) {
                                 Text("Save & Load HTTPS Origin")
                             }
@@ -227,7 +229,7 @@ fun CloudLibraryWebViewScreen(
                             wv.loadUrl(configuredUrl)
                         }
                     },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }

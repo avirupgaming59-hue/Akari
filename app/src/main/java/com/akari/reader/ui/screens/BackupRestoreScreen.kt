@@ -55,14 +55,14 @@ fun BackupRestoreScreen(
     lastStatusMessage: String?,
     onExportEncryptedBackup: (Uri, String) -> Unit,
     onRestoreEncryptedBackup: (Uri, String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     var exportPassphrase by remember { mutableStateOf("") }
     var confirmPassphrase by remember { mutableStateOf("") }
     var restorePassphrase by remember { mutableStateOf("") }
 
     val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri: Uri? ->
         if (uri != null) {
             onExportEncryptedBackup(uri, exportPassphrase)
@@ -70,7 +70,7 @@ fun BackupRestoreScreen(
     }
 
     val restoreLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
+        contract = ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         if (uri != null) {
             onRestoreEncryptedBackup(uri, restorePassphrase)
@@ -91,42 +91,42 @@ fun BackupRestoreScreen(
                     IconButton(onClick = onBack, modifier = Modifier.testTag("backup_back_button")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 8.dp,
-                bottom = 80.dp
+                bottom = 80.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
         ) {
             item {
                 AkariSquareCard(
                     containerColor = tokens.colors.secondarySurface,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.Top,
-                        modifier = Modifier.padding(14.dp)
+                        modifier = Modifier.padding(14.dp),
                     ) {
                         Icon(Icons.Filled.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 text = "AES-256-GCM + SHA-256 Verified",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
                             )
                             Text(
                                 text = "Backs up your Library, Chapters, Bookmarks, History, Glossary, Translation Memory," +
                                     "Ecosystem Sources, Extensions, Language Packs & Theme Preferences. Secret API keys are" +
                                     "NEVER exported.",
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         }
                     }
@@ -138,13 +138,13 @@ fun BackupRestoreScreen(
                     AkariSquareCard(
                         containerColor = tokens.colors.highlightColor,
                         borderColor = tokens.colors.primaryAccent,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = lastStatusMessage,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(14.dp)
+                            modifier = Modifier.padding(14.dp),
                         )
                     }
                 }
@@ -154,7 +154,7 @@ fun BackupRestoreScreen(
                 AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(14.dp)
+                        modifier = Modifier.padding(14.dp),
                     ) {
                         Text("Create Encrypted Backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         OutlinedTextField(
@@ -166,7 +166,7 @@ fun BackupRestoreScreen(
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("backup_export_passphrase")
+                                .testTag("backup_export_passphrase"),
                         )
                         OutlinedTextField(
                             value = confirmPassphrase,
@@ -177,13 +177,13 @@ fun BackupRestoreScreen(
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("backup_export_confirm")
+                                .testTag("backup_export_confirm"),
                         )
                         if (confirmPassphrase.isNotEmpty() && exportPassphrase != confirmPassphrase) {
                             Text(
                                 text = "Passphrases do not match.",
                                 color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         }
                         Button(
@@ -191,7 +191,7 @@ fun BackupRestoreScreen(
                             enabled = canExport,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("backup_export_button")
+                                .testTag("backup_export_button"),
                         ) {
                             if (isBusy) {
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -209,7 +209,7 @@ fun BackupRestoreScreen(
                 AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(14.dp)
+                        modifier = Modifier.padding(14.dp),
                     ) {
                         Text("Restore from Encrypted Backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         OutlinedTextField(
@@ -221,14 +221,14 @@ fun BackupRestoreScreen(
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("backup_restore_passphrase")
+                                .testTag("backup_restore_passphrase"),
                         )
                         OutlinedButton(
                             onClick = { restoreLauncher.launch(arrayOf("*/*")) },
                             enabled = canRestore,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("backup_restore_button")
+                                .testTag("backup_restore_button"),
                         ) {
                             Icon(Icons.Filled.Restore, contentDescription = null)
                             Spacer(modifier = Modifier.size(8.dp))

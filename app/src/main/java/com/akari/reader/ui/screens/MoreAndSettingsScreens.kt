@@ -102,20 +102,20 @@ fun MoreScreen(
     onOpenLanguageManager: () -> Unit,
     onOpenBackupRestore: () -> Unit,
     onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val strings = LocalAkariStrings.current
 
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = modifier.fillMaxSize()
+        modifier = modifier.fillMaxSize(),
     ) {
         item {
             Text(
                 text = strings.navMore,
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
             Spacer(modifier = Modifier.height(6.dp))
         }
@@ -127,7 +127,7 @@ fun MoreScreen(
                 subtitle = "Gemini, Custom APIs, OCR, Translation & Extension Author",
                 tag = "more_ai_workspace",
                 highlighted = true,
-                onClick = onOpenAiWorkspace
+                onClick = onOpenAiWorkspace,
             )
         }
         item {
@@ -136,7 +136,7 @@ fun MoreScreen(
                 title = strings.downloads,
                 subtitle = "$downloadsCount queued or saved tasks",
                 tag = "more_downloads",
-                onClick = onOpenDownloads
+                onClick = onOpenDownloads,
             )
         }
         item {
@@ -145,7 +145,7 @@ fun MoreScreen(
                 title = "Storage & SD Card (SAF)",
                 subtitle = "AKARI folders, duplicate scan, migration & cache cleanup",
                 tag = "more_storage_manager",
-                onClick = onOpenStorageManager
+                onClick = onOpenStorageManager,
             )
         }
         item {
@@ -154,7 +154,7 @@ fun MoreScreen(
                 title = "Google Drive Cloud",
                 subtitle = if (driveConnected) "Connected • Browse, import, stream & backup" else "Connect Drive with explicit Google OAuth consent",
                 tag = "more_google_drive",
-                onClick = onOpenGoogleDrive
+                onClick = onOpenGoogleDrive,
             )
         }
         item {
@@ -163,7 +163,7 @@ fun MoreScreen(
                 title = "Cloud Library WebView",
                 subtitle = "HTTPS-locked personal web library",
                 tag = "more_cloud_webview",
-                onClick = onOpenCloudWebView
+                onClick = onOpenCloudWebView,
             )
         }
         item {
@@ -172,7 +172,7 @@ fun MoreScreen(
                 title = strings.extensions,
                 subtitle = "$extensionsCount installed sources",
                 tag = "more_extensions",
-                onClick = onOpenExtensions
+                onClick = onOpenExtensions,
             )
         }
         item {
@@ -181,7 +181,7 @@ fun MoreScreen(
                 title = strings.themeStudio,
                 subtitle = "Light, Dark, AMOLED Black & accents",
                 tag = "more_theme_studio",
-                onClick = onOpenThemeStudio
+                onClick = onOpenThemeStudio,
             )
         }
         item {
@@ -190,7 +190,7 @@ fun MoreScreen(
                 title = strings.languageManager,
                 subtitle = "Active: ${activeLanguageCode.uppercase()} • EN / বাংলা / 日本語",
                 tag = "more_language_manager",
-                onClick = onOpenLanguageManager
+                onClick = onOpenLanguageManager,
             )
         }
         item {
@@ -199,7 +199,7 @@ fun MoreScreen(
                 title = "Encrypted Backup & Restore",
                 subtitle = "AES-256-GCM .akarienc archive",
                 tag = "more_backup_restore",
-                onClick = onOpenBackupRestore
+                onClick = onOpenBackupRestore,
             )
         }
         item {
@@ -208,7 +208,7 @@ fun MoreScreen(
                 title = strings.coreSettings,
                 subtitle = "Manga, Novel, Anime, Downloads, Storage & Privacy",
                 tag = "more_core_settings",
-                onClick = onOpenSettings
+                onClick = onOpenSettings,
             )
         }
     }
@@ -221,7 +221,7 @@ private fun MoreActionTile(
     subtitle: String,
     tag: String,
     highlighted: Boolean = false,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     val tokens = LocalAkariDesignTokens.current
     AkariSquareCard(
@@ -230,14 +230,14 @@ private fun MoreActionTile(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .testTag(tag)
+            .testTag(tag),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(16.dp),
         ) {
             Icon(
                 imageVector = icon,
@@ -247,7 +247,7 @@ private fun MoreActionTile(
                 } else {
                     tokens.colors.iconColor
                 },
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(26.dp),
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -258,7 +258,7 @@ private fun MoreActionTile(
                         tokens.colors.onHighlight
                     } else {
                         tokens.colors.textColor
-                    }
+                    },
                 )
                 Text(
                     text = subtitle,
@@ -267,13 +267,13 @@ private fun MoreActionTile(
                         tokens.colors.onHighlight.copy(alpha = 0.8f)
                     } else {
                         tokens.colors.mutedText
-                    }
+                    },
                 )
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = tokens.colors.iconColor
+                tint = tokens.colors.iconColor,
             )
         }
     }
@@ -292,7 +292,7 @@ fun DownloadsScreen(
     onBoostPriority: (String, Int) -> Unit = { _, _ -> },
     onDeleteTask: (String) -> Unit,
     onClearCompleted: () -> Unit,
-    onUpdateDownloadPrefs: ((DownloadPreferences) -> DownloadPreferences) -> Unit = {}
+    onUpdateDownloadPrefs: ((DownloadPreferences) -> DownloadPreferences) -> Unit = {},
 ) {
     val context = LocalContext.current
     val strings = LocalAkariStrings.current
@@ -315,49 +315,49 @@ fun DownloadsScreen(
                             Text(strings.clearAll)
                         }
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 8.dp,
-                bottom = 80.dp
+                bottom = 80.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
         ) {
             item {
                 AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(14.dp)
+                        modifier = Modifier.padding(14.dp),
                     ) {
                         Text("Download Queue Settings", style = MaterialTheme.typography.titleMedium)
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("Concurrency:", style = MaterialTheme.typography.bodyMedium)
                             (1..4).forEach { count ->
                                 FilterChip(
                                     selected = downloadPreferences.maxConcurrentDownloads == count,
                                     onClick = { onUpdateDownloadPrefs { it.copy(maxConcurrentDownloads = count) } },
-                                    label = { Text("$count") }
+                                    label = { Text("$count") },
                                 )
                             }
                         }
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text("Wi-Fi Only Downloads")
                             Switch(
                                 checked = downloadPreferences.wifiOnly,
-                                onCheckedChange = { v -> onUpdateDownloadPrefs { it.copy(wifiOnly = v) } }
+                                onCheckedChange = { v -> onUpdateDownloadPrefs { it.copy(wifiOnly = v) } },
                             )
                         }
                     }
@@ -371,19 +371,19 @@ fun DownloadsScreen(
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 48.dp)
+                            .padding(vertical = 48.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Download,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(52.dp)
+                            modifier = Modifier.size(52.dp),
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = "No queued or completed downloads.",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -392,22 +392,24 @@ fun DownloadsScreen(
                     AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(14.dp)
+                            modifier = Modifier.padding(14.dp),
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(task.mediaTitle, style = MaterialTheme.typography.titleMedium)
                                     val bytesInfo = if (task.bytesDownloaded > 0L) {
                                         " • ${Formatter.formatFileSize(context, task.bytesDownloaded)}"
-                                    } else ""
+                                    } else {
+                                        ""
+                                    }
                                     Text(
                                         text = "${task.chapterTitle} • ${task.status.name}$bytesInfo",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -449,13 +451,13 @@ fun DownloadsScreen(
                             }
                             LinearProgressIndicator(
                                 progress = { task.progressPercent.coerceIn(0, 100) / 100f },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
                             )
                             task.errorMessage?.let { err ->
                                 Text(
                                     text = err,
                                     color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                         }
@@ -484,7 +486,7 @@ fun CoreSettingsScreen(
     onOpenStorageManager: () -> Unit = {},
     onOpenGoogleDrive: () -> Unit = {},
     onOpenBackupRestore: () -> Unit = {},
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     val strings = LocalAkariStrings.current
     val mangaPrefs = readerPreferences.manga
@@ -506,18 +508,18 @@ fun CoreSettingsScreen(
                     IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_button")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 8.dp,
-                bottom = 96.dp
+                bottom = 96.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
                 SettingsSectionCard(title = "General") {
@@ -525,7 +527,7 @@ fun CoreSettingsScreen(
                         label = strings.floatingAiOrb,
                         checked = floatingAiOrbEnabled,
                         onCheckedChange = onToggleFloatingOrb,
-                        modifier = Modifier.testTag("toggle_floating_orb_switch")
+                        modifier = Modifier.testTag("toggle_floating_orb_switch"),
                     )
                 }
             }
@@ -535,7 +537,7 @@ fun CoreSettingsScreen(
                     Text("Reading Direction / Layout", style = MaterialTheme.typography.labelLarge)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
                         ReaderMode.entries.forEach { mode ->
                             val label = when (mode) {
@@ -552,20 +554,20 @@ fun CoreSettingsScreen(
                                     onSetMangaReaderMode(mode)
                                     onUpdateMangaPrefs { it.copy(readerMode = mode) }
                                 },
-                                label = { Text(label) }
+                                label = { Text(label) },
                             )
                         }
                     }
                     Text("Scale Mode", style = MaterialTheme.typography.labelLarge)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
                         MangaScaleMode.entries.forEach { sm ->
                             FilterChip(
                                 selected = mangaPrefs.scaleMode == sm,
                                 onClick = { onUpdateMangaPrefs { it.copy(scaleMode = sm) } },
-                                label = { Text(sm.label) }
+                                label = { Text(sm.label) },
                             )
                         }
                     }
@@ -575,7 +577,7 @@ fun CoreSettingsScreen(
                             FilterChip(
                                 selected = mangaPrefs.orientation == ori,
                                 onClick = { onUpdateMangaPrefs { it.copy(orientation = ori) } },
-                                label = { Text(ori.label) }
+                                label = { Text(ori.label) },
                             )
                         }
                     }
@@ -589,7 +591,7 @@ fun CoreSettingsScreen(
                     Slider(
                         value = mangaPrefs.diskCacheLimitMb.toFloat(),
                         onValueChange = { mb -> onUpdateMangaPrefs { it.copy(diskCacheLimitMb = mb.toInt()) } },
-                        valueRange = 50f..1024f
+                        valueRange = 50f..1024f,
                     )
                 }
             }
@@ -599,39 +601,39 @@ fun CoreSettingsScreen(
                     Text("Layout Mode", style = MaterialTheme.typography.labelLarge)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
                         NovelReadingLayout.entries.forEach { layout ->
                             FilterChip(
                                 selected = novelPrefs.readingLayout == layout,
                                 onClick = { onUpdateNovelPrefs { it.copy(readingLayout = layout) } },
-                                label = { Text(layout.label) }
+                                label = { Text(layout.label) },
                             )
                         }
                     }
                     Text("Font Family", style = MaterialTheme.typography.labelLarge)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
                         NovelFontFamily.entries.forEach { ff ->
                             FilterChip(
                                 selected = novelPrefs.fontFamily == ff,
                                 onClick = { onUpdateNovelPrefs { it.copy(fontFamily = ff) } },
-                                label = { Text(ff.name) }
+                                label = { Text(ff.name) },
                             )
                         }
                     }
                     Text("Surface Theme", style = MaterialTheme.typography.labelLarge)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
                         NovelSurfaceTheme.entries.forEach { st ->
                             FilterChip(
                                 selected = novelPrefs.surfaceTheme == st,
                                 onClick = { onUpdateNovelPrefs { it.copy(surfaceTheme = st) } },
-                                label = { Text(st.name.replace('_', ' ')) }
+                                label = { Text(st.name.replace('_', ' ')) },
                             )
                         }
                     }
@@ -639,7 +641,7 @@ fun CoreSettingsScreen(
                     Slider(
                         value = novelPrefs.fontSizeSp,
                         onValueChange = { sz -> onUpdateNovelPrefs { it.copy(fontSizeSp = sz) } },
-                        valueRange = 13f..28f
+                        valueRange = 13f..28f,
                     )
                     SettingsSwitchRow("Tap Edges to Turn Pages", novelPrefs.tapToTurnPages) { v ->
                         onUpdateNovelPrefs { it.copy(tapToTurnPages = v) }
@@ -671,18 +673,18 @@ fun CoreSettingsScreen(
                     Slider(
                         value = animePrefs.skipIntroSeconds.toFloat(),
                         onValueChange = { sec -> onUpdateAnimePrefs { it.copy(skipIntroSeconds = sec.toInt()) } },
-                        valueRange = 15f..150f
+                        valueRange = 15f..150f,
                     )
                     Text("Subtitle Charset", style = MaterialTheme.typography.labelLarge)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
                         SubtitleParser.SUPPORTED_CHARSETS.forEach { cs ->
                             FilterChip(
                                 selected = animePrefs.subtitleCharset == cs,
                                 onClick = { onUpdateAnimePrefs { it.copy(subtitleCharset = cs) } },
-                                label = { Text(cs) }
+                                label = { Text(cs) },
                             )
                         }
                     }
@@ -697,7 +699,7 @@ fun CoreSettingsScreen(
                             FilterChip(
                                 selected = downloadPrefs.maxConcurrentDownloads == count,
                                 onClick = { onUpdateDownloadPrefs { it.copy(maxConcurrentDownloads = count) } },
-                                label = { Text("$count") }
+                                label = { Text("$count") },
                             )
                         }
                     }
@@ -728,7 +730,7 @@ fun CoreSettingsScreen(
                     Slider(
                         value = storagePreferences.cacheCapMb.toFloat(),
                         onValueChange = { mb -> onUpdateStoragePrefs { it.copy(cacheCapMb = mb.toInt()) } },
-                        valueRange = 50f..2048f
+                        valueRange = 50f..2048f,
                     )
                 }
             }
@@ -740,11 +742,11 @@ fun CoreSettingsScreen(
                         onValueChange = { cloudUrlDraft = it },
                         label = { Text("HTTPS Server URL") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Button(
                         onClick = { onSaveCloudUrl(cloudUrlDraft) },
-                        enabled = cloudUrlDraft.isBlank() || cloudUrlDraft.startsWith("https://", ignoreCase = true)
+                        enabled = cloudUrlDraft.isBlank() || cloudUrlDraft.startsWith("https://", ignoreCase = true),
                     ) {
                         Text("Save Origin URL")
                     }
@@ -755,7 +757,7 @@ fun CoreSettingsScreen(
                 SettingsSectionCard(title = strings.noticesAndLicenses) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text("AKARI (আকারি)", style = MaterialTheme.typography.titleMedium)
@@ -765,7 +767,7 @@ fun CoreSettingsScreen(
                             "github.com/mihonapp/mihon), Media3 ExoPlayer, Room, Coil, Play Services Auth, and" +
                             "Firebase AI Logic.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -776,19 +778,19 @@ fun CoreSettingsScreen(
 @Composable
 private fun SettingsSectionCard(
     title: String,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val tokens = LocalAkariDesignTokens.current
     AkariSquareCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(16.dp),
         ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = tokens.colors.primaryAccent
+                color = tokens.colors.primaryAccent,
             )
             content()
         }
@@ -800,12 +802,12 @@ private fun SettingsSwitchRow(
     label: String,
     checked: Boolean,
     modifier: Modifier = Modifier,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)

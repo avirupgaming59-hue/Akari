@@ -1,11 +1,5 @@
 package eu.kanade.tachiyomi
 
-import android.content.Context
-import android.database.sqlite.SQLiteDatabase
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebView
-import android.widget.FrameLayout
-import androidx.test.core.app.ApplicationProvider
 import akari.core.common.KeystoreCryptoVault
 import akari.core.common.NetworkSecurityUtils
 import akari.core.common.UrlValidationResult
@@ -49,6 +43,12 @@ import akari.feature.extensionbuilder.WasmSandboxRuntimeAdapter
 import akari.feature.webintelligence.AkariBrowserWebViewClient
 import akari.feature.webintelligence.PageClassification
 import akari.feature.webintelligence.WebIntelligenceAnalyzer
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebView
+import android.widget.FrameLayout
+import androidx.test.core.app.ApplicationProvider
 import eu.kanade.tachiyomi.ui.hub.HubDestinationId
 import eu.kanade.tachiyomi.ui.hub.buildHubToolCatalog
 import eu.kanade.tachiyomi.ui.screens.filterExtensionsForMedia
