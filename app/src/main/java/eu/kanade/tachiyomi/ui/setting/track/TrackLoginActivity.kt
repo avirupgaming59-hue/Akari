@@ -45,7 +45,9 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
         if (accessToken != null) {
             trackerManager.aniList.login(accessToken)
         } else {
-            logcat(LogPriority.WARN) { "AniList OAuth callback did not contain an access token; keeping existing session" }
+            logcat(LogPriority.WARN) {
+                "AniList OAuth callback did not contain an access token; keeping existing session"
+            }
         }
     }
 
@@ -53,7 +55,9 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
         if (code != null) {
             trackerManager.bangumi.login(code)
         } else {
-            logcat(LogPriority.WARN) { "Bangumi OAuth callback did not contain an authorization code; keeping existing session" }
+            logcat(LogPriority.WARN) {
+                "Bangumi OAuth callback did not contain an authorization code; keeping existing session"
+            }
         }
     }
 
@@ -76,7 +80,9 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
                 return
             }
         } else {
-            logcat(LogPriority.WARN) { "Comick OAuth callback did not contain an authorization code; keeping existing session" }
+            logcat(LogPriority.WARN) {
+                "Comick OAuth callback did not contain an authorization code; keeping existing session"
+            }
         }
     }
 
@@ -92,7 +98,9 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
             }
             trackerManager.mangaBaka.login(code)
         } else {
-            logcat(LogPriority.WARN) { "MangaBaka OAuth callback did not contain an authorization code; keeping existing session" }
+            logcat(LogPriority.WARN) {
+                "MangaBaka OAuth callback did not contain an authorization code; keeping existing session"
+            }
         }
     }
 
@@ -100,7 +108,9 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
         if (code != null) {
             trackerManager.myAnimeList.login(code)
         } else {
-            logcat(LogPriority.WARN) { "MyAnimeList OAuth callback did not contain an authorization code; keeping existing session" }
+            logcat(LogPriority.WARN) {
+                "MyAnimeList OAuth callback did not contain an authorization code; keeping existing session"
+            }
         }
     }
 
@@ -108,7 +118,9 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
         if (code != null) {
             trackerManager.shikimori.login(code)
         } else {
-            logcat(LogPriority.WARN) { "Shikimori OAuth callback did not contain an authorization code; keeping existing session" }
+            logcat(LogPriority.WARN) {
+                "Shikimori OAuth callback did not contain an authorization code; keeping existing session"
+            }
         }
     }
 

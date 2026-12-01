@@ -77,7 +77,7 @@ class UniversalExtensionEngineTest {
             dao = db.akariDao(),
             dependencyResolver = resolver,
             runtimeManager = runtimeManager,
-            bridgeClient = bridgeClient
+            bridgeClient = bridgeClient,
         )
         mockServer = MockWebServer()
         mockServer.start()
@@ -95,7 +95,9 @@ class UniversalExtensionEngineTest {
         val dbFile = File(context.cacheDir, "akari_migration_v4_v5_test.db").apply { delete() }
         val callback = object : SupportSQLiteOpenHelper.Callback(4) {
             override fun onCreate(db: SupportSQLiteDatabase) {
-                db.execSQL("CREATE TABLE IF NOT EXISTS `media_items` (`id` TEXT NOT NULL PRIMARY KEY, `title` TEXT NOT NULL)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `media_items` (`id` TEXT NOT NULL PRIMARY KEY, `title` TEXT NOT NULL)",
+                )
             }
             override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
         }
@@ -103,7 +105,7 @@ class UniversalExtensionEngineTest {
             SupportSQLiteOpenHelper.Configuration.builder(context)
                 .name(dbFile.absolutePath)
                 .callback(callback)
-                .build()
+                .build(),
         )
         try {
             val sqlDb = helper.writableDatabase
@@ -118,7 +120,7 @@ class UniversalExtensionEngineTest {
                 """
                 INSERT INTO `universal_extensions` (`id`, `name`, `ecosystemId`, `repoUrl`, `version`, `availableVersion`, `runtimeKind`, `formatType`)
                 VALUES ('ue_1', 'Demo Ext', 'mihon', 'https://example.org/repo.json', '1.0', '1.0', 'HTTP_API_BRIDGE', 'JSON_MANIFEST')
-                """.trimIndent()
+                """.trimIndent(),
             )
             sqlDb.query("SELECT COUNT(*) FROM universal_extensions").use { c ->
                 assertTrue(c.moveToFirst())
@@ -149,14 +151,14 @@ class UniversalExtensionEngineTest {
                     endpointUrl = "https://example.org/bn-lit",
                     sha256 = "",
                     abis = emptyList(),
-                    minSdk = 30
-                )
-            )
+                    minSdk = 30,
+                ),
+            ),
         )
         val validResult = manager.ingestRawRepositoryBytes(
             repoUrl = "https://example.org/catalog.pb",
             bytes = encoded,
-            contentType = "application/x-protobuf"
+            contentType = "application/x-protobuf",
         )
         assertEquals(RepoFormatKind.PROTOBUF_VERIFIED, validResult.formatKind)
         assertEquals("akari.extension.repo.v1", validResult.schemaId)
@@ -169,7 +171,7 @@ class UniversalExtensionEngineTest {
         val rejected = manager.ingestRawRepositoryBytes(
             repoUrl = "https://example.org/unknown.pb",
             bytes = garbageBytes,
-            contentType = "application/octet-stream"
+            contentType = "application/octet-stream",
         )
         assertEquals(RepoFormatKind.PROTOBUF_SCHEMA_MISSING, rejected.formatKind)
         assertTrue(rejected.extensions.isEmpty())
@@ -195,7 +197,7 @@ class UniversalExtensionEngineTest {
         val outcome = manager.ingestRawRepositoryBytes(
             repoUrl = "https://repo.example.org/catalog-endpoint",
             bytes = jsonPayload.encodeToByteArray(),
-            contentType = "application/json"
+            contentType = "application/json",
         )
         assertEquals(RepoFormatKind.JSON_MANIFEST, outcome.formatKind)
         assertEquals(1, outcome.extensions.size)
@@ -214,7 +216,10 @@ class UniversalExtensionEngineTest {
         assertTrue(stored.verifiedExecutable)
 
         // Real TypeScript search execution through UniversalRuntimeManager
-        val searchOut = manager.executeExtension(ext.id, RuntimeExecutionInput(action = "SEARCH", query = "Akari")).getOrThrow()
+        val searchOut = manager.executeExtension(
+            ext.id,
+            RuntimeExecutionInput(action = "SEARCH", query = "Akari"),
+        ).getOrThrow()
         assertTrue(searchOut.success)
         assertTrue(searchOut.rawResult.contains("Result:Akari"))
     }
@@ -231,7 +236,7 @@ class UniversalExtensionEngineTest {
             endpointUrl = "https://example.org",
             runtimeKind = RuntimeKind.JAVASCRIPT.name,
             formatType = RepoFormatKind.JSON_MANIFEST.name,
-            rawPayloadJson = """{"script":"function health() { while(true) {} return 'never'; }"}"""
+            rawPayloadJson = """{"script":"function health() { while(true) {} return 'never'; }"}""",
         )
         db.akariDao().upsertUniversalExtension(evilExt)
         val verification = manager.installAndVerifyExtension(evilExt.id)
@@ -240,7 +245,10 @@ class UniversalExtensionEngineTest {
         val stored = db.akariDao().getUniversalExtensionById(evilExt.id)!!
         assertFalse(stored.verifiedExecutable)
         assertEquals(ExtensionLifecycleState.ERROR.name, stored.lifecycleState)
-        assertTrue(stored.lastError.contains("instruction budget") || stored.lastError.contains("timeout") || stored.lastError.isNotBlank())
+        assertTrue(
+            stored.lastError.contains("instruction budget") || stored.lastError.contains("timeout") ||
+                stored.lastError.isNotBlank(),
+        )
     }
 
     @Test
@@ -267,7 +275,7 @@ class UniversalExtensionEngineTest {
             runtimeKind = RuntimeKind.NATIVE_BINARY_UNSUPPORTED.name,
             formatType = RepoFormatKind.JSON_MANIFEST.name,
             requiredAbisCsv = "arm64-v8a",
-            minSdk = 30
+            minSdk = 30,
         )
         db.akariDao().upsertUniversalExtension(mihonApk)
         val compat = manager.checkCompatibility(mihonApk.id).getOrThrow()
@@ -275,7 +283,10 @@ class UniversalExtensionEngineTest {
         assertTrue(compat.requiresCompanionServer)
         val installAttempt = manager.installAndVerifyExtension(mihonApk.id)
         assertTrue(installAttempt.isFailure)
-        assertEquals(ExtensionLifecycleState.UNSUPPORTED.name, db.akariDao().getUniversalExtensionById(mihonApk.id)!!.lifecycleState)
+        assertEquals(
+            ExtensionLifecycleState.UNSUPPORTED.name,
+            db.akariDao().getUniversalExtensionById(mihonApk.id)!!.lifecycleState,
+        )
     }
 
     @Test
@@ -284,8 +295,8 @@ class UniversalExtensionEngineTest {
             listOf(
                 "https://cdn.example.org/pkg.js",
                 "https://registry.npmjs.org/akari-plugin",
-                "https://raw.githubusercontent.com/org/repo/main/plugin.js"
-            )
+                "https://raw.githubusercontent.com/org/repo/main/plugin.js",
+            ),
         )
         assertEquals(OfficialMirrorOrigin.GITHUB_REPOSITORY, ranked.first().second)
         assertEquals(OfficialMirrorOrigin.NPM_REGISTRY, ranked[1].second)
@@ -313,7 +324,7 @@ class UniversalExtensionEngineTest {
             version = "1.0.0",
             availableVersion = "1.0.0",
             runtimeKind = RuntimeKind.HTTP_API_BRIDGE.name,
-            formatType = RepoFormatKind.JSON_MANIFEST.name
+            formatType = RepoFormatKind.JSON_MANIFEST.name,
         )
         var clickedId: String? = null
 
@@ -341,7 +352,7 @@ class UniversalExtensionEngineTest {
                     onDeleteEcosystemSource = {},
                     onBrowseEcosystemSource = {},
                     onExportImmersionTsv = {},
-                    onDismissExportedTsv = {}
+                    onDismissExportedTsv = {},
                 )
             }
         }
@@ -364,7 +375,7 @@ class UniversalExtensionEngineTest {
             runtimeKind = RuntimeKind.DECLARATIVE_RULE.name,
             formatType = RepoFormatKind.JSON_MANIFEST.name,
             compatibilityNote = "API 30 compatible • ARM64",
-            lifecycleState = ExtensionLifecycleState.COMPATIBILITY_CHECKED.name
+            lifecycleState = ExtensionLifecycleState.COMPATIBILITY_CHECKED.name,
         )
         var checkedId: String? = null
         var installedId: String? = null
@@ -381,7 +392,7 @@ class UniversalExtensionEngineTest {
                     onInstallAndVerify = { installedId = it },
                     onTestExecute = {},
                     onOpenInBrowse = {},
-                    onUninstall = {}
+                    onUninstall = {},
                 )
             }
         }

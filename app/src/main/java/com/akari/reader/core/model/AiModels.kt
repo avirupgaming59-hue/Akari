@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 enum class AiProviderType {
     FIREBASE_AI_BUILTIN,
     CUSTOM_GEMINI,
-    CUSTOM_OPENAI
+    CUSTOM_OPENAI,
 }
 
 @Serializable
@@ -14,7 +14,7 @@ enum class TranslationStyle(val promptDirective: String) {
     NATURAL("Natural, idiomatic, smooth everyday phrasing"),
     LITERAL("Faithful, close to original syntax and honorifics"),
     LITERARY("Expressive, polished editorial prose"),
-    CONCISE("Clear and concise dialogue-focused phrasing")
+    CONCISE("Clear and concise dialogue-focused phrasing"),
 }
 
 @Serializable
@@ -23,7 +23,7 @@ data class AiChatAttachment(
     val mimeType: String,
     val textExcerpt: String? = null,
     val imageBase64: String? = null,
-    val sizeBytes: Long = 0L
+    val sizeBytes: Long = 0L,
 )
 
 @Serializable
@@ -34,7 +34,7 @@ data class AiConversationTurn(
     val attachmentName: String? = null,
     val attachmentMime: String? = null,
     val providerLabel: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
 )
 
 sealed interface AiUiState {

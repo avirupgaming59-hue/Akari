@@ -49,20 +49,20 @@ import java.util.Date
 fun UpdatesScreen(
     updates: List<ChapterEntity>,
     onOpenMedia: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val strings = LocalAkariStrings.current
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 16.dp),
     ) {
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = strings.navUpdates,
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -70,58 +70,58 @@ fun UpdatesScreen(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             ) {
                 Icon(
                     imageVector = Icons.Filled.NotificationsNone,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(56.dp)
+                    modifier = Modifier.size(56.dp),
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = "No recent library chapter updates yet.",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 100.dp)
+                contentPadding = PaddingValues(bottom = 100.dp),
             ) {
                 items(updates, key = { it.id }) { chapter ->
                     AkariSquareCard(
                         onClick = { onOpenMedia(chapter.mediaId) },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp)
+                                .padding(14.dp),
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = chapter.title,
                                     style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = DateFormat.getDateTimeInstance(
                                         DateFormat.SHORT,
-                                        DateFormat.SHORT
+                                        DateFormat.SHORT,
                                     ).format(Date(chapter.updatedAt)),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Icon(
                                 imageVector = Icons.Filled.PlayArrow,
                                 contentDescription = "Open",
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
@@ -137,30 +137,30 @@ fun HistoryScreen(
     onResume: (mediaId: String, chapterId: String, mediaType: MediaType) -> Unit,
     onDeleteEntry: (String) -> Unit,
     onClearAll: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val strings = LocalAkariStrings.current
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 16.dp),
     ) {
         Spacer(modifier = Modifier.height(12.dp))
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
                 text = strings.navHistory,
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
             if (history.isNotEmpty()) {
                 TextButton(
                     onClick = onClearAll,
-                    modifier = Modifier.testTag("clear_history_button")
+                    modifier = Modifier.testTag("clear_history_button"),
                 ) {
                     Text(strings.clearAll)
                 }
@@ -173,37 +173,37 @@ fun HistoryScreen(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             ) {
                 Icon(
                     imageVector = Icons.Filled.History,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(56.dp)
+                    modifier = Modifier.size(56.dp),
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = "Reading and watching history will appear here.",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 100.dp)
+                contentPadding = PaddingValues(bottom = 100.dp),
             ) {
                 items(history, key = { it.mediaId }) { entry ->
                     AkariSquareCard(
                         onClick = { onResume(entry.mediaId, entry.chapterId, entry.mediaType) },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp)
+                                .padding(12.dp),
                         ) {
                             if (entry.coverUrl.isNotBlank()) {
                                 AsyncImage(
@@ -212,7 +212,7 @@ fun HistoryScreen(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .size(56.dp, 76.dp)
-                                        .clip(AkariDesignContract.SquareContainerShape)
+                                        .clip(AkariDesignContract.SquareContainerShape),
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
@@ -220,26 +220,26 @@ fun HistoryScreen(
                                     text = entry.mediaTitle,
                                     style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = "${entry.chapterTitle} • ${entry.positionLabel}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                                 Text(
                                     text = DateFormat.getDateTimeInstance(
                                         DateFormat.SHORT,
-                                        DateFormat.SHORT
+                                        DateFormat.SHORT,
                                     ).format(Date(entry.accessedAt)),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             IconButton(onClick = { onDeleteEntry(entry.mediaId) }) {
                                 Icon(
                                     imageVector = Icons.Filled.DeleteOutline,
-                                    contentDescription = "Remove history entry"
+                                    contentDescription = "Remove history entry",
                                 )
                             }
                         }

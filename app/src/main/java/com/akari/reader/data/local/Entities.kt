@@ -25,7 +25,7 @@ data class MediaItemEntity(
     val readingStatus: String = "UNSET",
     val isFavorite: Boolean = false,
     val categoriesCsv: String = "Default",
-    val wordCount: Int = 0
+    val wordCount: Int = 0,
 )
 
 @Entity(tableName = "chapters")
@@ -44,7 +44,7 @@ data class ChapterEntity(
     val updatedAt: Long = System.currentTimeMillis(),
     val localFilePath: String = "",
     val streamCandidatesJson: String = "[]",
-    val estimatedReadMinutes: Int = 0
+    val estimatedReadMinutes: Int = 0,
 )
 
 @Entity(tableName = "bookmarks")
@@ -56,7 +56,7 @@ data class BookmarkEntity(
     val paragraphIndex: Int,
     val excerpt: String,
     val note: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "history_entries")
@@ -68,7 +68,7 @@ data class HistoryEntryEntity(
     val chapterId: String,
     val chapterTitle: String,
     val positionLabel: String,
-    val accessedAt: Long = System.currentTimeMillis()
+    val accessedAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "download_tasks")
@@ -87,7 +87,7 @@ data class DownloadTaskEntity(
     val isPaused: Boolean = false,
     val localDirUri: String = "",
     val bytesDownloaded: Long = 0L,
-    val totalBytes: Long = 0L
+    val totalBytes: Long = 0L,
 )
 
 @Entity(tableName = "glossary_entries")
@@ -97,7 +97,7 @@ data class GlossaryEntryEntity(
     val targetTerm: String,
     val targetLanguage: String,
     val notes: String = "",
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "extension_manifests")
@@ -115,14 +115,14 @@ data class ExtensionManifestEntity(
     val isInstalled: Boolean = false,
     val isTrustedApproved: Boolean = false,
     val isAiGenerated: Boolean = false,
-    val installedAt: Long = System.currentTimeMillis()
+    val installedAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "extension_repos")
 data class ExtensionRepoEntity(
     @PrimaryKey val url: String,
     val name: String,
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "ecosystem_sources")
@@ -136,7 +136,7 @@ data class EcosystemSourceEntity(
     val lastMessage: String = "",
     val rawConfigJson: String = "",
     val isEnabled: Boolean = true,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "ai_providers")
@@ -148,7 +148,7 @@ data class AiProviderEntity(
     val baseUrl: String = "",
     val timeoutSeconds: Int = 60,
     val isActive: Boolean = false,
-    val isBuiltIn: Boolean = false
+    val isBuiltIn: Boolean = false,
 )
 
 @Entity(tableName = "custom_language_packs")
@@ -157,7 +157,7 @@ data class CustomLanguagePackEntity(
     val displayName: String,
     val nativeName: String,
     val translationsJson: String,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "translation_memory")
@@ -169,7 +169,7 @@ data class TranslationMemoryEntity(
     val targetLanguage: String,
     val style: String,
     val providerId: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "title_reader_overrides")
@@ -191,7 +191,7 @@ data class TitleReaderOverrideEntity(
     val mangaScaleMode: String = "FIT_WIDTH",
     val mangaCustomScale: Float = 1.0f,
     val mangaBorderCrop: Boolean = false,
-    val mangaRotationDeg: Int = 0
+    val mangaRotationDeg: Int = 0,
 )
 
 @Entity(tableName = "ai_chat_turns")
@@ -202,14 +202,14 @@ data class AiChatTurnEntity(
     val attachmentName: String? = null,
     val attachmentMime: String? = null,
     val providerLabel: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "library_categories")
 data class LibraryCategoryEntity(
     @PrimaryKey val name: String,
     val sortOrder: Int = 0,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "storage_entries")
@@ -221,7 +221,7 @@ data class StorageEntryEntity(
     val sizeBytes: Long,
     val sha256: String = "",
     val mediaId: String = "",
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "universal_extensions")
@@ -245,7 +245,7 @@ data class UniversalExtensionEntity(
     val dependenciesJson: String = "[]",
     val rawPayloadJson: String = "",
     val installedAt: Long = 0L,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "dependency_cache")
@@ -261,7 +261,7 @@ data class DependencyCacheEntity(
     val localFilePath: String,
     val sizeBytes: Long,
     val verified: Boolean = false,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "preserved_repo_artifacts")
@@ -274,6 +274,5 @@ data class PreservedRepoArtifactEntity(
     val rawFilePath: String,
     val sizeBytes: Long,
     val statusMessage: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
 )
-

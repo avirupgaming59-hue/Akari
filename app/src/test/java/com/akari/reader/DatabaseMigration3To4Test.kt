@@ -43,7 +43,7 @@ class DatabaseMigration3To4Test {
                         `lastReadAt` INTEGER NOT NULL,
                         `addedAt` INTEGER NOT NULL
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
                 db.execSQL(
                     """
@@ -63,7 +63,7 @@ class DatabaseMigration3To4Test {
                         `totalDurationMs` INTEGER NOT NULL,
                         `updatedAt` INTEGER NOT NULL
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
                 db.execSQL(
                     """
@@ -79,7 +79,7 @@ class DatabaseMigration3To4Test {
                         `errorMessage` TEXT,
                         `createdAt` INTEGER NOT NULL
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
             }
 
@@ -90,7 +90,7 @@ class DatabaseMigration3To4Test {
             SupportSQLiteOpenHelper.Configuration.builder(context)
                 .name(dbFile.absolutePath)
                 .callback(callback)
-                .build()
+                .build(),
         )
         try {
             val sqlDb = helper.writableDatabase
@@ -99,26 +99,28 @@ class DatabaseMigration3To4Test {
                 INSERT INTO `media_items`
                 (`id`, `title`, `author`, `synopsis`, `mediaType`, `sourceId`, `sourceName`, `coverUrl`, `externalUrl`, `inLibrary`, `category`, `unreadCount`, `lastReadAt`, `addedAt`)
                 VALUES ('v3_novel_1', 'Starlight Archive', 'Author X', 'Desc', 'NOVEL', 'local', 'Local', '', '', 1, 'Fantasy', 2, 100, 1000)
-                """.trimIndent()
+                """.trimIndent(),
             )
             sqlDb.execSQL(
                 """
                 INSERT INTO `chapters`
                 (`id`, `mediaId`, `chapterNumber`, `title`, `externalUrl`, `textContent`, `imageUrlsJson`, `videoStreamUrl`, `subtitleUrl`, `isRead`, `isDownloaded`, `lastPosition`, `totalDurationMs`, `updatedAt`)
                 VALUES ('v3_ch_1', 'v3_novel_1', 1.0, 'Prologue', '', 'Once upon a time', '[]', '', '', 0, 0, 3, 0, 1000)
-                """.trimIndent()
+                """.trimIndent(),
             )
             sqlDb.execSQL(
                 """
                 INSERT INTO `download_tasks`
                 (`id`, `mediaId`, `mediaTitle`, `chapterId`, `chapterTitle`, `mediaType`, `status`, `progressPercent`, `errorMessage`, `createdAt`)
                 VALUES ('v3_dl_1', 'v3_novel_1', 'Starlight Archive', 'v3_ch_1', 'Prologue', 'NOVEL', 'QUEUED', 0, NULL, 1000)
-                """.trimIndent()
+                """.trimIndent(),
             )
 
             AkariDatabase.MIGRATION_3_4.migrate(sqlDb)
 
-            sqlDb.query("SELECT title, readingStatus, isFavorite, categoriesCsv, wordCount FROM media_items WHERE id = 'v3_novel_1'").use { cursor ->
+            sqlDb.query(
+                "SELECT title, readingStatus, isFavorite, categoriesCsv, wordCount FROM media_items WHERE id = 'v3_novel_1'",
+            ).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("Starlight Archive", cursor.getString(0))
                 assertEquals("UNSET", cursor.getString(1))
@@ -127,14 +129,18 @@ class DatabaseMigration3To4Test {
                 assertEquals(0, cursor.getInt(4))
             }
 
-            sqlDb.query("SELECT localFilePath, streamCandidatesJson, estimatedReadMinutes FROM chapters WHERE id = 'v3_ch_1'").use { cursor ->
+            sqlDb.query(
+                "SELECT localFilePath, streamCandidatesJson, estimatedReadMinutes FROM chapters WHERE id = 'v3_ch_1'",
+            ).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("", cursor.getString(0))
                 assertEquals("[]", cursor.getString(1))
                 assertEquals(0, cursor.getInt(2))
             }
 
-            sqlDb.query("SELECT priority, isPaused, localDirUri, bytesDownloaded, totalBytes FROM download_tasks WHERE id = 'v3_dl_1'").use { cursor ->
+            sqlDb.query(
+                "SELECT priority, isPaused, localDirUri, bytesDownloaded, totalBytes FROM download_tasks WHERE id = 'v3_dl_1'",
+            ).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(0, cursor.getInt(0))
                 assertEquals(0, cursor.getInt(1))
@@ -143,10 +149,16 @@ class DatabaseMigration3To4Test {
                 assertEquals(0L, cursor.getLong(4))
             }
 
-            sqlDb.execSQL("INSERT INTO `library_categories` (`name`, `sortOrder`, `createdAt`) VALUES ('Favorites', 1, 2000)")
-            sqlDb.execSQL("INSERT INTO `ai_chat_turns` (`id`, `isUser`, `text`, `attachmentName`, `attachmentMime`, `providerLabel`, `createdAt`) VALUES ('t1', 1, 'Hello', NULL, NULL, 'Gemini', 2000)")
+            sqlDb.execSQL(
+                "INSERT INTO `library_categories` (`name`, `sortOrder`, `createdAt`) VALUES ('Favorites', 1, 2000)",
+            )
+            sqlDb.execSQL(
+                "INSERT INTO `ai_chat_turns` (`id`, `isUser`, `text`, `attachmentName`, `attachmentMime`, `providerLabel`, `createdAt`) VALUES ('t1', 1, 'Hello', NULL, NULL, 'Gemini', 2000)",
+            )
             sqlDb.execSQL("INSERT INTO `title_reader_overrides` (`mediaId`, `useCustom`) VALUES ('v3_novel_1', 1)")
-            sqlDb.execSQL("INSERT INTO `storage_entries` (`id`, `relativePath`, `displayName`, `category`) VALUES ('s1', 'Novels/a.epub', 'a.epub', 'Novels')")
+            sqlDb.execSQL(
+                "INSERT INTO `storage_entries` (`id`, `relativePath`, `displayName`, `category`) VALUES ('s1', 'Novels/a.epub', 'a.epub', 'Novels')",
+            )
 
             sqlDb.query("SELECT COUNT(*) FROM library_categories").use { c ->
                 assertTrue(c.moveToFirst())

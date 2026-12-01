@@ -70,7 +70,7 @@ interface AkariDao {
         WHERE m.inLibrary = 1
         ORDER BY c.updatedAt DESC
         LIMIT 60
-        """
+        """,
     )
     fun observeLibraryUpdates(): Flow<List<ChapterEntity>>
 
@@ -138,7 +138,9 @@ interface AkariDao {
     @Query("SELECT * FROM download_tasks ORDER BY priority DESC, createdAt DESC")
     fun observeDownloads(): Flow<List<DownloadTaskEntity>>
 
-    @Query("SELECT * FROM download_tasks WHERE chapterId = :chapterId AND status IN ('QUEUED', 'DOWNLOADING', 'PAUSED', 'COMPLETED') LIMIT 1")
+    @Query(
+        "SELECT * FROM download_tasks WHERE chapterId = :chapterId AND status IN ('QUEUED', 'DOWNLOADING', 'PAUSED', 'COMPLETED') LIMIT 1",
+    )
     suspend fun findActiveOrCompletedDownloadForChapter(chapterId: String): DownloadTaskEntity?
 
     @Query("SELECT * FROM download_tasks WHERE id = :id LIMIT 1")
@@ -271,8 +273,14 @@ interface AkariDao {
     @Query("SELECT * FROM translation_memory ORDER BY createdAt DESC LIMIT 200")
     fun observeTranslationMemory(): Flow<List<TranslationMemoryEntity>>
 
-    @Query("SELECT * FROM translation_memory WHERE sourceHash = :sourceHash AND targetLanguage = :targetLanguage AND style = :style LIMIT 1")
-    suspend fun findTranslationMemory(sourceHash: String, targetLanguage: String, style: String): TranslationMemoryEntity?
+    @Query(
+        "SELECT * FROM translation_memory WHERE sourceHash = :sourceHash AND targetLanguage = :targetLanguage AND style = :style LIMIT 1",
+    )
+    suspend fun findTranslationMemory(
+        sourceHash: String,
+        targetLanguage: String,
+        style: String,
+    ): TranslationMemoryEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTranslationMemory(entry: TranslationMemoryEntity)
@@ -369,7 +377,9 @@ interface AkariDao {
     @Query("SELECT * FROM dependency_cache WHERE extensionId = :extensionId")
     suspend fun getDependenciesForExtension(extensionId: String): List<DependencyCacheEntity>
 
-    @Query("SELECT * FROM dependency_cache WHERE packageName = :packageName AND version = :version AND verified = 1 LIMIT 1")
+    @Query(
+        "SELECT * FROM dependency_cache WHERE packageName = :packageName AND version = :version AND verified = 1 LIMIT 1",
+    )
     suspend fun findCachedVerifiedDependency(packageName: String, version: String): DependencyCacheEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

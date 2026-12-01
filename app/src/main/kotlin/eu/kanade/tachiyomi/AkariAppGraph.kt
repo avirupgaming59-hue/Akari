@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi
 
-import android.content.Context
 import akari.core.common.KeystoreCryptoVault
 import akari.core.database.AIConversationRepository
 import akari.core.database.AkariDatabase
@@ -35,6 +34,7 @@ import akari.feature.extensionbuilder.ExtensionRuntimeManager
 import akari.feature.mangaocr.MangaOcrEngine
 import akari.feature.readers.MangaPageCacheManager
 import akari.feature.webintelligence.WebIntelligenceAnalyzer
+import android.content.Context
 
 class AkariAppGraph(context: Context) {
     private val appContext = context.applicationContext

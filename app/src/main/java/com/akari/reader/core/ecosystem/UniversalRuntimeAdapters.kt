@@ -9,18 +9,21 @@ import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.mozilla.javascript.ClassShutter
-import org.mozilla.javascript.Context as RhinoContext
 import org.mozilla.javascript.ContextFactory
 import org.mozilla.javascript.ScriptableObject
 import java.util.concurrent.TimeUnit
 import kotlin.system.measureTimeMillis
+import org.mozilla.javascript.Context as RhinoContext
 
 interface RuntimeAdapter {
     val runtimeKind: RuntimeKind
     val supportsInProcessExecution: Boolean
     val runtimeVersion: String
     suspend fun initialize(): Result<Unit>
-    suspend fun execute(extension: UniversalExtensionEntity, input: RuntimeExecutionInput): Result<RuntimeExecutionOutput>
+    suspend fun execute(
+        extension: UniversalExtensionEntity,
+        input: RuntimeExecutionInput,
+    ): Result<RuntimeExecutionOutput>
     suspend fun verify(extension: UniversalExtensionEntity): ExecutionVerificationResult
     suspend fun release()
 }
@@ -56,13 +59,13 @@ object TypeScriptTranspiler {
 
 class BoundedRhinoContextFactory(
     private val maxInstructions: Int = 150_000,
-    private val maxExecutionMs: Long = 3_000L
+    private val maxExecutionMs: Long = 3_000L,
 ) : ContextFactory() {
 
     class BoundedContext(
         factory: ContextFactory,
         private val maxInstructions: Int,
-        private val maxExecutionMs: Long
+        private val maxExecutionMs: Long,
     ) : RhinoContext(factory) {
         var startTimeMs: Long = System.currentTimeMillis()
         var executedInstructions: Int = 0
@@ -89,7 +92,7 @@ class BoundedRhinoContextFactory(
 }
 
 class AkariJsHostBridge(
-    private val httpClient: OkHttpClient
+    private val httpClient: OkHttpClient,
 ) {
     fun httpGet(url: String): String {
         EcosystemBridgeClient.validateEndpointUrl(url, allowLocalHttp = false)
@@ -108,7 +111,7 @@ class SandboxedJsTsRuntimeAdapter(
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
-        .build()
+        .build(),
 ) : RuntimeAdapter {
 
     override val supportsInProcessExecution: Boolean = true
@@ -123,7 +126,7 @@ class SandboxedJsTsRuntimeAdapter(
 
     override suspend fun execute(
         extension: UniversalExtensionEntity,
-        input: RuntimeExecutionInput
+        input: RuntimeExecutionInput,
     ): Result<RuntimeExecutionOutput> = withContext(Dispatchers.Default) {
         runCatching {
             if (!initialized) initialize().getOrThrow()
@@ -182,7 +185,7 @@ class SandboxedJsTsRuntimeAdapter(
                     rawResult = resultText,
                     itemsFound = parsedTitles.size,
                     titles = parsedTitles,
-                    diagnostic = "Executed inside $runtimeVersion in ${elapsed}ms"
+                    diagnostic = "Executed inside $runtimeVersion in ${elapsed}ms",
                 )
             }
         }
@@ -197,7 +200,7 @@ class SandboxedJsTsRuntimeAdapter(
                     isVerifiedExecutable = out.success,
                     runtimeKind = runtimeKind,
                     elapsedMs = out.elapsedMs,
-                    summary = "Verified inside ${runtimeVersion} (${out.elapsedMs}ms)"
+                    summary = "Verified inside $runtimeVersion (${out.elapsedMs}ms)",
                 )
             },
             onFailure = { err ->
@@ -207,9 +210,9 @@ class SandboxedJsTsRuntimeAdapter(
                     runtimeKind = runtimeKind,
                     elapsedMs = 0L,
                     summary = "Sandbox execution failed",
-                    error = err.localizedMessage ?: "Sandbox error"
+                    error = err.localizedMessage ?: "Sandbox error",
                 )
-            }
+            },
         )
     }
 
@@ -240,7 +243,7 @@ class SandboxedJsTsRuntimeAdapter(
 }
 
 class DeclarativeRuleRuntimeAdapter(
-    private val bridgeClient: EcosystemBridgeClient
+    private val bridgeClient: EcosystemBridgeClient,
 ) : RuntimeAdapter {
     override val runtimeKind: RuntimeKind = RuntimeKind.DECLARATIVE_RULE
     override val supportsInProcessExecution: Boolean = true
@@ -250,7 +253,7 @@ class DeclarativeRuleRuntimeAdapter(
 
     override suspend fun execute(
         extension: UniversalExtensionEntity,
-        input: RuntimeExecutionInput
+        input: RuntimeExecutionInput,
     ): Result<RuntimeExecutionOutput> = withContext(Dispatchers.IO) {
         runCatching {
             var output = RuntimeExecutionOutput(success = false, runtimeKind = runtimeKind, elapsedMs = 0L)
@@ -263,7 +266,7 @@ class DeclarativeRuleRuntimeAdapter(
                         mediaTypesCsv = "NOVEL",
                         endpointUrl = extension.endpointUrl,
                         healthStatus = "DECLARATIVE_BRIDGE",
-                        rawConfigJson = extension.rawPayloadJson
+                        rawConfigJson = extension.rawPayloadJson,
                     )
                     val searchRes = bridgeClient.searchEcosystemSource(src, input.query).getOrThrow()
                     output = RuntimeExecutionOutput(
@@ -272,7 +275,7 @@ class DeclarativeRuleRuntimeAdapter(
                         elapsedMs = 0L,
                         itemsFound = searchRes.first.size,
                         titles = searchRes.first.map { it.title },
-                        diagnostic = "Declarative rule executed (${searchRes.first.size} titles)"
+                        diagnostic = "Declarative rule executed (${searchRes.first.size} titles)",
                     )
                 } else {
                     val payload = extension.rawPayloadJson.ifBlank {
@@ -281,7 +284,7 @@ class DeclarativeRuleRuntimeAdapter(
                     val outcome = EcosystemBridgeClient.parseEcosystemPayload(
                         extension.ecosystemId,
                         payload,
-                        extension.endpointUrl.ifBlank { extension.repoUrl }
+                        extension.endpointUrl.ifBlank { extension.repoUrl },
                     )
                     output = RuntimeExecutionOutput(
                         success = outcome.sources.isNotEmpty() || outcome.mediaItems.isNotEmpty(),
@@ -289,7 +292,7 @@ class DeclarativeRuleRuntimeAdapter(
                         elapsedMs = 0L,
                         itemsFound = outcome.sources.size + outcome.mediaItems.size,
                         titles = outcome.mediaItems.map { it.title }.ifEmpty { outcome.sources.map { it.name } },
-                        diagnostic = outcome.summary
+                        diagnostic = outcome.summary,
                     )
                 }
             }
@@ -306,7 +309,7 @@ class DeclarativeRuleRuntimeAdapter(
                     isVerifiedExecutable = out.success,
                     runtimeKind = runtimeKind,
                     elapsedMs = out.elapsedMs,
-                    summary = out.diagnostic
+                    summary = out.diagnostic,
                 )
             },
             onFailure = { err ->
@@ -316,9 +319,9 @@ class DeclarativeRuleRuntimeAdapter(
                     runtimeKind = runtimeKind,
                     elapsedMs = 0L,
                     summary = "Declarative rule check failed",
-                    error = err.localizedMessage
+                    error = err.localizedMessage,
                 )
-            }
+            },
         )
     }
 
@@ -331,7 +334,7 @@ class HttpApiBridgeRuntimeAdapter(
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
-        .build()
+        .build(),
 ) : RuntimeAdapter {
     override val supportsInProcessExecution: Boolean = true
     override val runtimeVersion: String = if (runtimeKind == RuntimeKind.LIVE_SERVER_BRIDGE) {
@@ -344,7 +347,7 @@ class HttpApiBridgeRuntimeAdapter(
 
     override suspend fun execute(
         extension: UniversalExtensionEntity,
-        input: RuntimeExecutionInput
+        input: RuntimeExecutionInput,
     ): Result<RuntimeExecutionOutput> = withContext(Dispatchers.IO) {
         runCatching {
             val allowLocal = EcosystemBridgeClient.isLiveServerEcosystem(extension.ecosystemId)
@@ -361,7 +364,7 @@ class HttpApiBridgeRuntimeAdapter(
                         mediaTypesCsv = "MANGA",
                         endpointUrl = endpoint,
                         healthStatus = "HEALTHY",
-                        rawConfigJson = extension.rawPayloadJson
+                        rawConfigJson = extension.rawPayloadJson,
                     )
                     val found = bridgeClient.searchEcosystemSource(src, input.query).getOrThrow()
                     resultOutput = RuntimeExecutionOutput(
@@ -370,7 +373,7 @@ class HttpApiBridgeRuntimeAdapter(
                         elapsedMs = 0L,
                         itemsFound = found.first.size,
                         titles = found.first.map { it.title },
-                        diagnostic = "Live server returned ${found.first.size} item(s)"
+                        diagnostic = "Live server returned ${found.first.size} item(s)",
                     )
                 } else {
                     // Validated HTTPS/loopback endpoint probe (or structural verification for offline descriptors)
@@ -380,7 +383,13 @@ class HttpApiBridgeRuntimeAdapter(
                         success = endpoint.startsWith("https://", ignoreCase = true) || allowLocal,
                         runtimeKind = runtimeKind,
                         elapsedMs = 0L,
-                        diagnostic = if (code > 0) "Endpoint validated (HTTP $code)" else "HTTPS bridge validated ($endpoint)"
+                        diagnostic = if (code >
+                            0
+                        ) {
+                            "Endpoint validated (HTTP $code)"
+                        } else {
+                            "HTTPS bridge validated ($endpoint)"
+                        },
                     )
                 }
             }
@@ -397,7 +406,7 @@ class HttpApiBridgeRuntimeAdapter(
                     isVerifiedExecutable = out.success,
                     runtimeKind = runtimeKind,
                     elapsedMs = out.elapsedMs,
-                    summary = out.diagnostic
+                    summary = out.diagnostic,
                 )
             },
             onFailure = { err ->
@@ -407,9 +416,9 @@ class HttpApiBridgeRuntimeAdapter(
                     runtimeKind = runtimeKind,
                     elapsedMs = 0L,
                     summary = "API/Server bridge validation failed",
-                    error = err.localizedMessage
+                    error = err.localizedMessage,
                 )
-            }
+            },
         )
     }
 
@@ -425,13 +434,13 @@ class ProtobufSchemaRuntimeAdapter : RuntimeAdapter {
 
     override suspend fun execute(
         extension: UniversalExtensionEntity,
-        input: RuntimeExecutionInput
+        input: RuntimeExecutionInput,
     ): Result<RuntimeExecutionOutput> = runCatching {
         RuntimeExecutionOutput(
             success = extension.formatType == RepoFormatKind.PROTOBUF_VERIFIED.name,
             runtimeKind = runtimeKind,
             elapsedMs = 1L,
-            diagnostic = "Schema-verified protobuf entry (${extension.ecosystemId})"
+            diagnostic = "Schema-verified protobuf entry (${extension.ecosystemId})",
         )
     }
 
@@ -443,7 +452,7 @@ class ProtobufSchemaRuntimeAdapter : RuntimeAdapter {
             runtimeKind = runtimeKind,
             elapsedMs = 1L,
             summary = if (ok) "Protobuf schema verified" else ProtobufRepoParser.STATUS_SCHEMA_MISSING,
-            error = if (ok) null else ProtobufRepoParser.STATUS_SCHEMA_MISSING
+            error = if (ok) null else ProtobufRepoParser.STATUS_SCHEMA_MISSING,
         )
     }
 
@@ -459,12 +468,12 @@ class WasmInspectorBridgeRuntimeAdapter : RuntimeAdapter {
 
     override suspend fun execute(
         extension: UniversalExtensionEntity,
-        input: RuntimeExecutionInput
+        input: RuntimeExecutionInput,
     ): Result<RuntimeExecutionOutput> {
         return Result.failure(
             IllegalStateException(
-                "Aidoku/WASM modules require a Sumidoku companion bridge or verified declarative endpoint; raw WASM binary is not executed directly in-process."
-            )
+                "Aidoku/WASM modules require a Sumidoku companion bridge or verified declarative endpoint; raw WASM binary is not executed directly in-process.",
+            ),
         )
     }
 
@@ -475,7 +484,7 @@ class WasmInspectorBridgeRuntimeAdapter : RuntimeAdapter {
             runtimeKind = runtimeKind,
             elapsedMs = 1L,
             summary = "WASM Bridge Required",
-            error = "Connect a Sumidoku server for full .aix WASM execution."
+            error = "Connect a Sumidoku server for full .aix WASM execution.",
         )
     }
 
@@ -493,7 +502,7 @@ class WasmInspectorBridgeRuntimeAdapter : RuntimeAdapter {
 }
 
 class ExternalBridgeOrUnsupportedAdapter(
-    override val runtimeKind: RuntimeKind
+    override val runtimeKind: RuntimeKind,
 ) : RuntimeAdapter {
     override val supportsInProcessExecution: Boolean = false
     override val runtimeVersion: String = "Security Boundary Guard"
@@ -502,7 +511,7 @@ class ExternalBridgeOrUnsupportedAdapter(
 
     override suspend fun execute(
         extension: UniversalExtensionEntity,
-        input: RuntimeExecutionInput
+        input: RuntimeExecutionInput,
     ): Result<RuntimeExecutionOutput> {
         val guidance = when (runtimeKind) {
             RuntimeKind.NATIVE_BINARY_UNSUPPORTED ->
@@ -530,7 +539,7 @@ class ExternalBridgeOrUnsupportedAdapter(
             runtimeKind = runtimeKind,
             elapsedMs = 0L,
             summary = "Unsupported for direct execution",
-            error = msg
+            error = msg,
         )
     }
 

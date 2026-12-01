@@ -11,10 +11,10 @@ import com.akari.reader.core.security.SecureCredentialStore
 import com.akari.reader.data.ai.AiConversationContextLimiter
 import com.akari.reader.data.ai.AiProviderRouter
 import com.akari.reader.data.ai.AiSecretSanitizer
+import com.akari.reader.data.ai.TranslationService
 import com.akari.reader.data.local.AiProviderEntity
 import com.akari.reader.data.local.AkariDatabase
 import com.akari.reader.data.local.TranslationMemoryEntity
-import com.akari.reader.data.ai.TranslationService
 import com.akari.reader.ui.viewmodel.AiWorkspaceViewModel
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -65,7 +65,7 @@ class AiSystemTest {
             MockResponse()
                 .setResponseCode(200)
                 .addHeader("Content-Type", "text/event-stream")
-                .setBody(sseBody)
+                .setBody(sseBody),
         )
 
         val dao = db.akariDao()
@@ -81,14 +81,14 @@ class AiSystemTest {
                 baseUrl = server.url("/v1beta").toString(),
                 timeoutSeconds = 20,
                 isActive = true,
-                isBuiltIn = false
-            )
+                isBuiltIn = false,
+            ),
         )
 
         val router = AiProviderRouter(dao, store, OkHttpClient())
         val emissions = router.streamAssistantConversation(
             history = listOf(AiConversationTurn("1", true, "Prior question", providerLabel = "Test")),
-            userPrompt = "Greet me"
+            userPrompt = "Greet me",
         ).toList()
 
         assertTrue(emissions.size >= 2)
@@ -111,12 +111,12 @@ class AiSystemTest {
             MockResponse()
                 .setResponseCode(200)
                 .addHeader("Content-Type", "text/event-stream")
-                .setBody(sseOpenAi)
+                .setBody(sseOpenAi),
         )
         server.enqueue(
             MockResponse()
                 .setResponseCode(401)
-                .setBody("{\"error\":{\"message\":\"Invalid key sk-secretTokenValue999999\"}}")
+                .setBody("{\"error\":{\"message\":\"Invalid key sk-secretTokenValue999999\"}}"),
         )
 
         val dao = db.akariDao()
@@ -132,8 +132,8 @@ class AiSystemTest {
                 baseUrl = server.url("/v1").toString(),
                 timeoutSeconds = 20,
                 isActive = true,
-                isBuiltIn = false
-            )
+                isBuiltIn = false,
+            ),
         )
 
         val router = AiProviderRouter(dao, store, OkHttpClient())
@@ -155,7 +155,7 @@ class AiSystemTest {
             MockResponse()
                 .setResponseCode(200)
                 .addHeader("Content-Type", "text/event-stream")
-                .setBody("data: {\"choices\":[{\"delta\":{\"content\":\"Fresh Translation\"}}]}\n\ndata: [DONE]\n\n")
+                .setBody("data: {\"choices\":[{\"delta\":{\"content\":\"Fresh Translation\"}}]}\n\ndata: [DONE]\n\n"),
         )
 
         val dao = db.akariDao()
@@ -171,8 +171,8 @@ class AiSystemTest {
                 baseUrl = server.url("/v1").toString(),
                 timeoutSeconds = 20,
                 isActive = true,
-                isBuiltIn = false
-            )
+                isBuiltIn = false,
+            ),
         )
         val sourceText = "Dawn breaks"
         dao.upsertTranslationMemory(
@@ -182,8 +182,8 @@ class AiSystemTest {
                 translatedText = "Cached Translation",
                 targetLanguage = "bn",
                 style = TranslationStyle.NATURAL.name,
-                providerId = providerId
-            )
+                providerId = providerId,
+            ),
         )
 
         val router = AiProviderRouter(dao, store, OkHttpClient())
@@ -192,7 +192,7 @@ class AiSystemTest {
             targetLanguageCode = "bn",
             targetLanguageLabel = "Bengali",
             style = TranslationStyle.NATURAL,
-            forceRefresh = false
+            forceRefresh = false,
         ).toList()
         assertEquals(listOf("Cached Translation"), cachedOut)
         assertEquals(0, server.requestCount)
@@ -202,7 +202,7 @@ class AiSystemTest {
             targetLanguageCode = "bn",
             targetLanguageLabel = "Bengali",
             style = TranslationStyle.NATURAL,
-            forceRefresh = true
+            forceRefresh = true,
         ).toList()
         assertEquals(listOf("Fresh Translation"), freshOut)
         assertEquals(1, server.requestCount)
@@ -215,7 +215,7 @@ class AiSystemTest {
                 id = "t_$idx",
                 isUser = idx % 2 == 1,
                 text = "Turn $idx " + "x".repeat(2000),
-                providerLabel = "Test"
+                providerLabel = "Test",
             )
         }
         val bounded = AiConversationContextLimiter.boundedTurns(turns)

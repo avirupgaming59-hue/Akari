@@ -43,7 +43,7 @@ object AkariDesignContract {
 enum class AkariColorSlot(
     val key: String,
     val label: String,
-    val description: String
+    val description: String,
 ) {
     APP_BACKGROUND("app_background", "App Background", "Root scaffold & screen canvas"),
     MAIN_SURFACE("main_surface", "Main Surface", "Primary panels & reader lists"),
@@ -58,7 +58,7 @@ enum class AkariColorSlot(
     ICON("icon", "Icon", "Toolbar, navigation & row icons"),
     BORDER("border", "Border", "1dp rectangular hairline dividers"),
     HIGHLIGHT("highlight", "Highlight", "Featured rows & callout fills"),
-    SELECTION("selection", "Selection", "Selected navigation & chip fills")
+    SELECTION("selection", "Selection", "Selected navigation & chip fills"),
 }
 
 fun AkariColorPalette.getSlot(slot: AkariColorSlot): Long = when (slot) {
@@ -103,7 +103,7 @@ data class AkariEbookPreset(
     val name: String,
     val subtitle: String,
     val themeMode: ThemeMode,
-    val palette: AkariColorPalette
+    val palette: AkariColorPalette,
 )
 
 object AkariEbookPresets {
@@ -126,8 +126,8 @@ object AkariEbookPresets {
             iconColorArgb = 0xFFD6DCE8L,
             borderColorArgb = 0xFF272C38L,
             highlightColorArgb = 0xFF2A1518L,
-            selectionColorArgb = 0xFF1D2536L
-        )
+            selectionColorArgb = 0xFF1D2536L,
+        ),
     )
 
     val DeepSlateEInk = AkariEbookPreset(
@@ -149,8 +149,8 @@ object AkariEbookPresets {
             iconColorArgb = 0xFFC5CDD9L,
             borderColorArgb = 0xFF2C3444L,
             highlightColorArgb = 0xFF1F2D45L,
-            selectionColorArgb = 0xFF243149L
-        )
+            selectionColorArgb = 0xFF243149L,
+        ),
     )
 
     val WarmSepiaEInk = AkariEbookPreset(
@@ -172,8 +172,8 @@ object AkariEbookPresets {
             iconColorArgb = 0xFF493C30L,
             borderColorArgb = 0xFFCFC1A7L,
             highlightColorArgb = 0xFFE9D6BEL,
-            selectionColorArgb = 0xFFDFCEB4L
-        )
+            selectionColorArgb = 0xFFDFCEB4L,
+        ),
     )
 
     val PaperDaylight = AkariEbookPreset(
@@ -195,8 +195,8 @@ object AkariEbookPresets {
             iconColorArgb = 0xFF3B404CL,
             borderColorArgb = 0xFFD4CFC4L,
             highlightColorArgb = 0xFFF8E2DFL,
-            selectionColorArgb = 0xFFE3E8F7L
-        )
+            selectionColorArgb = 0xFFE3E8F7L,
+        ),
     )
 
     val CrimsonInk = AkariEbookPreset(
@@ -218,8 +218,8 @@ object AkariEbookPresets {
             iconColorArgb = 0xFFE6D5D8L,
             borderColorArgb = 0xFF352026L,
             highlightColorArgb = 0xFF311216L,
-            selectionColorArgb = 0xFF2A151AL
-        )
+            selectionColorArgb = 0xFF2A151AL,
+        ),
     )
 
     val all: List<AkariEbookPreset> = listOf(
@@ -227,7 +227,7 @@ object AkariEbookPresets {
         DeepSlateEInk,
         WarmSepiaEInk,
         PaperDaylight,
-        CrimsonInk
+        CrimsonInk,
     )
 
     fun findById(id: String): AkariEbookPreset? = all.firstOrNull { it.id == id }
@@ -247,7 +247,7 @@ data class AkariResolvedColors(
     val iconColor: Color,
     val borderColor: Color,
     val highlightColor: Color,
-    val selectionColor: Color
+    val selectionColor: Color,
 ) {
     val isDark: Boolean get() = appBackground.luminance() < 0.45f
     val mutedText: Color get() = textColor.copy(alpha = 0.70f)
@@ -275,14 +275,14 @@ fun AkariColorPalette.toResolvedColors(): AkariResolvedColors = AkariResolvedCol
     iconColor = Color(iconColorArgb),
     borderColor = Color(borderColorArgb),
     highlightColor = Color(highlightColorArgb),
-    selectionColor = Color(selectionColorArgb)
+    selectionColor = Color(selectionColorArgb),
 )
 
 data class AkariDesignTokens(
     val colors: AkariResolvedColors,
     val palette: AkariColorPalette,
     val presetId: String,
-    val contract: AkariDesignContract = AkariDesignContract
+    val contract: AkariDesignContract = AkariDesignContract,
 )
 
 val LocalAkariDesignTokens = staticCompositionLocalOf {
@@ -290,13 +290,13 @@ val LocalAkariDesignTokens = staticCompositionLocalOf {
     AkariDesignTokens(
         colors = defaultPalette.toResolvedColors(),
         palette = defaultPalette,
-        presetId = AkariEbookPresets.BlackEbook.id
+        presetId = AkariEbookPresets.BlackEbook.id,
     )
 }
 
 fun resolveAkariPalette(
     customization: ThemeCustomization,
-    systemDark: Boolean
+    systemDark: Boolean,
 ): AkariColorPalette {
     customization.customPalette?.let { return it }
 
@@ -321,6 +321,6 @@ fun resolveAkariPalette(
     return base.copy(
         primaryAccentArgb = customization.accentColorArgb,
         secondaryAccentArgb = customization.secondaryColorArgb,
-        buttonBackgroundArgb = customization.accentColorArgb
+        buttonBackgroundArgb = customization.accentColorArgb,
     )
 }

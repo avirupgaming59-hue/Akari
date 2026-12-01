@@ -19,7 +19,7 @@ class LocalizationAndGlossaryTest {
         assertEquals("ライブラリ", ja.navLibrary)
 
         val customPacks = mapOf(
-            "ko" to """{"navLibrary": "서재", "navBrowse": "탐색"}"""
+            "ko" to """{"navLibrary": "서재", "navBrowse": "탐색"}""",
         )
         val ko = AkariStrings.resolve("ko", customPacks)
         assertEquals("서재", ko.navLibrary)
@@ -34,21 +34,21 @@ class LocalizationAndGlossaryTest {
                 sourceTerm = "Akari",
                 targetTerm = "আকারি",
                 targetLanguage = "bn",
-                notes = "Keep proper noun"
+                notes = "Keep proper noun",
             ),
             GlossaryEntryEntity(
                 id = 2L,
                 sourceTerm = "UnrelatedTerm",
                 targetTerm = "Ignore",
-                targetLanguage = "bn"
-            )
+                targetLanguage = "bn",
+            ),
         )
 
         val prompt = GlossaryPromptBuilder.buildTranslationPrompt(
             sourceText = "Akari opened the ancient lantern.",
             targetLanguageLabel = "Bengali (বাংলা)",
             style = TranslationStyle.LITERARY,
-            glossary = glossary
+            glossary = glossary,
         )
 
         assertTrue(prompt.contains("আকারি"))

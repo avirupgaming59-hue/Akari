@@ -39,18 +39,18 @@ enum class EcosystemVerificationCategory(val label: String) {
     IMPLEMENTED_PARTIAL("Implemented, Partially Verified"),
     PARSER_CATALOG_ONLY("Parser/Catalog Only"),
     REQUIRES_COMPANION_SERVER("Requires Companion Server"),
-    BLOCKED_UPSTREAM("Blocked by Upstream Runtime or Access")
+    BLOCKED_UPSTREAM("Blocked by Upstream Runtime or Access"),
 }
 
 data class EcosystemMatrixRow(
     val descriptor: EcosystemDescriptor,
     val verificationCategory: EcosystemVerificationCategory,
     val runtimeCapabilities: List<String>,
-    val nonExecutableSecurityReason: String
+    val nonExecutableSecurityReason: String,
 )
 
 class DefaultEcosystemAdapter(
-    override val descriptor: EcosystemDescriptor
+    override val descriptor: EcosystemDescriptor,
 ) : EcosystemAdapter {
     override fun parseCatalog(rawPayload: String, sourceLocation: String): Result<EcosystemImportOutcome> {
         return runCatching {
@@ -60,12 +60,12 @@ class DefaultEcosystemAdapter(
 }
 
 class RepositoryManager(
-    private val bridgeClient: EcosystemBridgeClient
+    private val bridgeClient: EcosystemBridgeClient,
 ) {
     fun validateRepositoryUrl(url: String, ecosystemId: String): Result<String> = runCatching {
         EcosystemBridgeClient.validateEndpointUrl(
             url = url,
-            allowLocalHttp = EcosystemBridgeClient.isLiveServerEcosystem(ecosystemId)
+            allowLocalHttp = EcosystemBridgeClient.isLiveServerEcosystem(ecosystemId),
         )
         url.trim().trimEnd('/')
     }
@@ -98,7 +98,7 @@ data class SourceHealthReport(
     val ecosystemId: String,
     val status: String,
     val isHttpsOrLoopback: Boolean,
-    val diagnostic: String
+    val diagnostic: String,
 )
 
 class ExtensionHealthMonitor {
@@ -124,7 +124,7 @@ class ExtensionHealthMonitor {
             ecosystemId = source.ecosystemId,
             status = status,
             isHttpsOrLoopback = transportSafe,
-            diagnostic = diagnostic
+            diagnostic = diagnostic,
         )
     }
 }
@@ -187,7 +187,7 @@ object CompatibilityManager {
                 descriptor = desc,
                 verificationCategory = category,
                 runtimeCapabilities = capabilities,
-                nonExecutableSecurityReason = boundary
+                nonExecutableSecurityReason = boundary,
             )
         }
     }

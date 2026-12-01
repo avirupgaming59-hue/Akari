@@ -47,7 +47,7 @@ import com.akari.reader.ui.theme.LocalAkariDesignTokens
 fun MediaGridCard(
     item: MediaItemEntity,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val tokens = LocalAkariDesignTokens.current
     Card(
@@ -58,7 +58,7 @@ fun MediaGridCard(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .testTag("media_card_${item.id}")
+            .testTag("media_card_${item.id}"),
     ) {
         Column {
             Box(
@@ -66,21 +66,21 @@ fun MediaGridCard(
                     .fillMaxWidth()
                     .aspectRatio(0.72f)
                     .clip(AkariDesignContract.SharpContainerShape)
-                    .background(tokens.colors.secondarySurface)
+                    .background(tokens.colors.secondarySurface),
             ) {
                 if (item.coverUrl.isNotBlank()) {
                     AsyncImage(
                         model = item.coverUrl,
                         contentDescription = item.title,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
                     )
                 } else {
                     Image(
                         painter = painterResource(id = R.drawable.img_empty_library_1795873702819),
                         contentDescription = item.title,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
 
@@ -90,9 +90,9 @@ fun MediaGridCard(
                         .background(
                             Brush.verticalGradient(
                                 0.55f to Color.Transparent,
-                                1f to Color.Black.copy(alpha = 0.72f)
-                            )
-                        )
+                                1f to Color.Black.copy(alpha = 0.72f),
+                            ),
+                        ),
                 )
 
                 Row(
@@ -101,17 +101,17 @@ fun MediaGridCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(6.dp)
-                        .align(Alignment.TopCenter)
+                        .align(Alignment.TopCenter),
                 ) {
                     Surface(
                         color = tokens.colors.primaryAccent.copy(alpha = 0.94f),
                         shape = AkariDesignContract.BadgeShape,
-                        border = BorderStroke(AkariDesignContract.BorderWidthDp, tokens.colors.borderColor)
+                        border = BorderStroke(AkariDesignContract.BorderWidthDp, tokens.colors.borderColor),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         ) {
                             Icon(
                                 imageVector = when (item.mediaType) {
@@ -121,12 +121,12 @@ fun MediaGridCard(
                                 },
                                 contentDescription = null,
                                 tint = tokens.colors.onPrimary,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(12.dp),
                             )
                             Text(
                                 text = item.mediaType.name,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = tokens.colors.onPrimary
+                                color = tokens.colors.onPrimary,
                             )
                         }
                     }
@@ -136,7 +136,7 @@ fun MediaGridCard(
                             Surface(
                                 color = Color.Black.copy(alpha = 0.75f),
                                 shape = AkariDesignContract.BadgeShape,
-                                border = BorderStroke(AkariDesignContract.BorderWidthDp, tokens.colors.borderColor)
+                                border = BorderStroke(AkariDesignContract.BorderWidthDp, tokens.colors.borderColor),
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Star,
@@ -144,7 +144,7 @@ fun MediaGridCard(
                                     tint = Color(0xFFFFD54F),
                                     modifier = Modifier
                                         .padding(4.dp)
-                                        .size(13.dp)
+                                        .size(13.dp),
                                 )
                             }
                         }
@@ -152,7 +152,7 @@ fun MediaGridCard(
                             Surface(
                                 color = Color.Black.copy(alpha = 0.75f),
                                 shape = AkariDesignContract.BadgeShape,
-                                border = BorderStroke(AkariDesignContract.BorderWidthDp, tokens.colors.borderColor)
+                                border = BorderStroke(AkariDesignContract.BorderWidthDp, tokens.colors.borderColor),
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.BookmarkAdded,
@@ -160,7 +160,7 @@ fun MediaGridCard(
                                     tint = Color.White,
                                     modifier = Modifier
                                         .padding(4.dp)
-                                        .size(13.dp)
+                                        .size(13.dp),
                                 )
                             }
                         }
@@ -174,13 +174,13 @@ fun MediaGridCard(
                         border = BorderStroke(AkariDesignContract.BorderWidthDp, tokens.colors.borderColor),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(6.dp)
+                            .padding(6.dp),
                     ) {
                         Text(
                             text = item.unreadCount.toString(),
                             style = MaterialTheme.typography.labelMedium,
                             color = tokens.colors.onSecondary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
                 }
@@ -188,7 +188,7 @@ fun MediaGridCard(
 
             Column(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.padding(10.dp)
+                modifier = Modifier.padding(10.dp),
             ) {
                 Text(
                     text = item.title,
@@ -196,14 +196,14 @@ fun MediaGridCard(
                     fontWeight = FontWeight.SemiBold,
                     color = tokens.colors.textColor,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = item.sourceName,
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.colors.mutedText,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

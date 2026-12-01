@@ -53,9 +53,9 @@ class AkariRobolectricCujTest {
         val scheme = buildAkariColorScheme(
             customization = ThemeCustomization(
                 themeMode = ThemeMode.AMOLED,
-                accentColorArgb = 0xFFD94436L
+                accentColorArgb = 0xFFD94436L,
             ),
-            systemDark = false
+            systemDark = false,
         )
         assertEquals(Color(0xFF000000), scheme.background)
         assertEquals(Color(0xFFD94436L), scheme.primary)
@@ -73,7 +73,7 @@ class AkariRobolectricCujTest {
             sourceId = "source_local",
             sourceName = "Local Device",
             coverUrl = "",
-            inLibrary = true
+            inLibrary = true,
         )
         dao.upsertMedia(item)
 
@@ -88,8 +88,8 @@ class AkariRobolectricCujTest {
                 chapterId = "ch_1",
                 chapterTitle = "Chapter 1",
                 paragraphIndex = 4,
-                excerpt = "Key passage"
-            )
+                excerpt = "Key passage",
+            ),
         )
         val bookmarks = dao.observeBookmarksForMedia("test_manga_1").first()
         assertEquals(1, bookmarks.size)
@@ -102,8 +102,8 @@ class AkariRobolectricCujTest {
                 name = "Home Suwayomi",
                 mediaTypesCsv = "MANGA",
                 endpointUrl = "https://suwayomi.example.org",
-                healthStatus = "HEALTHY"
-            )
+                healthStatus = "HEALTHY",
+            ),
         )
         val ecoSources = dao.observeEcosystemSources().first()
         assertEquals(1, ecoSources.size)
@@ -114,8 +114,8 @@ class AkariRobolectricCujTest {
                 code = "es",
                 displayName = "Spanish",
                 nativeName = "Español",
-                translationsJson = """{"navLibrary":"Biblioteca"}"""
-            )
+                translationsJson = """{"navLibrary":"Biblioteca"}""",
+            ),
         )
         val pack = dao.getCustomLanguagePack("es")
         assertEquals("Español", pack?.nativeName)

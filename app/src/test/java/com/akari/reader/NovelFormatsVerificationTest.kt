@@ -17,7 +17,8 @@ class NovelFormatsVerificationTest {
         val withBom = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + body
         assertEquals(utf16Content, NovelParser.decodeBytesWithBom(withBom))
 
-        val utf8WithBom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "Hello AKARI".toByteArray(Charsets.UTF_8)
+        val utf8WithBom =
+            byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "Hello AKARI".toByteArray(Charsets.UTF_8)
         assertEquals("Hello AKARI", NovelParser.decodeBytesWithBom(utf8WithBom))
     }
 
@@ -61,8 +62,8 @@ class NovelFormatsVerificationTest {
                 "OEBPS/content.opf" to opfXml,
                 "OEBPS/images/cover.jpg" to byteArrayOf(1, 2, 3),
                 "OEBPS/text/ch1.xhtml" to ch1Html,
-                "OEBPS/text/ch2.xhtml" to ch2Html
-            )
+                "OEBPS/text/ch2.xhtml" to ch2Html,
+            ),
         )
 
         assertNotNull(book)

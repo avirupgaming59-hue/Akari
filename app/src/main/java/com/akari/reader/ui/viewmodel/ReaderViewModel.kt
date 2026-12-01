@@ -210,7 +210,7 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
         chapterTitle: String,
         paragraphIndex: Int,
         excerpt: String,
-        note: String = ""
+        note: String = "",
     ) {
         viewModelScope.launch {
             val id = "${mediaId}_${chapterId}_$paragraphIndex"
@@ -222,8 +222,8 @@ class ReaderViewModel(application: Application) : AndroidViewModel(application) 
                     chapterTitle = chapterTitle,
                     paragraphIndex = paragraphIndex,
                     excerpt = excerpt.take(160),
-                    note = note
-                )
+                    note = note,
+                ),
             )
         }
     }

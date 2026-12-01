@@ -18,13 +18,13 @@ object AkariPalettePresets {
         Triple("Sakura Blossom", 0xFFD6457FL, 0xFF6B5CE7L),
         Triple("Matcha Forest", 0xFF2E7D5BL, 0xFFB4690EL),
         Triple("Amber Lantern", 0xFFD97706L, 0xFF0F766EL),
-        Triple("Cyber Cyan", 0xFF0097B2L, 0xFFE5484DL)
+        Triple("Cyber Cyan", 0xFF0097B2L, 0xFFE5484DL),
     )
 }
 
 fun buildAkariColorScheme(
     customization: ThemeCustomization,
-    systemDark: Boolean
+    systemDark: Boolean,
 ): ColorScheme {
     val palette = resolveAkariPalette(customization, systemDark)
     val c = palette.toResolvedColors()
@@ -55,7 +55,7 @@ fun buildAkariColorScheme(
             error = Color(0xFFEF5350),
             onError = Color(0xFF1A0707),
             errorContainer = Color(0xFF3A1214),
-            onErrorContainer = Color(0xFFFFDADA)
+            onErrorContainer = Color(0xFFFFDADA),
         )
     } else {
         lightColorScheme(
@@ -83,7 +83,7 @@ fun buildAkariColorScheme(
             error = Color(0xFFB3261E),
             onError = Color.White,
             errorContainer = Color(0xFFF9DEDC),
-            onErrorContainer = Color(0xFF410E0B)
+            onErrorContainer = Color(0xFF410E0B),
         )
     }
 }
@@ -91,7 +91,7 @@ fun buildAkariColorScheme(
 @Composable
 fun AkariTheme(
     customization: ThemeCustomization,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
     val palette = resolveAkariPalette(customization, systemDark)
@@ -100,7 +100,7 @@ fun AkariTheme(
     val tokens = AkariDesignTokens(
         colors = resolvedColors,
         palette = palette,
-        presetId = customization.presetId
+        presetId = customization.presetId,
     )
 
     // Permanently locked 2.dp crisp square E-book shapes across all 5 M3 shape scales.
@@ -109,7 +109,7 @@ fun AkariTheme(
         small = AkariDesignContract.SquareContainerShape,
         medium = AkariDesignContract.SquareContainerShape,
         large = AkariDesignContract.SquareContainerShape,
-        extraLarge = AkariDesignContract.SquareContainerShape
+        extraLarge = AkariDesignContract.SquareContainerShape,
     )
 
     CompositionLocalProvider(LocalAkariDesignTokens provides tokens) {
@@ -117,7 +117,7 @@ fun AkariTheme(
             colorScheme = colorScheme,
             typography = AkariTypography,
             shapes = lockedSquareShapes,
-            content = content
+            content = content,
         )
     }
 }

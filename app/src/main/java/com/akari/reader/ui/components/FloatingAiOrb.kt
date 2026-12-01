@@ -40,7 +40,7 @@ import kotlin.math.roundToInt
 fun FloatingAiOrbOverlay(
     visible: Boolean,
     onOpenAiWorkspace: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     if (!visible) return
 
@@ -79,9 +79,9 @@ fun FloatingAiOrbOverlay(
                     Brush.linearGradient(
                         listOf(
                             MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.secondary
-                        )
-                    )
+                            MaterialTheme.colorScheme.secondary,
+                        ),
+                    ),
                 )
                 .border(1.5.dp, MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.45f), CircleShape)
                 .pointerInput(maxX, maxY) {
@@ -93,13 +93,13 @@ fun FloatingAiOrbOverlay(
                 }
                 .clickable(onClick = onOpenAiWorkspace)
                 .testTag("floating_ai_orb")
-                .semantics { contentDescription = "Open AKARI AI Workspace" }
+                .semantics { contentDescription = "Open AKARI AI Workspace" },
         ) {
             Icon(
                 imageVector = Icons.Filled.AutoAwesome,
                 contentDescription = "AKARI AI",
                 tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(26.dp),
             )
         }
     }

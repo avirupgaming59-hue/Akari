@@ -1,5 +1,22 @@
 package eu.kanade.tachiyomi.ui.main
 
+import akari.core.database.AkariSettings
+import akari.core.designsystem.AkariTheme
+import akari.core.media.MediaType
+import akari.feature.aicore.configureAppCheck
+import akari.feature.aiworkspace.AIWorkspaceScreen
+import akari.feature.aiworkspace.AIWorkspaceViewModel
+import akari.feature.cloudbackup.BackupAndSyncScreen
+import akari.feature.cloudbackup.CloudRuntimeScreen
+import akari.feature.extensionbuilder.EcosystemManagerScreen
+import akari.feature.extensionbuilder.ExtensionBuilderScreen
+import akari.feature.extensionbuilder.RuntimeManagerScreen
+import akari.feature.extensionbuilder.SourceCatalogBrowserScreen
+import akari.feature.mangaocr.MangaOcrStudioScreen
+import akari.feature.readers.AnimePlayerScreen
+import akari.feature.readers.MangaReaderScreen
+import akari.feature.readers.NovelReaderScreen
+import akari.feature.webintelligence.UniversalBrowserScreen
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -49,23 +66,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import akari.core.database.AkariSettings
-import akari.core.designsystem.AkariTheme
-import akari.core.media.MediaType
-import akari.feature.aicore.configureAppCheck
-import akari.feature.aiworkspace.AIWorkspaceScreen
-import akari.feature.aiworkspace.AIWorkspaceViewModel
-import akari.feature.cloudbackup.BackupAndSyncScreen
-import akari.feature.cloudbackup.CloudRuntimeScreen
-import akari.feature.extensionbuilder.EcosystemManagerScreen
-import akari.feature.extensionbuilder.ExtensionBuilderScreen
-import akari.feature.extensionbuilder.RuntimeManagerScreen
-import akari.feature.extensionbuilder.SourceCatalogBrowserScreen
-import akari.feature.mangaocr.MangaOcrStudioScreen
-import akari.feature.readers.AnimePlayerScreen
-import akari.feature.readers.MangaReaderScreen
-import akari.feature.readers.NovelReaderScreen
-import akari.feature.webintelligence.UniversalBrowserScreen
 import eu.kanade.tachiyomi.AkariAppGraph
 import eu.kanade.tachiyomi.AkariApplication
 import eu.kanade.tachiyomi.BuildConfig
@@ -86,33 +86,56 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable data object RouteHome
+
 @Serializable data object RouteManga
+
 @Serializable data object RouteNovels
+
 @Serializable data object RouteAnime
+
 @Serializable data object RouteMore
+
 @Serializable data object RouteAIWorkspace
+
 @Serializable data class RouteBrowser(val initialUrl: String = "https://en.wikipedia.org/wiki/Manga")
+
 @Serializable data class RouteExtensionBuilder(
     val initialUrl: String = "https://example.org/manga",
     val selectors: String = "",
     val ecosystemId: String = "AKARI_JS",
     val initialTab: Int = 0,
 )
+
 @Serializable data object RouteEcosystemManager
+
 @Serializable data object RouteRuntimeManager
+
 @Serializable data class RouteSourceCatalog(val extensionId: String, val mediaTypeName: String)
+
 @Serializable data object RouteSourceHealth
+
 @Serializable data class RouteWorkspaceTerminal(val startTerminal: Boolean = false)
+
 @Serializable data class RouteDownloadsTracking(val startTracking: Boolean = false)
+
 @Serializable data object RouteDiagnostics
+
 @Serializable data object RouteMangaOcr
+
 @Serializable data object RouteBackupSync
+
 @Serializable data object RouteCloudRuntime
+
 @Serializable data object RouteAISettings
+
 @Serializable data object RoutePrivacy
+
 @Serializable data object RouteHistoryBookmarks
+
 @Serializable data class RouteMangaReader(val entryId: String, val chapterId: String)
+
 @Serializable data class RouteNovelReader(val entryId: String, val chapterId: String)
+
 @Serializable data class RouteAnimePlayer(val entryId: String, val episodeId: String)
 
 private enum class PrimaryTab(
@@ -123,8 +146,20 @@ private enum class PrimaryTab(
     val tag: String,
 ) {
     HOME(RouteHome, RouteHome::class.qualifiedName.orEmpty(), R.string.nav_home, Icons.Default.Home, "tab_home"),
-    MANGA(RouteManga, RouteManga::class.qualifiedName.orEmpty(), R.string.nav_manga, Icons.Default.MenuBook, "tab_manga"),
-    NOVELS(RouteNovels, RouteNovels::class.qualifiedName.orEmpty(), R.string.nav_novels, Icons.Default.Book, "tab_novels"),
+    MANGA(
+        RouteManga,
+        RouteManga::class.qualifiedName.orEmpty(),
+        R.string.nav_manga,
+        Icons.Default.MenuBook,
+        "tab_manga",
+    ),
+    NOVELS(
+        RouteNovels,
+        RouteNovels::class.qualifiedName.orEmpty(),
+        R.string.nav_novels,
+        Icons.Default.Book,
+        "tab_novels",
+    ),
     ANIME(RouteAnime, RouteAnime::class.qualifiedName.orEmpty(), R.string.nav_anime, Icons.Default.Movie, "tab_anime"),
     MORE(RouteMore, RouteMore::class.qualifiedName.orEmpty(), R.string.nav_more, Icons.Default.MoreHoriz, "tab_more"),
 }
@@ -142,7 +177,9 @@ class MainActivity : AppCompatActivity() {
         val graph = (application as AkariApplication).graph
 
         setContent {
-            val settings by graph.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = AkariSettings())
+            val settings by graph.settingsRepository.settings.collectAsStateWithLifecycle(
+                initialValue = AkariSettings(),
+            )
             var unlocked by remember(settings.biometricLockEnabled) { mutableStateOf(!settings.biometricLockEnabled) }
 
             LaunchedEffect(settings.biometricLockEnabled) {
@@ -171,7 +208,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun promptBiometricUnlock(onSuccess: () -> Unit) {
         val manager = BiometricManager.from(this)
-        val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        val authenticators =
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
         if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
             onSuccess()
             return
@@ -202,8 +240,17 @@ private fun BiometricLockGate(onRetry: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(Icons.Default.Lock, contentDescription = "Locked", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
-            Text("AKARI is Locked", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
+            Icon(
+                Icons.Default.Lock,
+                contentDescription = "Locked",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp),
+            )
+            Text(
+                "AKARI is Locked",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(top = 8.dp),
+            )
             Button(onClick = onRetry, modifier = Modifier.padding(top = 12.dp).testTag("unlock_biometric_btn")) {
                 Text("Unlock", style = MaterialTheme.typography.labelMedium)
             }
@@ -550,7 +597,13 @@ private fun AkariRootShell(
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelResId), modifier = Modifier.size(20.dp)) },
+                        icon = {
+                            Icon(
+                                tab.icon,
+                                contentDescription = stringResource(tab.labelResId),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
                         label = { Text(stringResource(tab.labelResId), style = MaterialTheme.typography.labelSmall) },
                         modifier = Modifier.testTag(tab.tag),
                     )
@@ -579,12 +632,16 @@ private fun AkariRootShell(
                 when (dest) {
                     HubDestinationId.UNIVERSAL_BROWSER,
                     HubDestinationId.WEB_INTELLIGENCE,
-                    HubDestinationId.WEBSITE_ANALYZER -> navController.navigate(RouteBrowser())
+                    HubDestinationId.WEBSITE_ANALYZER,
+                    -> navController.navigate(RouteBrowser())
 
                     HubDestinationId.AI_WORKSPACE,
-                    HubDestinationId.AI_TRANSLATION -> navController.navigate(RouteAIWorkspace)
+                    HubDestinationId.AI_TRANSLATION,
+                    -> navController.navigate(RouteAIWorkspace)
 
-                    HubDestinationId.AI_EXTENSION_BUILDER -> navController.navigate(RouteExtensionBuilder(initialTab = 0))
+                    HubDestinationId.AI_EXTENSION_BUILDER -> navController.navigate(
+                        RouteExtensionBuilder(initialTab = 0),
+                    )
                     HubDestinationId.MANGA_OCR_STUDIO -> navController.navigate(RouteMangaOcr)
                     HubDestinationId.AI_SETTINGS -> navController.navigate(RouteAISettings)
 
@@ -594,7 +651,8 @@ private fun AkariRootShell(
                     HubDestinationId.RUNTIME_MANAGER -> navController.navigate(RouteRuntimeManager)
 
                     HubDestinationId.ECOSYSTEM_MANAGER,
-                    HubDestinationId.EXTENSION_REPOSITORY -> navController.navigate(RouteEcosystemManager)
+                    HubDestinationId.EXTENSION_REPOSITORY,
+                    -> navController.navigate(RouteEcosystemManager)
 
                     HubDestinationId.EXTENSION_MANAGER -> navController.navigate(RouteExtensionBuilder(initialTab = 1))
                     HubDestinationId.SOURCE_HEALTH_MONITOR -> navController.navigate(RouteSourceHealth)
@@ -602,7 +660,8 @@ private fun AkariRootShell(
                     HubDestinationId.DOWNLOADS -> navController.navigate(RouteDownloadsTracking(startTracking = false))
                     HubDestinationId.TRACKING -> navController.navigate(RouteDownloadsTracking(startTracking = true))
                     HubDestinationId.BACKUP_AND_SYNC,
-                    HubDestinationId.IMPORT_EXPORT -> navController.navigate(RouteBackupSync)
+                    HubDestinationId.IMPORT_EXPORT,
+                    -> navController.navigate(RouteBackupSync)
 
                     HubDestinationId.HISTORY_BOOKMARKS -> navController.navigate(RouteHistoryBookmarks)
                     HubDestinationId.PRIVACY_DASHBOARD -> navController.navigate(RoutePrivacy)

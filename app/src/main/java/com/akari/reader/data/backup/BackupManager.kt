@@ -58,7 +58,7 @@ data class BackupMediaItemDto(
     val readingStatus: String = "UNSET",
     val isFavorite: Boolean = false,
     val categoriesCsv: String = "Default",
-    val wordCount: Int = 0
+    val wordCount: Int = 0,
 )
 
 @Serializable
@@ -77,7 +77,7 @@ data class BackupChapterDto(
     val updatedAt: Long = 0L,
     val localFilePath: String = "",
     val streamCandidatesJson: String = "[]",
-    val estimatedReadMinutes: Int = 0
+    val estimatedReadMinutes: Int = 0,
 )
 
 @Serializable
@@ -89,7 +89,7 @@ data class BackupBookmarkDto(
     val paragraphIndex: Int,
     val excerpt: String,
     val note: String = "",
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
 )
 
 @Serializable
@@ -101,7 +101,7 @@ data class BackupHistoryDto(
     val chapterId: String,
     val chapterTitle: String,
     val positionLabel: String,
-    val accessedAt: Long = 0L
+    val accessedAt: Long = 0L,
 )
 
 @Serializable
@@ -115,7 +115,7 @@ data class BackupDownloadDto(
     val status: String,
     val progressPercent: Int = 0,
     val errorMessage: String? = null,
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
 )
 
 @Serializable
@@ -125,7 +125,7 @@ data class BackupGlossaryDto(
     val targetTerm: String,
     val targetLanguage: String,
     val notes: String = "",
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
 )
 
 @Serializable
@@ -137,7 +137,7 @@ data class BackupTranslationMemoryDto(
     val targetLanguage: String,
     val style: String,
     val providerId: String,
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
 )
 
 @Serializable
@@ -155,14 +155,14 @@ data class BackupExtensionDto(
     val isInstalled: Boolean,
     val isTrustedApproved: Boolean,
     val isAiGenerated: Boolean,
-    val installedAt: Long
+    val installedAt: Long,
 )
 
 @Serializable
 data class BackupRepoDto(
     val url: String,
     val name: String,
-    val addedAt: Long
+    val addedAt: Long,
 )
 
 @Serializable
@@ -176,7 +176,7 @@ data class BackupEcosystemSourceDto(
     val lastMessage: String = "",
     val rawConfigJson: String = "",
     val isEnabled: Boolean = true,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
 )
 
 @Serializable
@@ -188,7 +188,7 @@ data class BackupAiProviderMetadataDto(
     val baseUrl: String,
     val timeoutSeconds: Int,
     val isActive: Boolean,
-    val isBuiltIn: Boolean
+    val isBuiltIn: Boolean,
 )
 
 @Serializable
@@ -197,7 +197,7 @@ data class BackupLanguagePackDto(
     val displayName: String,
     val nativeName: String,
     val translationsJson: String,
-    val updatedAt: Long
+    val updatedAt: Long,
 )
 
 @Serializable
@@ -219,14 +219,14 @@ data class BackupTitleOverrideDto(
     val mangaScaleMode: String = "FIT_WIDTH",
     val mangaCustomScale: Float = 1.0f,
     val mangaBorderCrop: Boolean = false,
-    val mangaRotationDeg: Int = 0
+    val mangaRotationDeg: Int = 0,
 )
 
 @Serializable
 data class BackupCategoryDto(
     val name: String,
     val sortOrder: Int = 0,
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
 )
 
 @Serializable
@@ -248,7 +248,7 @@ data class AkariBackupPayload(
     val customLanguagePacks: List<BackupLanguagePackDto> = emptyList(),
     val titleOverrides: List<BackupTitleOverrideDto> = emptyList(),
     val categories: List<BackupCategoryDto> = emptyList(),
-    val preferences: PreferencesBackupSnapshot = PreferencesBackupSnapshot()
+    val preferences: PreferencesBackupSnapshot = PreferencesBackupSnapshot(),
 )
 
 @Serializable
@@ -260,21 +260,24 @@ data class EncryptedBackupEnvelope(
     val saltBase64: String,
     val ivBase64: String,
     val payloadSha256: String,
-    val ciphertextBase64: String
+    val ciphertextBase64: String,
 )
 
 class BackupManager(
     private val context: Context,
     private val database: AkariDatabase,
-    private val preferencesRepository: PreferencesRepository
+    private val preferencesRepository: PreferencesRepository,
 ) : BackupRepository {
 
     private val dao = database.akariDao()
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
     override suspend fun exportEncryptedBackup(
         destinationUri: Uri,
-        passphrase: String
+        passphrase: String,
     ): Result<BackupSummary> = withContext(Dispatchers.IO) {
         runCatching {
             val (bytes, summary) = buildEncryptedBackupBytes(passphrase)
@@ -288,7 +291,7 @@ class BackupManager(
 
     override suspend fun restoreEncryptedBackup(
         sourceUri: Uri,
-        passphrase: String
+        passphrase: String,
     ): Result<BackupSummary> = withContext(Dispatchers.IO) {
         runCatching {
             val bytes = context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
@@ -317,7 +320,7 @@ class BackupManager(
             saltBase64 = Base64.getEncoder().encodeToString(salt),
             ivBase64 = Base64.getEncoder().encodeToString(iv),
             payloadSha256 = digestHex,
-            ciphertextBase64 = Base64.getEncoder().encodeToString(ciphertext)
+            ciphertextBase64 = Base64.getEncoder().encodeToString(ciphertext),
         )
         val outBytes = json.encodeToString(envelope).toByteArray(Charsets.UTF_8)
         val summary = BackupSummary(
@@ -326,7 +329,7 @@ class BackupManager(
             glossaryCount = payload.glossary.size,
             translationMemoryCount = payload.translationMemory.size,
             ecosystemSourceCount = payload.ecosystemSources.size,
-            extensionCount = payload.extensions.size
+            extensionCount = payload.extensions.size,
         )
         return outBytes to summary
     }
@@ -369,7 +372,7 @@ class BackupManager(
             glossaryCount = payload.glossary.size,
             translationMemoryCount = payload.translationMemory.size,
             ecosystemSourceCount = payload.ecosystemSources.size,
-            extensionCount = payload.extensions.size
+            extensionCount = payload.extensions.size,
         )
     }
 
@@ -397,7 +400,7 @@ class BackupManager(
                     readingStatus = it.readingStatus,
                     isFavorite = it.isFavorite,
                     categoriesCsv = it.categoriesCsv,
-                    wordCount = it.wordCount
+                    wordCount = it.wordCount,
                 )
             },
             chapters = dao.getAllChapters().map {
@@ -416,7 +419,7 @@ class BackupManager(
                     updatedAt = it.updatedAt,
                     localFilePath = it.localFilePath,
                     streamCandidatesJson = it.streamCandidatesJson,
-                    estimatedReadMinutes = it.estimatedReadMinutes
+                    estimatedReadMinutes = it.estimatedReadMinutes,
                 )
             },
             bookmarks = dao.getAllBookmarks().map {
@@ -428,7 +431,7 @@ class BackupManager(
                     paragraphIndex = it.paragraphIndex,
                     excerpt = it.excerpt,
                     note = it.note,
-                    createdAt = it.createdAt
+                    createdAt = it.createdAt,
                 )
             },
             history = dao.getAllHistory().map {
@@ -440,7 +443,7 @@ class BackupManager(
                     chapterId = it.chapterId,
                     chapterTitle = it.chapterTitle,
                     positionLabel = it.positionLabel,
-                    accessedAt = it.accessedAt
+                    accessedAt = it.accessedAt,
                 )
             },
             downloads = dao.getAllDownloads().map {
@@ -454,7 +457,7 @@ class BackupManager(
                     status = it.status.name,
                     progressPercent = it.progressPercent,
                     errorMessage = it.errorMessage,
-                    createdAt = it.createdAt
+                    createdAt = it.createdAt,
                 )
             },
             glossary = dao.getGlossarySnapshot().map {
@@ -464,7 +467,7 @@ class BackupManager(
                     targetTerm = it.targetTerm,
                     targetLanguage = it.targetLanguage,
                     notes = it.notes,
-                    updatedAt = it.updatedAt
+                    updatedAt = it.updatedAt,
                 )
             },
             translationMemory = dao.getAllTranslationMemory().map {
@@ -476,7 +479,7 @@ class BackupManager(
                     targetLanguage = it.targetLanguage,
                     style = it.style,
                     providerId = it.providerId,
-                    createdAt = it.createdAt
+                    createdAt = it.createdAt,
                 )
             },
             extensions = dao.getAllExtensions().map {
@@ -494,7 +497,7 @@ class BackupManager(
                     isInstalled = it.isInstalled,
                     isTrustedApproved = it.isTrustedApproved,
                     isAiGenerated = it.isAiGenerated,
-                    installedAt = it.installedAt
+                    installedAt = it.installedAt,
                 )
             },
             repos = dao.getAllRepos().map { BackupRepoDto(it.url, it.name, it.addedAt) },
@@ -509,7 +512,7 @@ class BackupManager(
                     lastMessage = it.lastMessage,
                     rawConfigJson = it.rawConfigJson,
                     isEnabled = it.isEnabled,
-                    updatedAt = it.updatedAt
+                    updatedAt = it.updatedAt,
                 )
             },
             aiProvidersMetadata = dao.getAllAiProviders().map {
@@ -521,7 +524,7 @@ class BackupManager(
                     baseUrl = it.baseUrl,
                     timeoutSeconds = it.timeoutSeconds,
                     isActive = it.isActive,
-                    isBuiltIn = it.isBuiltIn
+                    isBuiltIn = it.isBuiltIn,
                 )
             },
             customLanguagePacks = dao.getAllCustomLanguagePacks().map {
@@ -546,11 +549,11 @@ class BackupManager(
                     mangaScaleMode = it.mangaScaleMode,
                     mangaCustomScale = it.mangaCustomScale,
                     mangaBorderCrop = it.mangaBorderCrop,
-                    mangaRotationDeg = it.mangaRotationDeg
+                    mangaRotationDeg = it.mangaRotationDeg,
                 )
             },
             categories = dao.getAllCategories().map { BackupCategoryDto(it.name, it.sortOrder, it.createdAt) },
-            preferences = preferencesRepository.exportSnapshot()
+            preferences = preferencesRepository.exportSnapshot(),
         )
     }
 
@@ -576,9 +579,9 @@ class BackupManager(
                         readingStatus = it.readingStatus,
                         isFavorite = it.isFavorite,
                         categoriesCsv = it.categoriesCsv,
-                        wordCount = it.wordCount
+                        wordCount = it.wordCount,
                     )
-                }
+                },
             )
             dao.upsertChapters(
                 payload.chapters.map {
@@ -597,9 +600,9 @@ class BackupManager(
                         updatedAt = it.updatedAt,
                         localFilePath = it.localFilePath,
                         streamCandidatesJson = it.streamCandidatesJson,
-                        estimatedReadMinutes = it.estimatedReadMinutes
+                        estimatedReadMinutes = it.estimatedReadMinutes,
                     )
-                }
+                },
             )
             dao.upsertBookmarks(
                 payload.bookmarks.map {
@@ -611,9 +614,9 @@ class BackupManager(
                         paragraphIndex = it.paragraphIndex,
                         excerpt = it.excerpt,
                         note = it.note,
-                        createdAt = it.createdAt
+                        createdAt = it.createdAt,
                     )
-                }
+                },
             )
             dao.upsertHistoryList(
                 payload.history.map {
@@ -625,9 +628,9 @@ class BackupManager(
                         chapterId = it.chapterId,
                         chapterTitle = it.chapterTitle,
                         positionLabel = it.positionLabel,
-                        accessedAt = it.accessedAt
+                        accessedAt = it.accessedAt,
                     )
-                }
+                },
             )
             dao.upsertDownloads(
                 payload.downloads.map {
@@ -641,9 +644,9 @@ class BackupManager(
                         status = runCatching { DownloadStatus.valueOf(it.status) }.getOrDefault(DownloadStatus.QUEUED),
                         progressPercent = it.progressPercent,
                         errorMessage = it.errorMessage,
-                        createdAt = it.createdAt
+                        createdAt = it.createdAt,
                     )
-                }
+                },
             )
             dao.upsertGlossaryList(
                 payload.glossary.map {
@@ -653,9 +656,9 @@ class BackupManager(
                         targetTerm = it.targetTerm,
                         targetLanguage = it.targetLanguage,
                         notes = it.notes,
-                        updatedAt = it.updatedAt
+                        updatedAt = it.updatedAt,
                     )
-                }
+                },
             )
             dao.upsertTranslationMemoryList(
                 payload.translationMemory.map {
@@ -667,9 +670,9 @@ class BackupManager(
                         targetLanguage = it.targetLanguage,
                         style = it.style,
                         providerId = it.providerId,
-                        createdAt = it.createdAt
+                        createdAt = it.createdAt,
                     )
-                }
+                },
             )
             dao.upsertExtensions(
                 payload.extensions.map {
@@ -687,9 +690,9 @@ class BackupManager(
                         isInstalled = it.isInstalled,
                         isTrustedApproved = it.isTrustedApproved,
                         isAiGenerated = it.isAiGenerated,
-                        installedAt = it.installedAt
+                        installedAt = it.installedAt,
                     )
-                }
+                },
             )
             dao.upsertRepos(payload.repos.map { ExtensionRepoEntity(it.url, it.name, it.addedAt) })
             dao.upsertEcosystemSources(
@@ -704,9 +707,9 @@ class BackupManager(
                         lastMessage = it.lastMessage,
                         rawConfigJson = it.rawConfigJson,
                         isEnabled = it.isEnabled,
-                        updatedAt = it.updatedAt
+                        updatedAt = it.updatedAt,
                     )
-                }
+                },
             )
             dao.upsertAiProviders(
                 payload.aiProvidersMetadata.map {
@@ -719,14 +722,14 @@ class BackupManager(
                         baseUrl = it.baseUrl,
                         timeoutSeconds = it.timeoutSeconds,
                         isActive = it.isActive,
-                        isBuiltIn = it.isBuiltIn
+                        isBuiltIn = it.isBuiltIn,
                     )
-                }
+                },
             )
             dao.upsertCustomLanguagePacks(
                 payload.customLanguagePacks.map {
                     CustomLanguagePackEntity(it.code, it.displayName, it.nativeName, it.translationsJson, it.updatedAt)
-                }
+                },
             )
             if (payload.titleOverrides.isNotEmpty()) {
                 dao.upsertTitleOverrides(
@@ -749,13 +752,17 @@ class BackupManager(
                             mangaScaleMode = it.mangaScaleMode,
                             mangaCustomScale = it.mangaCustomScale,
                             mangaBorderCrop = it.mangaBorderCrop,
-                            mangaRotationDeg = it.mangaRotationDeg
+                            mangaRotationDeg = it.mangaRotationDeg,
                         )
-                    }
+                    },
                 )
             }
             if (payload.categories.isNotEmpty()) {
-                dao.upsertCategories(payload.categories.map { LibraryCategoryEntity(it.name, it.sortOrder, it.createdAt) })
+                dao.upsertCategories(
+                    payload.categories.map {
+                        LibraryCategoryEntity(it.name, it.sortOrder, it.createdAt)
+                    },
+                )
             }
         }
         preferencesRepository.restoreSnapshot(payload.preferences)

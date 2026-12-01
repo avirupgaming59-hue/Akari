@@ -33,14 +33,14 @@ class MainActivity : ComponentActivity() {
             AkariApp(
                 widthSizeClass = windowSizeClass.widthSizeClass,
                 isInPictureInPictureMode = inPiPModeState,
-                onRequestPiP = { enterVideoPiPMode() }
+                onRequestPiP = { enterVideoPiPMode() },
             )
         }
     }
 
     override fun onPictureInPictureModeChanged(
         isInPictureInPictureMode: Boolean,
-        newConfig: Configuration
+        newConfig: Configuration,
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPiPModeState = isInPictureInPictureMode

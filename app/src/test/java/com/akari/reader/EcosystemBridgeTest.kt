@@ -19,7 +19,7 @@ class EcosystemBridgeTest {
             "Shosetsu", "Sora", "Tsundoku", "CloudStream", "TVBox",
             "HakuNeko", "Komikku", "Cimoc", "Houdoku", "UMA Plugin",
             "Fushi", "Anymex", "Dantotsu", "Dartotsu", "Usagi",
-            "Moku", "Manatan", "Sumidoku"
+            "Moku", "Manatan", "Sumidoku",
         )
         assertEquals(33, EcosystemRegistry.all.size)
         assertEquals((1..33).toList(), EcosystemRegistry.all.map { it.rank })
@@ -123,7 +123,7 @@ class EcosystemBridgeTest {
         val resolved = EcosystemBridgeClient.resolveLegadoSearchUrl(
             "https://novel.example.org",
             "/search?q={{key}}&page={{page}}",
-            "akari"
+            "akari",
         )
         assertEquals("https://novel.example.org/search?q=akari&page=1", resolved)
     }
@@ -141,7 +141,10 @@ class EcosystemBridgeTest {
         assertEquals(1, EcosystemBridgeClient.parseEcosystemPayload("cloudstream", csRepo).sources.size)
 
         val sora = """{"sourceName":"SoraStream","baseUrl":"https://sora.example.org","type":"anime"}"""
-        assertEquals(MediaType.ANIME.name, EcosystemBridgeClient.parseEcosystemPayload("sora", sora).sources.first().mediaTypesCsv)
+        assertEquals(
+            MediaType.ANIME.name,
+            EcosystemBridgeClient.parseEcosystemPayload("sora", sora).sources.first().mediaTypesCsv,
+        )
 
         val opdsXml = """
             <feed>
@@ -161,7 +164,7 @@ class EcosystemBridgeTest {
     @Test
     fun `exports fushi manatan anki tsv and rejects dex payloads`() {
         val tsv = EcosystemBridgeClient.exportImmersionTsv(
-            listOf(GlossaryEntryEntity(sourceTerm = "明かり", targetTerm = "আলো / Lantern", targetLanguage = "bn"))
+            listOf(GlossaryEntryEntity(sourceTerm = "明かり", targetTerm = "আলো / Lantern", targetLanguage = "bn")),
         )
         assertTrue(tsv.contains("明かり\tআলো / Lantern\tbn"))
 

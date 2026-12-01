@@ -19,7 +19,7 @@ class DependencyResolver(
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+        .build(),
 ) {
 
     private val allowedLicenses = setOf(
@@ -32,16 +32,20 @@ class DependencyResolver(
         "UNLICENSE",
         "BSD-2-CLAUSE",
         "BSD-3-CLAUSE",
-        "ISC"
+        "ISC",
     )
 
     fun classifyMirrorOrigin(url: String): OfficialMirrorOrigin {
         val lower = url.trim().lowercase()
         return when {
             lower.contains("github.com") && lower.contains("/releases/") -> OfficialMirrorOrigin.GITHUB_RELEASES
-            lower.contains("github.com") || lower.contains("raw.githubusercontent.com") -> OfficialMirrorOrigin.GITHUB_REPOSITORY
+            lower.contains(
+                "github.com",
+            ) || lower.contains("raw.githubusercontent.com") -> OfficialMirrorOrigin.GITHUB_REPOSITORY
             lower.contains("developer.") || lower.contains("docs.") -> OfficialMirrorOrigin.OFFICIAL_DOCS
-            lower.contains("repo1.maven.org") || lower.contains("repo.maven.apache.org") -> OfficialMirrorOrigin.MAVEN_CENTRAL
+            lower.contains(
+                "repo1.maven.org",
+            ) || lower.contains("repo.maven.apache.org") -> OfficialMirrorOrigin.MAVEN_CENTRAL
             lower.contains("dl.google.com") || lower.contains("maven.google.com") -> OfficialMirrorOrigin.GOOGLE_MAVEN
             lower.contains("registry.npmjs.org") -> OfficialMirrorOrigin.NPM_REGISTRY
             lower.contains("pub.dev") -> OfficialMirrorOrigin.PUB_DEV
@@ -95,7 +99,8 @@ class DependencyResolver(
                     req.equals("noarch", ignoreCase = true)
             }
             if (!matches) {
-                return false to "ABI mismatch: requires ${requiredAbis.joinToString()}, device supports ${deviceAbis.joinToString()}."
+                return false to
+                    "ABI mismatch: requires ${requiredAbis.joinToString()}, device supports ${deviceAbis.joinToString()}."
             }
         }
         return true to "API $deviceSdk compatible • ABI ${deviceAbis.first()}"
@@ -104,7 +109,7 @@ class DependencyResolver(
     suspend fun resolveAndDownload(
         extensionId: String,
         specs: List<DependencySpec>,
-        onProgress: (percent: Int, message: String) -> Unit = { _, _ -> }
+        onProgress: (percent: Int, message: String) -> Unit = { _, _ -> },
     ): Result<List<DependencyResolutionResult>> = withContext(Dispatchers.IO) {
         runCatching {
             if (specs.isEmpty()) {
@@ -137,7 +142,10 @@ class DependencyResolver(
                 if (cached != null) {
                     val file = File(cached.localFilePath)
                     if (file.exists() && file.length() > 0 &&
-                        (spec.expectedSha256.isBlank() || sha256Hex(file.readBytes()).equals(spec.expectedSha256, ignoreCase = true))
+                        (
+                            spec.expectedSha256.isBlank() ||
+                                sha256Hex(file.readBytes()).equals(spec.expectedSha256, ignoreCase = true)
+                            )
                     ) {
                         results.add(
                             DependencyResolutionResult(
@@ -150,8 +158,8 @@ class DependencyResolver(
                                 license = cached.license,
                                 localFilePath = cached.localFilePath,
                                 sizeBytes = cached.sizeBytes,
-                                verified = true
-                            )
+                                verified = true,
+                            ),
                         )
                         return@forEachIndexed
                     }
@@ -160,7 +168,11 @@ class DependencyResolver(
                 val prioritized = prioritizeMirrors(spec.candidateUrls)
                 if (prioritized.isEmpty()) {
                     // Self-contained bundled runtime spec (no remote artifact URLs needed)
-                    val markerFile = File(cacheRoot, "${sanitizeFileName(spec.packageName)}_${sanitizeFileName(spec.minVersion)}.verified")
+                    val markerFile =
+                        File(
+                            cacheRoot,
+                            "${sanitizeFileName(spec.packageName)}_${sanitizeFileName(spec.minVersion)}.verified",
+                        )
                     markerFile.writeText("bundled:${spec.packageName}:${spec.minVersion}:${spec.expectedLicense}")
                     val hash = sha256Hex(markerFile.readBytes())
                     dao.upsertDependencyCache(
@@ -175,8 +187,8 @@ class DependencyResolver(
                             license = spec.expectedLicense,
                             localFilePath = markerFile.absolutePath,
                             sizeBytes = markerFile.length(),
-                            verified = true
-                        )
+                            verified = true,
+                        ),
                     )
                     results.add(
                         DependencyResolutionResult(
@@ -188,8 +200,8 @@ class DependencyResolver(
                             license = spec.expectedLicense,
                             localFilePath = markerFile.absolutePath,
                             sizeBytes = markerFile.length(),
-                            verified = true
-                        )
+                            verified = true,
+                        ),
                     )
                     return@forEachIndexed
                 }
@@ -200,9 +212,13 @@ class DependencyResolver(
                 for ((mirrorUrl, origin) in prioritized) {
                     onProgress(
                         (pctBase + 20).coerceAtMost(95),
-                        "Downloading ${spec.packageName} from ${origin.label}…"
+                        "Downloading ${spec.packageName} from ${origin.label}…",
                     )
-                    val targetFile = File(cacheRoot, "${sanitizeFileName(spec.packageName)}_${sanitizeFileName(spec.minVersion)}.pkg")
+                    val targetFile =
+                        File(
+                            cacheRoot,
+                            "${sanitizeFileName(spec.packageName)}_${sanitizeFileName(spec.minVersion)}.pkg",
+                        )
                     val partialFile = File(cacheRoot, "${targetFile.name}.part")
 
                     val attempt = downloadWithRetryAndResume(mirrorUrl, partialFile, targetFile)
@@ -217,7 +233,11 @@ class DependencyResolver(
                     ) {
                         targetFile.delete()
                         partialFile.delete()
-                        mirrorErrors.add("${origin.label}: SHA-256 verification failed (expected ${spec.expectedSha256.take(12)}…, got ${actualSha.take(12)}…)")
+                        mirrorErrors.add(
+                            "${origin.label}: SHA-256 verification failed (expected ${spec.expectedSha256.take(
+                                12,
+                            )}…, got ${actualSha.take(12)}…)",
+                        )
                         continue
                     }
 
@@ -233,8 +253,8 @@ class DependencyResolver(
                             license = spec.expectedLicense,
                             localFilePath = targetFile.absolutePath,
                             sizeBytes = targetFile.length(),
-                            verified = true
-                        )
+                            verified = true,
+                        ),
                     )
 
                     downloaded = DependencyResolutionResult(
@@ -246,7 +266,7 @@ class DependencyResolver(
                         license = spec.expectedLicense,
                         localFilePath = targetFile.absolutePath,
                         sizeBytes = targetFile.length(),
-                        verified = true
+                        verified = true,
                     )
                     break
                 }
@@ -254,7 +274,7 @@ class DependencyResolver(
                 if (downloaded == null) {
                     error(
                         "Failed to resolve '${spec.packageName}' across ${prioritized.size} official source(s): " +
-                            mirrorErrors.joinToString("; ")
+                            mirrorErrors.joinToString("; "),
                     )
                 }
                 results.add(downloaded)
@@ -268,7 +288,7 @@ class DependencyResolver(
         url: String,
         partialFile: File,
         targetFile: File,
-        maxAttempts: Int = 2
+        maxAttempts: Int = 2,
     ): Result<File> {
         var lastError: Throwable? = null
         repeat(maxAttempts) {

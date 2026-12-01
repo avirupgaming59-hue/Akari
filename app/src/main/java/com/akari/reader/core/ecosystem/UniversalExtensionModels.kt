@@ -11,7 +11,7 @@ enum class ExtensionLifecycleState(val label: String) {
     INSTALLED("Installed"),
     LOADED("Runtime Loaded"),
     VERIFIED_EXECUTABLE("Verified Executable"),
-    ERROR("Error")
+    ERROR("Error"),
 }
 
 enum class RuntimeKind(val label: String) {
@@ -24,7 +24,7 @@ enum class RuntimeKind(val label: String) {
     LIVE_SERVER_BRIDGE("Companion Server Bridge"),
     DART_BRIDGE("Dart/Flutter Bridge"),
     LUA_BRIDGE("Lua Script Bridge"),
-    NATIVE_BINARY_UNSUPPORTED("Native APK/DEX (External Bridge Required)")
+    NATIVE_BINARY_UNSUPPORTED("Native APK/DEX (External Bridge Required)"),
 }
 
 enum class RepoFormatKind(val label: String) {
@@ -33,7 +33,7 @@ enum class RepoFormatKind(val label: String) {
     PROTOBUF_SCHEMA_MISSING("UNSUPPORTED FORMAT — SCHEMA MISSING"),
     OPDS_XML("OPDS Atom XML"),
     M3U_PLAYLIST("M3U Playlist"),
-    UNKNOWN("Unsupported Format")
+    UNKNOWN("Unsupported Format"),
 }
 
 enum class OfficialMirrorOrigin(val priority: Int, val label: String) {
@@ -45,7 +45,7 @@ enum class OfficialMirrorOrigin(val priority: Int, val label: String) {
     NPM_REGISTRY(6, "Official npm Registry"),
     PUB_DEV(7, "Official Dart pub.dev"),
     ECOSYSTEM_OFFICIAL(8, "Ecosystem Official Repository"),
-    VERIFIED_HTTPS(9, "Verified HTTPS Official Source")
+    VERIFIED_HTTPS(9, "Verified HTTPS Official Source"),
 }
 
 @Serializable
@@ -55,7 +55,7 @@ data class DependencySpec(
     val minVersion: String,
     val expectedSha256: String = "",
     val expectedLicense: String = "Apache-2.0",
-    val candidateUrls: List<String> = emptyList()
+    val candidateUrls: List<String> = emptyList(),
 )
 
 data class DependencyResolutionResult(
@@ -68,7 +68,7 @@ data class DependencyResolutionResult(
     val localFilePath: String,
     val sizeBytes: Long,
     val verified: Boolean,
-    val error: String? = null
+    val error: String? = null,
 )
 
 data class CompatibilityReport(
@@ -81,14 +81,14 @@ data class CompatibilityReport(
     val deviceSdk: Int,
     val canExecuteInProcess: Boolean,
     val requiresCompanionServer: Boolean,
-    val reason: String
+    val reason: String,
 )
 
 data class RuntimeExecutionInput(
     val action: String,
     val query: String = "",
     val targetUrl: String = "",
-    val params: Map<String, String> = emptyMap()
+    val params: Map<String, String> = emptyMap(),
 )
 
 data class RuntimeExecutionOutput(
@@ -98,7 +98,7 @@ data class RuntimeExecutionOutput(
     val rawResult: String = "",
     val itemsFound: Int = 0,
     val titles: List<String> = emptyList(),
-    val diagnostic: String = ""
+    val diagnostic: String = "",
 )
 
 data class ExecutionVerificationResult(
@@ -107,12 +107,12 @@ data class ExecutionVerificationResult(
     val runtimeKind: RuntimeKind,
     val elapsedMs: Long,
     val summary: String,
-    val error: String? = null
+    val error: String? = null,
 )
 
 data class InstallProgressUpdate(
     val extensionId: String,
     val stage: ExtensionLifecycleState,
     val progressPercent: Int,
-    val message: String
+    val message: String,
 )

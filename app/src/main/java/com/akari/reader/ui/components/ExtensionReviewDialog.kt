@@ -31,7 +31,7 @@ import com.akari.reader.ui.viewmodel.PendingExtensionReview
 fun ExtensionReviewDialog(
     pending: PendingExtensionReview,
     onApprove: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val strings = LocalAkariStrings.current
     val manifest = pending.validation.manifest ?: return
@@ -43,55 +43,55 @@ fun ExtensionReviewDialog(
             Icon(
                 imageVector = Icons.Filled.Security,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = MaterialTheme.colorScheme.primary,
             )
         },
         title = {
             Text(
                 text = strings.untrustedExtensionTitle,
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLarge,
             )
         },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState())
+                modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 Text(
                     text = "${manifest.name} v${manifest.version} • ${manifest.author}",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     text = manifest.description,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 AkariSquareCard(
                     containerColor = com.akari.reader.ui.theme.LocalAkariDesignTokens.current.colors.secondarySurface,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(12.dp)
+                        modifier = Modifier.padding(12.dp),
                     ) {
                         Text(
                             text = "Endpoint: ${manifest.baseUrl}",
-                            style = MaterialTheme.typography.labelMedium
+                            style = MaterialTheme.typography.labelMedium,
                         )
                         Text(
                             text = "Media: ${manifest.mediaTypes.joinToString(", ")}",
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
                             text = "Declared Permissions:",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
                         )
                         manifest.permissions.forEach { perm ->
                             Text(
                                 text = "• ${perm.name}: ${perm.riskLabel}",
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         }
                     }
@@ -99,31 +99,31 @@ fun ExtensionReviewDialog(
                 if (pending.validation.warnings.isNotEmpty()) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             imageVector = Icons.Filled.WarningAmber,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
+                            tint = MaterialTheme.colorScheme.secondary,
                         )
                         Text(
                             text = pending.validation.warnings.joinToString("\n"),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.secondary
+                            color = MaterialTheme.colorScheme.secondary,
                         )
                     }
                 }
                 Text(
                     text = "AKARI runs declarative HTTPS adapters only—no external executable code is allowed.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
         confirmButton = {
             Button(
                 onClick = onApprove,
-                modifier = Modifier.testTag("approve_extension_button")
+                modifier = Modifier.testTag("approve_extension_button"),
             ) {
                 Text(strings.approveAndInstall)
             }
@@ -131,10 +131,10 @@ fun ExtensionReviewDialog(
         dismissButton = {
             OutlinedButton(
                 onClick = onDismiss,
-                modifier = Modifier.testTag("cancel_extension_button")
+                modifier = Modifier.testTag("cancel_extension_button"),
             ) {
                 Text(strings.cancel)
             }
-        }
+        },
     )
 }

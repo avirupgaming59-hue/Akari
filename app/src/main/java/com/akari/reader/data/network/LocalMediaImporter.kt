@@ -31,7 +31,7 @@ class LocalMediaImporter(private val context: Context) {
             try {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
             } catch (_: SecurityException) {
                 // Non-persistable URI from some providers still allows immediate stream read.
@@ -61,7 +61,7 @@ class LocalMediaImporter(private val context: Context) {
                         coverUrl = "",
                         externalUrl = uri.toString(),
                         inLibrary = true,
-                        unreadCount = 1
+                        unreadCount = 1,
                     )
                     val ep = ChapterEntity(
                         id = "${mediaId}_ep_1",
@@ -70,7 +70,7 @@ class LocalMediaImporter(private val context: Context) {
                         title = displayName.substringBeforeLast('.'),
                         videoStreamUrl = uri.toString(),
                         localFilePath = uri.toString(),
-                        isDownloaded = true
+                        isDownloaded = true,
                     )
                     LocalImportResult.MediaImported(item, listOf(ep))
                 }
@@ -93,7 +93,7 @@ class LocalMediaImporter(private val context: Context) {
                             title = ch.title,
                             textContent = ch.content,
                             isDownloaded = true,
-                            estimatedReadMinutes = NovelParser.estimateReadingMinutes(words)
+                            estimatedReadMinutes = NovelParser.estimateReadingMinutes(words),
                         )
                     }
                     val item = MediaItemEntity(
@@ -107,7 +107,7 @@ class LocalMediaImporter(private val context: Context) {
                         coverUrl = "",
                         inLibrary = true,
                         unreadCount = chapters.size,
-                        wordCount = parsed.wordCount
+                        wordCount = parsed.wordCount,
                     )
                     LocalImportResult.MediaImported(item, chapters)
                 }
@@ -131,7 +131,7 @@ class LocalMediaImporter(private val context: Context) {
                             title = ch.title,
                             textContent = ch.content,
                             isDownloaded = true,
-                            estimatedReadMinutes = NovelParser.estimateReadingMinutes(words)
+                            estimatedReadMinutes = NovelParser.estimateReadingMinutes(words),
                         )
                     }
                     val item = MediaItemEntity(
@@ -145,7 +145,7 @@ class LocalMediaImporter(private val context: Context) {
                         coverUrl = "",
                         inLibrary = true,
                         unreadCount = chapters.size,
-                        wordCount = totalWords
+                        wordCount = totalWords,
                     )
                     LocalImportResult.MediaImported(item, chapters)
                 }
@@ -169,7 +169,7 @@ class LocalMediaImporter(private val context: Context) {
                             title = ch.title,
                             textContent = ch.content,
                             isDownloaded = true,
-                            estimatedReadMinutes = NovelParser.estimateReadingMinutes(words)
+                            estimatedReadMinutes = NovelParser.estimateReadingMinutes(words),
                         )
                     }
                     val item = MediaItemEntity(
@@ -183,14 +183,16 @@ class LocalMediaImporter(private val context: Context) {
                         coverUrl = "",
                         inLibrary = true,
                         unreadCount = chapters.size,
-                        wordCount = totalWords
+                        wordCount = totalWords,
                     )
                     LocalImportResult.MediaImported(item, chapters)
                 }
 
                 else -> {
                     val text = readTextSafely(uri)
-                        ?: return@runCatching LocalImportResult.Failed("Unable to open text file. Ensure UTF-8/UTF-16 encoding and read permission.")
+                        ?: return@runCatching LocalImportResult.Failed(
+                            "Unable to open text file. Ensure UTF-8/UTF-16 encoding and read permission.",
+                        )
                     if (text.isBlank()) {
                         return@runCatching LocalImportResult.Failed("The selected file is empty.")
                     }
@@ -206,7 +208,7 @@ class LocalMediaImporter(private val context: Context) {
                             title = ch.title,
                             textContent = ch.content,
                             isDownloaded = true,
-                            estimatedReadMinutes = NovelParser.estimateReadingMinutes(words)
+                            estimatedReadMinutes = NovelParser.estimateReadingMinutes(words),
                         )
                     }
                     val item = MediaItemEntity(
@@ -220,7 +222,7 @@ class LocalMediaImporter(private val context: Context) {
                         coverUrl = "",
                         inLibrary = true,
                         unreadCount = chapters.size,
-                        wordCount = totalWords
+                        wordCount = totalWords,
                     )
                     LocalImportResult.MediaImported(item, chapters)
                 }
@@ -296,7 +298,7 @@ class LocalMediaImporter(private val context: Context) {
             sourceName = "Local Device",
             coverUrl = pagePaths.first(),
             inLibrary = true,
-            unreadCount = 1
+            unreadCount = 1,
         )
         val ch = ChapterEntity(
             id = "${mediaId}_ch_1",
@@ -305,7 +307,7 @@ class LocalMediaImporter(private val context: Context) {
             title = "Chapter 1 (${pagePaths.size} pages)",
             pageUrlsJson = json.encodeToString(pagePaths),
             localFilePath = outDir.absolutePath,
-            isDownloaded = true
+            isDownloaded = true,
         )
         return LocalImportResult.MediaImported(item, listOf(ch))
     }
@@ -378,7 +380,7 @@ class LocalMediaImporter(private val context: Context) {
                 title = ch.title,
                 textContent = ch.content,
                 isDownloaded = true,
-                estimatedReadMinutes = NovelParser.estimateReadingMinutes(words)
+                estimatedReadMinutes = NovelParser.estimateReadingMinutes(words),
             )
         }
 
@@ -393,7 +395,7 @@ class LocalMediaImporter(private val context: Context) {
             coverUrl = fallbackCoverUri,
             inLibrary = true,
             unreadCount = chapters.size,
-            wordCount = parsed.wordCount
+            wordCount = parsed.wordCount,
         )
         return LocalImportResult.MediaImported(item, chapters)
     }

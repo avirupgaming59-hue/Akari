@@ -20,7 +20,7 @@ class DefaultAnimeStreamResolver : AnimeStreamResolver {
 
         if (!isSafeLocalContent && !isHttps && !isLoopbackHttp) {
             return ResolvedStream.Invalid(
-                "Stream URL must use https://, content://, or localhost/127.0.0.1 companion server HTTP."
+                "Stream URL must use https://, content://, or localhost/127.0.0.1 companion server HTTP.",
             )
         }
 
@@ -37,7 +37,7 @@ class DefaultAnimeStreamResolver : AnimeStreamResolver {
         return ResolvedStream.Ready(
             uriString = clean,
             isLocal = isSafeLocalContent,
-            formatHint = formatHint
+            formatHint = formatHint,
         )
     }
 }

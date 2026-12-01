@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 enum class MediaType {
     MANGA,
     NOVEL,
-    ANIME
+    ANIME,
 }
 
 @Serializable
@@ -17,7 +17,7 @@ enum class ReadingStatus(val label: String) {
     COMPLETED("Completed"),
     PLANNED("Plan to Read/Watch"),
     ON_HOLD("On Hold"),
-    DROPPED("Dropped")
+    DROPPED("Dropped"),
 }
 
 @Serializable
@@ -25,7 +25,7 @@ enum class LibrarySort(val label: String) {
     LAST_READ("Last Read"),
     ALPHABETICAL("Title A–Z"),
     UNREAD_COUNT("Unread Count"),
-    DATE_ADDED("Recently Added")
+    DATE_ADDED("Recently Added"),
 }
 
 @Serializable
@@ -35,7 +35,7 @@ enum class ReaderMode {
     LEFT_TO_RIGHT,
     RIGHT_TO_LEFT,
     DOUBLE_PAGE,
-    AUTO_SPREAD
+    AUTO_SPREAD,
 }
 
 @Serializable
@@ -44,28 +44,28 @@ enum class MangaScaleMode(val label: String) {
     FIT_HEIGHT("Fit Height"),
     FIT_SCREEN("Fit Screen"),
     ORIGINAL("Original Size"),
-    CUSTOM("Custom Scale")
+    CUSTOM("Custom Scale"),
 }
 
 @Serializable
 enum class ReaderOrientation(val label: String) {
     SYSTEM("System"),
     PORTRAIT("Portrait"),
-    LANDSCAPE("Landscape")
+    LANDSCAPE("Landscape"),
 }
 
 @Serializable
 enum class MangaTapZonePreset(val label: String) {
     EDGES_NEXT_PREV("Edges Next/Prev"),
     KINDLE_TAP("Wide Next + Narrow Prev"),
-    CENTER_ONLY("Center Menu Only")
+    CENTER_ONLY("Center Menu Only"),
 }
 
 @Serializable
 enum class NovelReadingLayout(val label: String) {
     CONTINUOUS_SCROLL("Continuous Scroll"),
     PAGED_HORIZONTAL("Paged Horizontal"),
-    DOUBLE_PAGE("Double Page")
+    DOUBLE_PAGE("Double Page"),
 }
 
 @Serializable
@@ -75,7 +75,7 @@ enum class NovelSurfaceTheme {
     WARM_SEPIA,
     DARK_INK,
     AMOLED_BLACK,
-    CUSTOM
+    CUSTOM,
 }
 
 @Serializable
@@ -83,7 +83,7 @@ enum class NovelFontFamily {
     SERIF,
     SANS,
     BENGALI,
-    MONO
+    MONO,
 }
 
 @Serializable
@@ -91,7 +91,7 @@ enum class ThemeMode {
     SYSTEM,
     LIGHT,
     DARK,
-    AMOLED
+    AMOLED,
 }
 
 @Serializable
@@ -101,13 +101,13 @@ enum class DownloadStatus {
     PAUSED,
     COMPLETED,
     FAILED,
-    CANCELLED
+    CANCELLED,
 }
 
 @Serializable
 enum class StorageBackend(val label: String) {
     INTERNAL("Internal App Storage"),
-    EXTERNAL_SAF("SD Card / External Folder (SAF)")
+    EXTERNAL_SAF("SD Card / External Folder (SAF)"),
 }
 
 @Serializable
@@ -116,7 +116,7 @@ data class StreamCandidate(
     val label: String,
     val quality: String = "Auto",
     val headersJson: String = "{}",
-    val isHls: Boolean = false
+    val isHls: Boolean = false,
 )
 
 @Serializable
@@ -134,7 +134,7 @@ data class AkariColorPalette(
     val iconColorArgb: Long,
     val borderColorArgb: Long,
     val highlightColorArgb: Long,
-    val selectionColorArgb: Long
+    val selectionColorArgb: Long,
 )
 
 @Serializable
@@ -143,7 +143,7 @@ data class ThemeCustomization(
     val presetId: String = "black_ebook",
     val accentColorArgb: Long = 0xFFD94436L,
     val secondaryColorArgb: Long = 0xFF4C73F0L,
-    val customPalette: AkariColorPalette? = null
+    val customPalette: AkariColorPalette? = null,
 )
 
 data class MangaPreferences(
@@ -157,7 +157,7 @@ data class MangaPreferences(
     val rotationDegrees: Int = 0,
     val keepScreenAwake: Boolean = true,
     val preloadPagesCount: Int = 3,
-    val diskCacheLimitMb: Int = 150
+    val diskCacheLimitMb: Int = 150,
 )
 
 data class NovelPreferences(
@@ -176,7 +176,7 @@ data class NovelPreferences(
     val autoScrollSpeedWpm: Int = 240,
     val tapToTurnPages: Boolean = true,
     val keepScreenAwake: Boolean = true,
-    val showReadingStats: Boolean = true
+    val showReadingStats: Boolean = true,
 )
 
 data class AnimePreferences(
@@ -192,13 +192,13 @@ data class AnimePreferences(
     val subtitleBgOpacity: Float = 0.72f,
     val subtitleBottomPaddingDp: Int = 48,
     val subtitleCharset: String = "UTF-8",
-    val pipEnabled: Boolean = true
+    val pipEnabled: Boolean = true,
 )
 
 data class DownloadPreferences(
     val maxConcurrentDownloads: Int = 2,
     val wifiOnly: Boolean = false,
-    val skipDuplicates: Boolean = true
+    val skipDuplicates: Boolean = true,
 )
 
 data class StoragePreferences(
@@ -207,7 +207,7 @@ data class StoragePreferences(
     val safDisplayName: String = "",
     val cacheCapMb: Int = 250,
     val largeDownloadWarningMb: Int = 150,
-    val cloudLibraryOriginUrl: String = ""
+    val cloudLibraryOriginUrl: String = "",
 )
 
 data class ReaderPreferences(
@@ -222,5 +222,5 @@ data class ReaderPreferences(
     val novel: NovelPreferences = NovelPreferences(),
     val anime: AnimePreferences = AnimePreferences(),
     val downloads: DownloadPreferences = DownloadPreferences(),
-    val storage: StoragePreferences = StoragePreferences()
+    val storage: StoragePreferences = StoragePreferences(),
 )

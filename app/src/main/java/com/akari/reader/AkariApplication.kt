@@ -31,21 +31,21 @@ class AkariApplication : Application(), ImageLoaderFactory {
     val storageManager: AkariStorageManager by lazy {
         AkariStorageManager(
             context = this,
-            dao = database.akariDao()
+            dao = database.akariDao(),
         )
     }
     val googleDriveManager: GoogleDriveManager by lazy {
         GoogleDriveManager(
             context = this,
             credentialStore = secureCredentialStore,
-            storageManager = storageManager
+            storageManager = storageManager,
         )
     }
     val mangaPageLoader: MangaPageLoader by lazy {
         MangaPageLoader(
             dao = database.akariDao(),
             discoveryClient = discoveryClient,
-            ecosystemBridge = ecosystemBridgeClient
+            ecosystemBridge = ecosystemBridgeClient,
         )
     }
     val downloadManager: AkariDownloadManager by lazy {
@@ -56,7 +56,7 @@ class AkariApplication : Application(), ImageLoaderFactory {
             discoveryClient = discoveryClient,
             chapterPagesFetcher = { chapter -> mangaPageLoader.getChapterPages(chapter) },
             downloadPrefsProvider = { preferencesRepository.downloadPreferences.first() },
-            storagePrefsProvider = { preferencesRepository.storagePreferences.first() }
+            storagePrefsProvider = { preferencesRepository.storagePreferences.first() },
         )
     }
     val repository: AkariRepository by lazy {
@@ -64,31 +64,31 @@ class AkariApplication : Application(), ImageLoaderFactory {
             dao = database.akariDao(),
             discoveryClient = discoveryClient,
             ecosystemBridge = ecosystemBridgeClient,
-            downloadManager = downloadManager
+            downloadManager = downloadManager,
         )
     }
     val backupManager: BackupManager by lazy {
         BackupManager(
             context = this,
             database = database,
-            preferencesRepository = preferencesRepository
+            preferencesRepository = preferencesRepository,
         )
     }
     val aiRouter: AiProviderRouter by lazy {
         AiProviderRouter(
             dao = database.akariDao(),
-            credentialStore = secureCredentialStore
+            credentialStore = secureCredentialStore,
         )
     }
     val dependencyResolver: com.akari.reader.core.ecosystem.DependencyResolver by lazy {
         com.akari.reader.core.ecosystem.DependencyResolver(
             context = this,
-            dao = database.akariDao()
+            dao = database.akariDao(),
         )
     }
     val universalRuntimeManager: com.akari.reader.core.ecosystem.UniversalRuntimeManager by lazy {
         com.akari.reader.core.ecosystem.UniversalRuntimeManager(
-            bridgeClient = ecosystemBridgeClient
+            bridgeClient = ecosystemBridgeClient,
         )
     }
     val universalExtensionManager: com.akari.reader.core.ecosystem.UniversalExtensionManager by lazy {
@@ -97,7 +97,7 @@ class AkariApplication : Application(), ImageLoaderFactory {
             dao = database.akariDao(),
             dependencyResolver = dependencyResolver,
             runtimeManager = universalRuntimeManager,
-            bridgeClient = ecosystemBridgeClient
+            bridgeClient = ecosystemBridgeClient,
         )
     }
 

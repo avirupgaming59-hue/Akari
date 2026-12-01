@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 enum class ExtensionPermission(val riskLabel: String) {
     NETWORK_HTTPS("HTTPS network requests to declared base URL"),
     READ_LOCAL_DOCUMENT("Read user-selected local files via Storage Access Framework"),
-    AI_TRANSLATION_BRIDGE("Send selected text or page excerpts to active AI provider")
+    AI_TRANSLATION_BRIDGE("Send selected text or page excerpts to active AI provider"),
 }
 
 @Serializable
@@ -20,12 +20,12 @@ data class ExtensionManifest(
     val baseUrl: String,
     val searchPath: String = "/search?q={query}",
     val permissions: List<ExtensionPermission> = listOf(ExtensionPermission.NETWORK_HTTPS),
-    val isAiGenerated: Boolean = false
+    val isAiGenerated: Boolean = false,
 )
 
 data class ExtensionValidationResult(
     val isValid: Boolean,
     val errors: List<String> = emptyList(),
     val warnings: List<String> = emptyList(),
-    val manifest: ExtensionManifest? = null
+    val manifest: ExtensionManifest? = null,
 )

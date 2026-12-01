@@ -42,7 +42,7 @@ class GoogleDriveManagerTest {
         credentialStore.saveDriveSession(
             accessToken = "drive_test_access_token_xyz",
             expiresAtEpochMs = System.currentTimeMillis() + 600_000L,
-            scopesCsv = GoogleDriveManager.SCOPE_DRIVE_FILE
+            scopesCsv = GoogleDriveManager.SCOPE_DRIVE_FILE,
         )
         storageManager = AkariStorageManager(context)
         driveManager = GoogleDriveManager(
@@ -51,7 +51,7 @@ class GoogleDriveManagerTest {
             storageManager = storageManager,
             driveApiBaseUrl = server.url("/drive/v3").toString().trimEnd('/'),
             driveUploadBaseUrl = server.url("/upload/drive/v3").toString().trimEnd('/'),
-            injectedClient = OkHttpClient()
+            injectedClient = OkHttpClient(),
         )
     }
 
@@ -75,8 +75,8 @@ class GoogleDriveManagerTest {
                         {"id":"file_1","name":"Vol1.epub","mimeType":"application/epub+zip","size":"2048","modifiedTime":"2026-11-29T01:00:00Z"}
                       ]
                     }
-                    """.trimIndent()
-                )
+                    """.trimIndent(),
+                ),
         )
 
         val result = driveManager.listFiles(folderId = "root", searchQuery = "Vol1")
@@ -99,12 +99,14 @@ class GoogleDriveManagerTest {
         server.enqueue(
             MockResponse()
                 .setResponseCode(200)
-                .setBody(samplePayload.decodeToString())
+                .setBody(samplePayload.decodeToString()),
         )
         server.enqueue(
             MockResponse()
                 .setResponseCode(200)
-                .setBody("""{"id":"backup_id_99","name":"akari_test.akarienc","mimeType":"application/octet-stream","size":"12"}""")
+                .setBody(
+                    """{"id":"backup_id_99","name":"akari_test.akarienc","mimeType":"application/octet-stream","size":"12"}""",
+                ),
         )
 
         val item = DriveFileItem(
@@ -113,7 +115,7 @@ class GoogleDriveManagerTest {
             mimeType = "text/plain",
             sizeBytes = samplePayload.size.toLong(),
             modifiedTime = "",
-            isFolder = false
+            isFolder = false,
         )
         val dlRes = driveManager.downloadFile(item, StoragePreferences())
         assertTrue(dlRes.isSuccess)

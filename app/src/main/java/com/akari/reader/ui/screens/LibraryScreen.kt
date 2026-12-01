@@ -83,7 +83,7 @@ fun LibraryScreen(
     onMediaClick: (String) -> Unit,
     onNavigateBrowse: () -> Unit,
     onImportLocalFile: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val strings = LocalAkariStrings.current
     val tokens = LocalAkariDesignTokens.current
@@ -104,9 +104,11 @@ fun LibraryScreen(
                 (selectedCategory == null || selectedCategory in cats) &&
                 (!favoritesOnly || item.isFavorite) &&
                 (!unreadOnly || item.unreadCount > 0) &&
-                (searchQuery.isBlank() ||
-                    item.title.contains(searchQuery, ignoreCase = true) ||
-                    item.author.contains(searchQuery, ignoreCase = true))
+                (
+                    searchQuery.isBlank() ||
+                        item.title.contains(searchQuery, ignoreCase = true) ||
+                        item.author.contains(searchQuery, ignoreCase = true)
+                    )
         }
         when (sortMode) {
             LibrarySort.LAST_READ -> base.sortedByDescending { it.lastReadAt }
@@ -120,19 +122,19 @@ fun LibraryScreen(
         modifier = modifier
             .fillMaxSize()
             .background(tokens.colors.appBackground)
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 16.dp),
     ) {
         Spacer(modifier = Modifier.height(12.dp))
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
                 text = strings.navLibrary,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = tokens.colors.textColor
+                color = tokens.colors.textColor,
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box {
@@ -146,23 +148,29 @@ fun LibraryScreen(
                                 onClick = {
                                     sortMode = sort
                                     showSortMenu = false
-                                }
+                                },
                             )
                         }
                     }
                 }
-                IconButton(onClick = { showManageCategories = true }, modifier = Modifier.testTag("library_categories_button")) {
-                    Icon(Icons.Filled.Category, contentDescription = "Manage categories", tint = tokens.colors.iconColor)
+                IconButton(onClick = {
+                    showManageCategories = true
+                }, modifier = Modifier.testTag("library_categories_button")) {
+                    Icon(
+                        Icons.Filled.Category,
+                        contentDescription = "Manage categories",
+                        tint = tokens.colors.iconColor,
+                    )
                 }
                 OutlinedButton(
                     onClick = onImportLocalFile,
                     shape = AkariDesignContract.SquareContainerShape,
-                    modifier = Modifier.testTag("library_import_button")
+                    modifier = Modifier.testTag("library_import_button"),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.FileOpen,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.size(4.dp))
                     Text(strings.importLocal)
@@ -188,21 +196,21 @@ fun LibraryScreen(
             shape = AkariDesignContract.SquareContainerShape,
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("library_search_input")
+                .testTag("library_search_input"),
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             item {
                 FilterChip(
                     selected = selectedType == null,
                     onClick = { selectedType = null },
                     label = { Text(strings.all) },
-                    modifier = Modifier.testTag("filter_all")
+                    modifier = Modifier.testTag("filter_all"),
                 )
             }
             item {
@@ -210,7 +218,7 @@ fun LibraryScreen(
                     selected = selectedType == MediaType.MANGA,
                     onClick = { selectedType = MediaType.MANGA },
                     label = { Text(strings.manga) },
-                    modifier = Modifier.testTag("filter_manga")
+                    modifier = Modifier.testTag("filter_manga"),
                 )
             }
             item {
@@ -218,7 +226,7 @@ fun LibraryScreen(
                     selected = selectedType == MediaType.NOVEL,
                     onClick = { selectedType = MediaType.NOVEL },
                     label = { Text(strings.novels) },
-                    modifier = Modifier.testTag("filter_novels")
+                    modifier = Modifier.testTag("filter_novels"),
                 )
             }
             item {
@@ -226,22 +234,24 @@ fun LibraryScreen(
                     selected = selectedType == MediaType.ANIME,
                     onClick = { selectedType = MediaType.ANIME },
                     label = { Text(strings.anime) },
-                    modifier = Modifier.testTag("filter_anime")
+                    modifier = Modifier.testTag("filter_anime"),
                 )
             }
             item {
                 FilterChip(
                     selected = favoritesOnly,
                     onClick = { favoritesOnly = !favoritesOnly },
-                    leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("Favorites") }
+                    leadingIcon = {
+                        Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    label = { Text("Favorites") },
                 )
             }
             item {
                 FilterChip(
                     selected = unreadOnly,
                     onClick = { unreadOnly = !unreadOnly },
-                    label = { Text("Unread") }
+                    label = { Text("Unread") },
                 )
             }
         }
@@ -252,18 +262,18 @@ fun LibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
+                    .horizontalScroll(rememberScrollState()),
             ) {
                 FilterChip(
                     selected = selectedCategory == null,
                     onClick = { selectedCategory = null },
-                    label = { Text("All Categories") }
+                    label = { Text("All Categories") },
                 )
                 categories.forEach { cat ->
                     FilterChip(
                         selected = selectedCategory == cat.name,
                         onClick = { selectedCategory = if (selectedCategory == cat.name) null else cat.name },
-                        label = { Text(cat.name) }
+                        label = { Text(cat.name) },
                     )
                 }
             }
@@ -278,7 +288,7 @@ fun LibraryScreen(
                 browseLabel = strings.browseSources,
                 importLabel = strings.importLocal,
                 onBrowse = onNavigateBrowse,
-                onImport = onImportLocalFile
+                onImport = onImportLocalFile,
             )
         } else {
             LazyVerticalGrid(
@@ -286,7 +296,7 @@ fun LibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 100.dp),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     AkariHeroBanner(totalCount = items.size)
@@ -294,7 +304,7 @@ fun LibraryScreen(
                 items(filtered, key = { it.id }) { item ->
                     MediaGridCard(
                         item = item,
-                        onClick = { onMediaClick(item.id) }
+                        onClick = { onMediaClick(item.id) },
                     )
                 }
             }
@@ -308,13 +318,16 @@ fun LibraryScreen(
             title = { Text("Library Categories") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         OutlinedTextField(
                             value = newCat,
                             onValueChange = { newCat = it },
                             label = { Text("Category Name") },
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                         IconButton(
                             onClick = {
@@ -322,7 +335,7 @@ fun LibraryScreen(
                                     onCreateCategory(newCat)
                                     newCat = ""
                                 }
-                            }
+                            },
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = "Create category")
                         }
@@ -331,7 +344,7 @@ fun LibraryScreen(
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(cat.name, style = MaterialTheme.typography.bodyLarge)
                             if (cat.name != "Default") {
@@ -347,7 +360,7 @@ fun LibraryScreen(
                 Button(onClick = { showManageCategories = false }) {
                     Text("Done")
                 }
-            }
+            },
         )
     }
 }
@@ -359,18 +372,18 @@ private fun AkariHeroBanner(totalCount: Int) {
         colors = akariCardColors(),
         border = akariCardBorder(),
         elevation = akariFlatElevation(),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(112.dp)
+                .height(112.dp),
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_akari_hero_1795873702535),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             )
             Box(
                 modifier = Modifier
@@ -379,26 +392,26 @@ private fun AkariHeroBanner(totalCount: Int) {
                         Brush.horizontalGradient(
                             0f to Color.Black.copy(alpha = 0.78f),
                             0.72f to Color.Black.copy(alpha = 0.35f),
-                            1f to Color.Transparent
-                        )
-                    )
+                            1f to Color.Transparent,
+                        ),
+                    ),
             )
             Column(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp)
+                    .padding(16.dp),
             ) {
                 Text(
                     text = "AKARI Sanctuary",
                     style = MaterialTheme.typography.titleLarge,
                     color = Color.White,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = "$totalCount saved titles",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.88f)
+                    color = Color.White.copy(alpha = 0.88f),
                 )
             }
         }
@@ -412,14 +425,14 @@ private fun LibraryEmptyState(
     browseLabel: String,
     importLabel: String,
     onBrowse: () -> Unit,
-    onImport: () -> Unit
+    onImport: () -> Unit,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 16.dp)
+            .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Image(
             painter = painterResource(id = R.drawable.img_empty_library_1795873702819),
@@ -428,26 +441,26 @@ private fun LibraryEmptyState(
             modifier = Modifier
                 .fillMaxWidth(0.75f)
                 .height(175.dp)
-                .clip(AkariDesignContract.SquareContainerShape)
+                .clip(AkariDesignContract.SquareContainerShape),
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = body,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 onClick = onBrowse,
-                modifier = Modifier.testTag("empty_browse_button")
+                modifier = Modifier.testTag("empty_browse_button"),
             ) {
                 Icon(Icons.Filled.Explore, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.size(6.dp))
@@ -455,7 +468,7 @@ private fun LibraryEmptyState(
             }
             OutlinedButton(
                 onClick = onImport,
-                modifier = Modifier.testTag("empty_import_button")
+                modifier = Modifier.testTag("empty_import_button"),
             ) {
                 Icon(Icons.Filled.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.size(6.dp))

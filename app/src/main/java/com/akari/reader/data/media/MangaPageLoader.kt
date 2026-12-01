@@ -12,7 +12,7 @@ import com.akari.reader.domain.MangaRepository
 class MangaPageLoader(
     private val dao: AkariDao,
     private val discoveryClient: MediaDiscoveryClient,
-    private val ecosystemBridge: EcosystemBridgeClient
+    private val ecosystemBridge: EcosystemBridgeClient,
 ) : MangaRepository {
 
     override suspend fun fetchChapters(media: MediaItemEntity): Result<List<ChapterEntity>> {

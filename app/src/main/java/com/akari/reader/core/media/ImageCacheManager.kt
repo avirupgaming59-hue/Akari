@@ -25,7 +25,7 @@ object ImageCacheManager {
 
     fun createMemorySafeImageLoader(
         context: Context,
-        diskCacheLimitMb: Int = DEFAULT_DISK_CACHE_MB
+        diskCacheLimitMb: Int = DEFAULT_DISK_CACHE_MB,
     ): ImageLoader {
         val appContext = context.applicationContext
         val clampedMb = diskCacheLimitMb.coerceIn(50, 2048).toLong()
@@ -73,7 +73,7 @@ object ImageCacheManager {
         context: Context,
         pageUrls: List<String>,
         currentIndex: Int,
-        lookaheadCount: Int = 2
+        lookaheadCount: Int = 2,
     ) = withContext(Dispatchers.IO) {
         if (pageUrls.isEmpty()) return@withContext
         val loader = Coil.imageLoader(context.applicationContext)
@@ -93,7 +93,7 @@ object ImageCacheManager {
     suspend fun loadSoftwareBitmapForOcr(
         context: Context,
         urlOrUri: String,
-        maxDimensionPx: Int = 1600
+        maxDimensionPx: Int = 1600,
     ): Bitmap? = withContext(Dispatchers.IO) {
         if (urlOrUri.isBlank()) return@withContext null
         val loader = Coil.imageLoader(context.applicationContext)
@@ -132,7 +132,13 @@ class BorderCropTransformation : Transformation {
 
         val topLeft = input.getPixel(0, 0)
         val bottomRight = input.getPixel(w - 1, h - 1)
-        val refColor = if (isMarginColor(topLeft)) topLeft else if (isMarginColor(bottomRight)) bottomRight else return input
+        val refColor = if (isMarginColor(topLeft)) {
+            topLeft
+        } else if (isMarginColor(bottomRight)) {
+            bottomRight
+        } else {
+            return input
+        }
 
         val stepX = (w / 32).coerceAtLeast(2)
         val stepY = (h / 32).coerceAtLeast(2)

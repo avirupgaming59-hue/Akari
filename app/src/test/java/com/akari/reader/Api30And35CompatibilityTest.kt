@@ -43,12 +43,12 @@ class Api30And35CompatibilityTest {
             sourceName = "Local Device",
             coverUrl = "",
             inLibrary = true,
-            unreadCount = 3
+            unreadCount = 3,
         )
 
         composeRule.setContent {
             AkariTheme(
-                customization = ThemeCustomization(themeMode = ThemeMode.DARK)
+                customization = ThemeCustomization(themeMode = ThemeMode.DARK),
             ) {
                 MediaGridCard(item = sampleItem, onClick = {})
             }
@@ -67,7 +67,7 @@ class Api30And35CompatibilityTest {
                     lastStatusMessage = "Ready",
                     onExportEncryptedBackup = { _, _ -> },
                     onRestoreEncryptedBackup = { _, _ -> },
-                    onBack = {}
+                    onBack = {},
                 )
             }
         }

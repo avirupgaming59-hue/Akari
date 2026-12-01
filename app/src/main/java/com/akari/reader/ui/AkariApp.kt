@@ -48,7 +48,6 @@ import com.akari.reader.ui.components.AkariNavigationBar
 import com.akari.reader.ui.components.AkariNavigationRail
 import com.akari.reader.ui.components.ExtensionReviewDialog
 import com.akari.reader.ui.components.FloatingAiOrbOverlay
-import com.akari.reader.ui.theme.LocalAkariDesignTokens
 import com.akari.reader.ui.navigation.AkariRoute
 import com.akari.reader.ui.screens.AiWorkspaceScreen
 import com.akari.reader.ui.screens.AnimePlayerScreen
@@ -71,6 +70,7 @@ import com.akari.reader.ui.screens.StorageManagerScreen
 import com.akari.reader.ui.screens.ThemeStudioScreen
 import com.akari.reader.ui.screens.UpdatesScreen
 import com.akari.reader.ui.theme.AkariTheme
+import com.akari.reader.ui.theme.LocalAkariDesignTokens
 import com.akari.reader.ui.viewmodel.AiWorkspaceViewModel
 import com.akari.reader.ui.viewmodel.MainViewModel
 import com.akari.reader.ui.viewmodel.ReaderViewModel
@@ -80,7 +80,7 @@ private data class TopLevelTab(
     val label: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
-    val tag: String
+    val tag: String,
 )
 
 @Composable
@@ -90,7 +90,7 @@ fun AkariApp(
     onRequestPiP: () -> Boolean = { false },
     mainViewModel: MainViewModel = viewModel(),
     readerViewModel: ReaderViewModel = viewModel(),
-    aiViewModel: AiWorkspaceViewModel = viewModel()
+    aiViewModel: AiWorkspaceViewModel = viewModel(),
 ) {
     val themeCustomization by mainViewModel.themeCustomization.collectAsStateWithLifecycle()
     val activeLang by mainViewModel.activeLanguageCode.collectAsStateWithLifecycle()
@@ -132,7 +132,7 @@ fun AkariApp(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
+        contract = ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         if (uri != null) {
             mainViewModel.importLocalFile(uri)
@@ -153,46 +153,48 @@ fun AkariApp(
                 localizedStrings.navLibrary,
                 Icons.Filled.CollectionsBookmark,
                 Icons.Outlined.CollectionsBookmark,
-                "nav_library"
+                "nav_library",
             ),
             TopLevelTab(
                 AkariRoute.Updates,
                 localizedStrings.navUpdates,
                 Icons.Filled.NewReleases,
                 Icons.Outlined.NewReleases,
-                "nav_updates"
+                "nav_updates",
             ),
             TopLevelTab(
                 AkariRoute.History,
                 localizedStrings.navHistory,
                 Icons.Filled.History,
                 Icons.Outlined.History,
-                "nav_history"
+                "nav_history",
             ),
             TopLevelTab(
                 AkariRoute.Browse,
                 localizedStrings.navBrowse,
                 Icons.Filled.Explore,
                 Icons.Outlined.Explore,
-                "nav_browse"
+                "nav_browse",
             ),
             TopLevelTab(
                 AkariRoute.More,
                 localizedStrings.navMore,
                 Icons.Filled.MoreHoriz,
                 Icons.Outlined.MoreHoriz,
-                "nav_more"
-            )
+                "nav_more",
+            ),
         )
     }
 
-    val showPrimaryNav = !isInPictureInPictureMode && (currentDest?.let { dest ->
-        dest.hasRoute<AkariRoute.Library>() ||
-            dest.hasRoute<AkariRoute.Updates>() ||
-            dest.hasRoute<AkariRoute.History>() ||
-            dest.hasRoute<AkariRoute.Browse>() ||
-            dest.hasRoute<AkariRoute.More>()
-    } ?: true)
+    val showPrimaryNav = !isInPictureInPictureMode && (
+        currentDest?.let { dest ->
+            dest.hasRoute<AkariRoute.Library>() ||
+                dest.hasRoute<AkariRoute.Updates>() ||
+                dest.hasRoute<AkariRoute.History>() ||
+                dest.hasRoute<AkariRoute.Browse>() ||
+                dest.hasRoute<AkariRoute.More>()
+        } ?: true
+        )
 
     val showFloatingOrb = !isInPictureInPictureMode &&
         floatingOrbEnabled &&
@@ -220,8 +222,8 @@ fun AkariApp(
                 "application/json",
                 "application/x-fictionbook+xml",
                 "application/octet-stream",
-                "video/*"
-            )
+                "video/*",
+            ),
         )
     }
 
@@ -243,7 +245,7 @@ fun AkariApp(
                             launchSingleTop = true
                             restoreState = true
                         }
-                    }
+                    },
                 )
             }
 
@@ -257,12 +259,12 @@ fun AkariApp(
                         if (showPrimaryNav && !useNavRail) {
                             AkariNavigationBar(tabs = navTabs)
                         }
-                    }
+                    },
                 ) { innerPadding ->
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding)
+                            .padding(innerPadding),
                     ) {
                         if (showPrimaryNav && useNavRail) {
                             AkariNavigationRail(tabs = navTabs)
@@ -271,7 +273,7 @@ fun AkariApp(
                         NavHost(
                             navController = navController,
                             startDestination = AkariRoute.Library,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         ) {
                             composable<AkariRoute.Library> {
                                 LibraryScreen(
@@ -281,13 +283,13 @@ fun AkariApp(
                                     onDeleteCategory = mainViewModel::deleteCategory,
                                     onMediaClick = { id -> navController.navigate(AkariRoute.MediaDetail(id)) },
                                     onNavigateBrowse = { navController.navigate(AkariRoute.Browse) },
-                                    onImportLocalFile = ::launchSafImport
+                                    onImportLocalFile = ::launchSafImport,
                                 )
                             }
                             composable<AkariRoute.Updates> {
                                 UpdatesScreen(
                                     updates = libraryUpdates,
-                                    onOpenMedia = { id -> navController.navigate(AkariRoute.MediaDetail(id)) }
+                                    onOpenMedia = { id -> navController.navigate(AkariRoute.MediaDetail(id)) },
                                 )
                             }
                             composable<AkariRoute.History> {
@@ -295,7 +297,7 @@ fun AkariApp(
                                     history = history,
                                     onResume = ::openChapter,
                                     onDeleteEntry = mainViewModel::deleteHistoryEntry,
-                                    onClearAll = mainViewModel::clearHistory
+                                    onClearAll = mainViewModel::clearHistory,
                                 )
                             }
                             composable<AkariRoute.Browse> {
@@ -309,7 +311,7 @@ fun AkariApp(
                                     onSearch = { mainViewModel.searchBrowse() },
                                     onMediaClick = { id -> navController.navigate(AkariRoute.MediaDetail(id)) },
                                     onImportLocalFile = ::launchSafImport,
-                                    onOpenExtensions = { navController.navigate(AkariRoute.Extensions) }
+                                    onOpenExtensions = { navController.navigate(AkariRoute.Extensions) },
                                 )
                             }
                             composable<AkariRoute.More> {
@@ -327,7 +329,7 @@ fun AkariApp(
                                     onOpenThemeStudio = { navController.navigate(AkariRoute.ThemeStudio) },
                                     onOpenLanguageManager = { navController.navigate(AkariRoute.LanguageManager) },
                                     onOpenBackupRestore = { navController.navigate(AkariRoute.BackupRestore) },
-                                    onOpenSettings = { navController.navigate(AkariRoute.CoreSettings) }
+                                    onOpenSettings = { navController.navigate(AkariRoute.CoreSettings) },
                                 )
                             }
                             composable<AkariRoute.MediaDetail> { backStackEntry ->
@@ -335,10 +337,12 @@ fun AkariApp(
                                 MediaDetailScreen(
                                     mediaId = route.mediaId,
                                     readerViewModel = readerViewModel,
-                                    availableCategories = libraryCategories.map { it.name }.ifEmpty { listOf("Default") },
+                                    availableCategories = libraryCategories.map {
+                                        it.name
+                                    }.ifEmpty { listOf("Default") },
                                     onBack = { navController.popBackStack() },
                                     onToggleLibrary = mainViewModel::toggleLibrary,
-                                    onOpenChapter = ::openChapter
+                                    onOpenChapter = ::openChapter,
                                 )
                             }
                             composable<AkariRoute.MangaReader> { backStackEntry ->
@@ -357,7 +361,7 @@ fun AkariApp(
                                                 inclusive = true
                                             }
                                         }
-                                    }
+                                    },
                                 )
                             }
                             composable<AkariRoute.NovelReader> { backStackEntry ->
@@ -378,7 +382,7 @@ fun AkariApp(
                                                 inclusive = true
                                             }
                                         }
-                                    }
+                                    },
                                 )
                             }
                             composable<AkariRoute.AnimePlayer> { backStackEntry ->
@@ -397,7 +401,7 @@ fun AkariApp(
                                                 inclusive = true
                                             }
                                         }
-                                    }
+                                    },
                                 )
                             }
                             composable<AkariRoute.Downloads> {
@@ -412,7 +416,7 @@ fun AkariApp(
                                     onBoostPriority = mainViewModel::setDownloadPriority,
                                     onDeleteTask = mainViewModel::deleteDownload,
                                     onClearCompleted = mainViewModel::clearCompletedDownloads,
-                                    onUpdateDownloadPrefs = mainViewModel::updateDownloadPreferences
+                                    onUpdateDownloadPrefs = mainViewModel::updateDownloadPreferences,
                                 )
                             }
                             composable<AkariRoute.Extensions> {
@@ -443,7 +447,7 @@ fun AkariApp(
                                         navController.navigate(AkariRoute.Browse)
                                     },
                                     onExportImmersionTsv = mainViewModel::exportImmersionTsv,
-                                    onDismissExportedTsv = mainViewModel::clearExportedTsv
+                                    onDismissExportedTsv = mainViewModel::clearExportedTsv,
                                 )
                             }
                             composable<AkariRoute.ExtensionDetail> { backStackEntry ->
@@ -472,14 +476,14 @@ fun AkariApp(
                                         }
                                         navController.navigate(AkariRoute.Browse)
                                     },
-                                    onUninstall = mainViewModel::uninstallUniversalExtension
+                                    onUninstall = mainViewModel::uninstallUniversalExtension,
                                 )
                             }
                             composable<AkariRoute.AiWorkspace> {
                                 AiWorkspaceScreen(
                                     aiViewModel = aiViewModel,
                                     onSubmitAuthoredExtension = mainViewModel::submitExtensionManifestForReview,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { navController.popBackStack() },
                                 )
                             }
                             composable<AkariRoute.ThemeStudio> {
@@ -490,7 +494,7 @@ fun AkariApp(
                                     onSetColors = mainViewModel::setThemeColors,
                                     onUpdateCustomPalette = mainViewModel::updateCustomColorPalette,
                                     onResetToDefault = mainViewModel::resetThemeToDefault,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { navController.popBackStack() },
                                 )
                             }
                             composable<AkariRoute.LanguageManager> {
@@ -500,7 +504,7 @@ fun AkariApp(
                                     onSelectLanguage = mainViewModel::setLanguageCode,
                                     onSaveCustomPack = mainViewModel::saveCustomLanguagePack,
                                     onDeleteCustomPack = mainViewModel::deleteCustomLanguagePack,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { navController.popBackStack() },
                                 )
                             }
                             composable<AkariRoute.CoreSettings> {
@@ -520,7 +524,7 @@ fun AkariApp(
                                     onOpenStorageManager = { navController.navigate(AkariRoute.StorageManager) },
                                     onOpenGoogleDrive = { navController.navigate(AkariRoute.GoogleDrive) },
                                     onOpenBackupRestore = { navController.navigate(AkariRoute.BackupRestore) },
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { navController.popBackStack() },
                                 )
                             }
                             composable<AkariRoute.BackupRestore> {
@@ -529,13 +533,13 @@ fun AkariApp(
                                     lastStatusMessage = backupStatus,
                                     onExportEncryptedBackup = mainViewModel::exportEncryptedBackup,
                                     onRestoreEncryptedBackup = mainViewModel::restoreEncryptedBackup,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { navController.popBackStack() },
                                 )
                             }
                             composable<AkariRoute.StorageManager> {
                                 StorageManagerScreen(
                                     mainViewModel = mainViewModel,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { navController.popBackStack() },
                                 )
                             }
                             composable<AkariRoute.GoogleDrive> {
@@ -546,13 +550,13 @@ fun AkariApp(
                                             navController.navigate(AkariRoute.AnimePlayer(mId, cId))
                                         }
                                     },
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { navController.popBackStack() },
                                 )
                             }
                             composable<AkariRoute.CloudLibraryWebView> {
                                 CloudLibraryWebViewScreen(
                                     mainViewModel = mainViewModel,
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { navController.popBackStack() },
                                 )
                             }
                         }
@@ -561,14 +565,14 @@ fun AkariApp(
 
                 FloatingAiOrbOverlay(
                     visible = showFloatingOrb,
-                    onOpenAiWorkspace = { navController.navigate(AkariRoute.AiWorkspace) }
+                    onOpenAiWorkspace = { navController.navigate(AkariRoute.AiWorkspace) },
                 )
 
                 pendingReview?.let { pending ->
                     ExtensionReviewDialog(
                         pending = pending,
                         onApprove = mainViewModel::confirmExtensionInstall,
-                        onDismiss = mainViewModel::dismissExtensionReview
+                        onDismiss = mainViewModel::dismissExtensionReview,
                     )
                 }
             }

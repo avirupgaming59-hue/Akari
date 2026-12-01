@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class UniversalRuntimeManager(
     private val bridgeClient: EcosystemBridgeClient,
-    private val maxResidentRuntimes: Int = 3
+    private val maxResidentRuntimes: Int = 3,
 ) {
     private val lock = Mutex()
     private val activeAdapters = object : LinkedHashMap<RuntimeKind, RuntimeAdapter>(8, 0.75f, true) {}
@@ -43,7 +43,7 @@ class UniversalRuntimeManager(
 
     suspend fun executeIsolated(
         extension: UniversalExtensionEntity,
-        input: RuntimeExecutionInput
+        input: RuntimeExecutionInput,
     ): Result<RuntimeExecutionOutput> {
         val kind = runCatching { RuntimeKind.valueOf(extension.runtimeKind) }
             .getOrDefault(RuntimeKind.HTTP_API_BRIDGE)
@@ -59,7 +59,12 @@ class UniversalRuntimeManager(
             res
         } catch (t: Throwable) {
             recoverRuntime(kind)
-            Result.failure(IllegalStateException("Recovered from runtime fault (${kind.label}): ${t.localizedMessage ?: "unknown"}", t))
+            Result.failure(
+                IllegalStateException(
+                    "Recovered from runtime fault (${kind.label}): ${t.localizedMessage ?: "unknown"}",
+                    t,
+                ),
+            )
         }
     }
 
@@ -74,7 +79,7 @@ class UniversalRuntimeManager(
                 runtimeKind = kind,
                 elapsedMs = 0L,
                 summary = "Runtime initialization failed",
-                error = err.localizedMessage
+                error = err.localizedMessage,
             )
         }
         return try {
@@ -87,7 +92,7 @@ class UniversalRuntimeManager(
                 runtimeKind = kind,
                 elapsedMs = 0L,
                 summary = "Crash recovered during verification",
-                error = t.localizedMessage ?: "Execution fault"
+                error = t.localizedMessage ?: "Execution fault",
             )
         }
     }
@@ -134,6 +139,7 @@ class UniversalRuntimeManager(
         RuntimeKind.WASM_INSPECTOR_BRIDGE -> WasmInspectorBridgeRuntimeAdapter()
         RuntimeKind.DART_BRIDGE,
         RuntimeKind.LUA_BRIDGE,
-        RuntimeKind.NATIVE_BINARY_UNSUPPORTED -> ExternalBridgeOrUnsupportedAdapter(kind)
+        RuntimeKind.NATIVE_BINARY_UNSUPPORTED,
+        -> ExternalBridgeOrUnsupportedAdapter(kind)
     }
 }

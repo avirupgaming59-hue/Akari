@@ -32,7 +32,10 @@ class EcosystemMatrixTest {
         val matrix = CompatibilityManager.buildVerificationMatrix()
         assertEquals(33, matrix.size)
         assertTrue(matrix.all { it.runtimeCapabilities.isNotEmpty() && it.nonExecutableSecurityReason.isNotBlank() })
-        val companion = matrix.filter { it.verificationCategory == EcosystemVerificationCategory.REQUIRES_COMPANION_SERVER }
+        val companion = matrix.filter {
+            it.verificationCategory ==
+                EcosystemVerificationCategory.REQUIRES_COMPANION_SERVER
+        }
             .map { it.descriptor.id }
             .toSet()
         assertEquals(setOf("suwayomi", "sumidoku", "moku"), companion)
@@ -47,7 +50,7 @@ class EcosystemMatrixTest {
             name = "Insecure Repo",
             mediaTypesCsv = "MANGA",
             endpointUrl = "http://insecure.example.org/index.min.json",
-            healthStatus = "HEALTHY"
+            healthStatus = "HEALTHY",
         )
         val unsafeReport = monitor.evaluateSource(unsafePublicHttp)
         assertFalse(unsafeReport.isHttpsOrLoopback)
@@ -59,7 +62,7 @@ class EcosystemMatrixTest {
             name = "Local Suwayomi",
             mediaTypesCsv = "MANGA",
             endpointUrl = "http://127.0.0.1:4567",
-            healthStatus = "HEALTHY"
+            healthStatus = "HEALTHY",
         )
         val localReport = monitor.evaluateSource(localSuwayomi)
         assertTrue(localReport.isHttpsOrLoopback)

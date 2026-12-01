@@ -5,7 +5,7 @@ import java.nio.charset.Charset
 data class SubtitleCue(
     val startMs: Long,
     val endMs: Long,
-    val text: String
+    val text: String,
 )
 
 object SubtitleParser {
@@ -38,7 +38,7 @@ object SubtitleParser {
     fun findActiveCueText(
         cues: List<SubtitleCue>,
         positionMs: Long,
-        offsetMs: Long = 0L
+        offsetMs: Long = 0L,
     ): String {
         if (cues.isEmpty()) return ""
         val effectivePos = positionMs - offsetMs
@@ -83,7 +83,7 @@ object SubtitleParser {
     private fun parseAss(content: String): List<SubtitleCue> {
         val cues = mutableListOf<SubtitleCue>()
         var formatFields: List<String> = listOf(
-            "Layer", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect", "Text"
+            "Layer", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect", "Text",
         )
         for (rawLine in content.lines()) {
             val line = rawLine.trim()
@@ -93,9 +93,12 @@ object SubtitleParser {
             } else if (line.startsWith("Dialogue:", ignoreCase = true)) {
                 val payload = line.substringAfter(":")
                 val parts = payload.split(",", limit = formatFields.size)
-                val startIdx = formatFields.indexOfFirst { it.equals("Start", ignoreCase = true) }.takeIf { it >= 0 } ?: 1
+                val startIdx =
+                    formatFields.indexOfFirst { it.equals("Start", ignoreCase = true) }.takeIf { it >= 0 } ?: 1
                 val endIdx = formatFields.indexOfFirst { it.equals("End", ignoreCase = true) }.takeIf { it >= 0 } ?: 2
-                val textIdx = formatFields.indexOfFirst { it.equals("Text", ignoreCase = true) }.takeIf { it >= 0 } ?: (parts.size - 1)
+                val textIdx =
+                    formatFields.indexOfFirst { it.equals("Text", ignoreCase = true) }.takeIf { it >= 0 }
+                        ?: (parts.size - 1)
                 if (parts.size > maxOf(startIdx, endIdx, textIdx)) {
                     val startMs = parseAssTimestampMs(parts[startIdx].trim()) ?: continue
                     val endMs = parseAssTimestampMs(parts[endIdx].trim()) ?: continue

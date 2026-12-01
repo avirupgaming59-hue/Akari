@@ -22,7 +22,7 @@ object GlossaryPromptBuilder {
         sourceText: String,
         targetLanguageLabel: String,
         style: TranslationStyle,
-        glossary: List<GlossaryEntryEntity>
+        glossary: List<GlossaryEntryEntity>,
     ): String {
         val relevantTerms = glossary.filter {
             sourceText.contains(it.sourceTerm, ignoreCase = true)
@@ -54,7 +54,7 @@ object GlossaryPromptBuilder {
 class AiProviderRouter(
     dao: AkariDao,
     credentialStore: SecureCredentialStore,
-    injectedHttpClient: OkHttpClient? = null
+    injectedHttpClient: OkHttpClient? = null,
 ) {
     private val httpClient = injectedHttpClient ?: OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -65,7 +65,7 @@ class AiProviderRouter(
     val registry = AiProviderRegistry(
         firebaseProvider = FirebaseAiProvider(),
         geminiProvider = GeminiProvider(httpClient, credentialStore),
-        customApiProvider = CustomApiProvider(httpClient, credentialStore)
+        customApiProvider = CustomApiProvider(httpClient, credentialStore),
     )
     val translationService = TranslationService(dao, modelRepository, registry)
     val ocrService = OcrService(dao, modelRepository, registry)
@@ -78,12 +78,12 @@ class AiProviderRouter(
     fun streamAssistantConversation(
         history: List<AiConversationTurn>,
         userPrompt: String,
-        attachment: AiChatAttachment? = null
+        attachment: AiChatAttachment? = null,
     ): Flow<String> {
         return assistantService.askConversation(
             history = history,
             userPrompt = userPrompt,
-            attachment = attachment
+            attachment = attachment,
         )
     }
 
@@ -92,21 +92,21 @@ class AiProviderRouter(
         targetLanguageCode: String,
         targetLanguageLabel: String,
         style: TranslationStyle,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
     ): Flow<String> {
         return translationService.translateText(
             sourceText = sourceText,
             targetLanguageCode = targetLanguageCode,
             targetLanguageLabel = targetLanguageLabel,
             style = style,
-            forceRefresh = forceRefresh
+            forceRefresh = forceRefresh,
         )
     }
 
     suspend fun translateMangaPage(
         bitmap: Bitmap,
         targetLanguageLabel: String,
-        style: TranslationStyle
+        style: TranslationStyle,
     ): String {
         return ocrService.recognizeAndTranslatePage(bitmap, targetLanguageLabel, style)
     }

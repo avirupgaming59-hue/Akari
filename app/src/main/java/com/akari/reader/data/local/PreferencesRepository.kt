@@ -111,13 +111,18 @@ class PreferencesRepository(private val context: Context) {
     val themeCustomization: Flow<ThemeCustomization> = context.akariDataStore.data.map { prefs ->
         val customPalette = prefs[Keys.CUSTOM_PALETTE_JSON]
             ?.takeIf { it.isNotBlank() }
-            ?.let { raw -> runCatching { themeJson.decodeFromString<com.akari.reader.core.model.AkariColorPalette>(raw) }.getOrNull() }
+            ?.let { raw ->
+                runCatching {
+                    themeJson.decodeFromString<com.akari.reader.core.model.AkariColorPalette>(raw)
+                }.getOrNull()
+            }
         ThemeCustomization(
-            themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.AMOLED,
+            themeMode =
+            prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.AMOLED,
             presetId = prefs[Keys.PRESET_ID] ?: "black_ebook",
             accentColorArgb = prefs[Keys.ACCENT_ARGB] ?: 0xFFD94436L,
             secondaryColorArgb = prefs[Keys.SECONDARY_ARGB] ?: 0xFF4C73F0L,
-            customPalette = customPalette
+            customPalette = customPalette,
         )
     }
 
@@ -135,8 +140,9 @@ class PreferencesRepository(private val context: Context) {
         val novelFontSize = prefs[Keys.NOVEL_FONT_SIZE] ?: 18f
         val novelLineHeight = prefs[Keys.NOVEL_LINE_HEIGHT] ?: 1.6f
         val novelMargin = prefs[Keys.NOVEL_MARGIN_DP] ?: 20
-        val novelFontFamily = prefs[Keys.NOVEL_FONT_FAMILY]?.let { runCatching { NovelFontFamily.valueOf(it) }.getOrNull() }
-            ?: NovelFontFamily.SERIF
+        val novelFontFamily =
+            prefs[Keys.NOVEL_FONT_FAMILY]?.let { runCatching { NovelFontFamily.valueOf(it) }.getOrNull() }
+                ?: NovelFontFamily.SERIF
         val novelJustify = prefs[Keys.NOVEL_JUSTIFY] ?: false
         val novelSurface = prefs[Keys.NOVEL_SURFACE]?.let { runCatching { NovelSurfaceTheme.valueOf(it) }.getOrNull() }
             ?: NovelSurfaceTheme.FOLLOW_APP
@@ -154,19 +160,22 @@ class PreferencesRepository(private val context: Context) {
                 scaleMode = prefs[Keys.MANGA_SCALE_MODE]?.let { runCatching { MangaScaleMode.valueOf(it) }.getOrNull() }
                     ?: MangaScaleMode.FIT_WIDTH,
                 customScaleFactor = (prefs[Keys.MANGA_CUSTOM_SCALE] ?: 1.0f).coerceIn(0.6f, 2.5f),
-                orientation = prefs[Keys.MANGA_ORIENTATION]?.let { runCatching { ReaderOrientation.valueOf(it) }.getOrNull() }
+                orientation =
+                prefs[Keys.MANGA_ORIENTATION]?.let { runCatching { ReaderOrientation.valueOf(it) }.getOrNull() }
                     ?: ReaderOrientation.SYSTEM,
-                tapZonePreset = prefs[Keys.MANGA_TAP_ZONE]?.let { runCatching { MangaTapZonePreset.valueOf(it) }.getOrNull() }
+                tapZonePreset =
+                prefs[Keys.MANGA_TAP_ZONE]?.let { runCatching { MangaTapZonePreset.valueOf(it) }.getOrNull() }
                     ?: MangaTapZonePreset.EDGES_NEXT_PREV,
                 pageTransitionAnimated = prefs[Keys.MANGA_TRANSITION_ANIM] ?: true,
                 borderCropEnabled = prefs[Keys.MANGA_BORDER_CROP] ?: false,
                 rotationDegrees = (prefs[Keys.MANGA_ROTATION_DEG] ?: 0) % 360,
                 keepScreenAwake = prefs[Keys.MANGA_KEEP_AWAKE] ?: true,
                 preloadPagesCount = (prefs[Keys.MANGA_PRELOAD_COUNT] ?: 3).coerceIn(1, 6),
-                diskCacheLimitMb = (prefs[Keys.MANGA_CACHE_LIMIT_MB] ?: 150).coerceIn(50, 1024)
+                diskCacheLimitMb = (prefs[Keys.MANGA_CACHE_LIMIT_MB] ?: 150).coerceIn(50, 1024),
             ),
             novel = NovelPreferences(
-                readingLayout = prefs[Keys.NOVEL_LAYOUT]?.let { runCatching { NovelReadingLayout.valueOf(it) }.getOrNull() }
+                readingLayout =
+                prefs[Keys.NOVEL_LAYOUT]?.let { runCatching { NovelReadingLayout.valueOf(it) }.getOrNull() }
                     ?: NovelReadingLayout.CONTINUOUS_SCROLL,
                 fontSizeSp = novelFontSize,
                 lineHeightMultiplier = novelLineHeight,
@@ -182,7 +191,7 @@ class PreferencesRepository(private val context: Context) {
                 autoScrollSpeedWpm = (prefs[Keys.NOVEL_AUTO_SCROLL_WPM] ?: 240).coerceIn(80, 600),
                 tapToTurnPages = prefs[Keys.NOVEL_TAP_TO_TURN] ?: true,
                 keepScreenAwake = prefs[Keys.NOVEL_KEEP_AWAKE] ?: true,
-                showReadingStats = prefs[Keys.NOVEL_SHOW_STATS] ?: true
+                showReadingStats = prefs[Keys.NOVEL_SHOW_STATS] ?: true,
             ),
             anime = AnimePreferences(
                 autoPlayNextEpisode = prefs[Keys.ANIME_AUTO_PLAY_NEXT] ?: true,
@@ -197,22 +206,23 @@ class PreferencesRepository(private val context: Context) {
                 subtitleBgOpacity = (prefs[Keys.ANIME_SUB_BG_OPACITY] ?: 0.72f).coerceIn(0f, 0.95f),
                 subtitleBottomPaddingDp = (prefs[Keys.ANIME_SUB_BOTTOM_DP] ?: 48).coerceIn(12, 120),
                 subtitleCharset = prefs[Keys.ANIME_SUB_CHARSET] ?: "UTF-8",
-                pipEnabled = prefs[Keys.ANIME_PIP_ENABLED] ?: true
+                pipEnabled = prefs[Keys.ANIME_PIP_ENABLED] ?: true,
             ),
             downloads = DownloadPreferences(
                 maxConcurrentDownloads = (prefs[Keys.DL_MAX_CONCURRENT] ?: 2).coerceIn(1, 4),
                 wifiOnly = prefs[Keys.DL_WIFI_ONLY] ?: false,
-                skipDuplicates = prefs[Keys.DL_SKIP_DUPLICATES] ?: true
+                skipDuplicates = prefs[Keys.DL_SKIP_DUPLICATES] ?: true,
             ),
             storage = StoragePreferences(
-                activeBackend = prefs[Keys.STORAGE_BACKEND]?.let { runCatching { StorageBackend.valueOf(it) }.getOrNull() }
+                activeBackend =
+                prefs[Keys.STORAGE_BACKEND]?.let { runCatching { StorageBackend.valueOf(it) }.getOrNull() }
                     ?: StorageBackend.INTERNAL,
                 safTreeUri = prefs[Keys.STORAGE_SD_TREE_URI] ?: "",
                 safDisplayName = prefs[Keys.STORAGE_SAF_DISPLAY_NAME] ?: "",
                 cacheCapMb = (prefs[Keys.STORAGE_CACHE_CAP_MB] ?: 250).coerceIn(50, 2048),
                 largeDownloadWarningMb = (prefs[Keys.STORAGE_LARGE_WARN_MB] ?: 150).coerceIn(25, 2000),
-                cloudLibraryOriginUrl = prefs[Keys.CLOUD_ORIGIN_URL] ?: ""
-            )
+                cloudLibraryOriginUrl = prefs[Keys.CLOUD_ORIGIN_URL] ?: "",
+            ),
         )
     }
 
@@ -251,11 +261,11 @@ class PreferencesRepository(private val context: Context) {
                     val updated = parsed.copy(
                         primaryAccentArgb = accentArgb,
                         secondaryAccentArgb = secondaryArgb,
-                        buttonBackgroundArgb = accentArgb
+                        buttonBackgroundArgb = accentArgb,
                     )
                     it[Keys.CUSTOM_PALETTE_JSON] = themeJson.encodeToString(
                         com.akari.reader.core.model.AkariColorPalette.serializer(),
-                        updated
+                        updated,
                     )
                 }
             }
@@ -265,7 +275,7 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setThemePreset(
         presetId: String,
         mode: ThemeMode,
-        palette: com.akari.reader.core.model.AkariColorPalette
+        palette: com.akari.reader.core.model.AkariColorPalette,
     ) {
         context.akariDataStore.edit {
             it[Keys.PRESET_ID] = presetId
@@ -274,7 +284,7 @@ class PreferencesRepository(private val context: Context) {
             it[Keys.SECONDARY_ARGB] = palette.secondaryAccentArgb
             it[Keys.CUSTOM_PALETTE_JSON] = themeJson.encodeToString(
                 com.akari.reader.core.model.AkariColorPalette.serializer(),
-                palette
+                palette,
             )
         }
     }
@@ -286,7 +296,7 @@ class PreferencesRepository(private val context: Context) {
             it[Keys.SECONDARY_ARGB] = palette.secondaryAccentArgb
             it[Keys.CUSTOM_PALETTE_JSON] = themeJson.encodeToString(
                 com.akari.reader.core.model.AkariColorPalette.serializer(),
-                palette
+                palette,
             )
         }
     }
@@ -470,7 +480,7 @@ class PreferencesRepository(private val context: Context) {
             animeSubSizeSp = rp.anime.subtitleFontSizeSp,
             dlMaxConcurrent = rp.downloads.maxConcurrentDownloads,
             dlWifiOnly = rp.downloads.wifiOnly,
-            cloudOriginUrl = rp.storage.cloudLibraryOriginUrl
+            cloudOriginUrl = rp.storage.cloudLibraryOriginUrl,
         )
     }
 
@@ -558,5 +568,5 @@ data class PreferencesBackupSnapshot(
     val animeSubSizeSp: Float = 17f,
     val dlMaxConcurrent: Int = 2,
     val dlWifiOnly: Boolean = false,
-    val cloudOriginUrl: String = ""
+    val cloudOriginUrl: String = "",
 )

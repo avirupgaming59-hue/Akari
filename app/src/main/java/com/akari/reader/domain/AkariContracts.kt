@@ -34,7 +34,7 @@ data class BackupSummary(
     val glossaryCount: Int,
     val translationMemoryCount: Int,
     val ecosystemSourceCount: Int,
-    val extensionCount: Int
+    val extensionCount: Int,
 )
 
 interface BackupRepository {
@@ -48,13 +48,13 @@ interface TranslationServiceContract {
         targetLanguageCode: String,
         targetLanguageLabel: String,
         style: TranslationStyle,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
     ): Flow<String>
 
     suspend fun lookupCachedTranslation(
         sourceText: String,
         targetLanguageCode: String,
-        style: TranslationStyle
+        style: TranslationStyle,
     ): String?
 }
 
@@ -62,6 +62,6 @@ interface OcrServiceContract {
     suspend fun recognizeAndTranslatePage(
         bitmap: Bitmap,
         targetLanguageLabel: String,
-        style: TranslationStyle
+        style: TranslationStyle,
     ): String
 }

@@ -107,7 +107,7 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
     fun runTextTranslation(
         sourceText: String = _translationInput.value,
         forReaderOverlay: Boolean = false,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
     ) {
         if (sourceText.isBlank()) return
         lastTranslateText = sourceText
@@ -125,7 +125,7 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                     targetLanguageCode = targetLanguage.value,
                     targetLanguageLabel = languageLabel(targetLanguage.value),
                     style = translationStyle.value,
-                    forceRefresh = forceRefresh
+                    forceRefresh = forceRefresh,
                 ).collect { accumulated ->
                     latest = accumulated
                     targetState.value = AiUiState.Streaming(accumulated)
@@ -139,7 +139,7 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                 Log.e(TAG, "Translation timed out")
                 targetState.value = AiUiState.Error(
                     "Translation timed out. Try a shorter excerpt or increase provider timeout.",
-                    canRetry = true
+                    canRetry = true,
                 )
             } catch (_: CancellationException) {
                 targetState.value = AiUiState.Idle
@@ -169,7 +169,7 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
             runTextTranslation(
                 sourceText = lastTranslateText,
                 forReaderOverlay = forReaderOverlay,
-                forceRefresh = true
+                forceRefresh = true,
             )
         }
     }
@@ -178,7 +178,7 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
         if (bitmap == null) {
             _readerOverlayState.value = AiUiState.Error(
                 "Unable to capture this manga page bitmap for OCR. Wait for the page to finish loading and try again.",
-                canRetry = false
+                canRetry = false,
             )
             return
         }
@@ -191,7 +191,7 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                 val translated = aiRouter.translateMangaPage(
                     bitmap = scaled,
                     targetLanguageLabel = languageLabel(targetLanguage.value),
-                    style = translationStyle.value
+                    style = translationStyle.value,
                 )
                 _readerOverlayState.value = AiUiState.Success(translated)
             } catch (e: TimeoutCancellationException) {
@@ -229,7 +229,11 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
             if (attachment != null) {
                 _pendingAttachment.value = attachment
             } else {
-                _chatState.value = AiUiState.Error("Could not read selected attachment (supports text/markdown/JSON <= 250KB or image <= 10MB).", canRetry = false)
+                _chatState.value =
+                    AiUiState.Error(
+                        "Could not read selected attachment (supports text/markdown/JSON <= 250KB or image <= 10MB).",
+                        canRetry = false,
+                    )
             }
         }
     }
@@ -260,8 +264,8 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                     text = effectivePrompt,
                     attachmentName = attachment?.name,
                     attachmentMime = attachment?.mimeType,
-                    providerLabel = activeProviderLabel
-                )
+                    providerLabel = activeProviderLabel,
+                ),
             )
             _chatState.value = AiUiState.Loading
             try {
@@ -269,7 +273,7 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                 aiRouter.streamAssistantConversation(
                     history = historyBeforeTurn,
                     userPrompt = effectivePrompt,
-                    attachment = attachment
+                    attachment = attachment,
                 ).collect { accumulated ->
                     latest = accumulated
                     _chatState.value = AiUiState.Streaming(accumulated)
@@ -280,8 +284,8 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                             id = UUID.randomUUID().toString(),
                             isUser = false,
                             text = latest,
-                            providerLabel = activeProviderLabel
-                        )
+                            providerLabel = activeProviderLabel,
+                        ),
                     )
                     _chatState.value = AiUiState.Idle
                 } else {
@@ -318,7 +322,7 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                 aiRouter.streamAssistantConversation(
                     history = historySnapshot.dropLast(1),
                     userPrompt = lastChatPrompt,
-                    attachment = lastChatAttachment
+                    attachment = lastChatAttachment,
                 ).collect { accumulated ->
                     latest = accumulated
                     _chatState.value = AiUiState.Streaming(accumulated)
@@ -329,8 +333,8 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                             id = UUID.randomUUID().toString(),
                             isUser = false,
                             text = latest,
-                            providerLabel = activeProviderLabel
-                        )
+                            providerLabel = activeProviderLabel,
+                        ),
                     )
                     _chatState.value = AiUiState.Idle
                 } else {
@@ -339,7 +343,11 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
             } catch (_: CancellationException) {
                 _chatState.value = AiUiState.Idle
             } catch (e: Exception) {
-                _chatState.value = AiUiState.Error(AiSecretSanitizer.redact(e.localizedMessage ?: "Assistant failed."), canRetry = true)
+                _chatState.value =
+                    AiUiState.Error(
+                        AiSecretSanitizer.redact(e.localizedMessage ?: "Assistant failed."),
+                        canRetry = true,
+                    )
             }
         }
     }
@@ -390,8 +398,8 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                     sourceTerm = sourceTerm.trim(),
                     targetTerm = targetTerm.trim(),
                     targetLanguage = targetLang,
-                    notes = notes.trim()
-                )
+                    notes = notes.trim(),
+                ),
             )
         }
     }
@@ -410,7 +418,7 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
         modelName: String,
         baseUrl: String,
         apiKey: String,
-        timeoutSeconds: Int = 60
+        timeoutSeconds: Int = 60,
     ) {
         if (displayName.isBlank() || modelName.isBlank()) return
         val id = "custom_${UUID.randomUUID().toString().take(8)}"
@@ -427,9 +435,9 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                     baseUrl = baseUrl.trim(),
                     timeoutSeconds = timeoutSeconds.coerceIn(15, 180),
                     isActive = true,
-                    isBuiltIn = false
+                    isBuiltIn = false,
                 ),
-                activate = true
+                activate = true,
             )
         }
     }
@@ -440,7 +448,7 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
         modelName: String,
         baseUrl: String,
         timeoutSeconds: Int,
-        newApiKey: String?
+        newApiKey: String?,
     ) {
         if (displayName.isBlank() || modelName.isBlank()) return
         viewModelScope.launch {
@@ -452,9 +460,9 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                     displayName = displayName.trim(),
                     modelName = modelName.trim(),
                     baseUrl = if (provider.isBuiltIn) provider.baseUrl else baseUrl.trim(),
-                    timeoutSeconds = timeoutSeconds.coerceIn(15, 180)
+                    timeoutSeconds = timeoutSeconds.coerceIn(15, 180),
                 ),
-                activate = provider.isActive
+                activate = provider.isActive,
             )
         }
     }
@@ -518,7 +526,7 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                 name = displayName,
                 mimeType = "image/jpeg",
                 imageBase64 = b64,
-                sizeBytes = rawBytes.size.toLong()
+                sizeBytes = rawBytes.size.toLong(),
             )
         } else {
             val rawBytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
@@ -528,7 +536,7 @@ class AiWorkspaceViewModel(application: Application) : AndroidViewModel(applicat
                 name = displayName,
                 mimeType = mime.ifBlank { "text/plain" },
                 textExcerpt = text.take(12_000),
-                sizeBytes = rawBytes.size.toLong()
+                sizeBytes = rawBytes.size.toLong(),
             )
         }
     }
