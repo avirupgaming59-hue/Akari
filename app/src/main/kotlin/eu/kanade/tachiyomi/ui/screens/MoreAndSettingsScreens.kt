@@ -105,21 +105,21 @@ fun MoreTab(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Tools & Ecosystem", style = MaterialTheme.typography.titleLarge)
+        Text("Tools & Settings", style = MaterialTheme.typography.titleLarge)
 
-        MoreNavCard("Ecosystem Manager (33 Ecosystems)", "Manga, Novel, Anime, JS, OPDS, WASM & Server adapters", Icons.Default.Public, "more_ecosystem", onOpenEcosystemManager)
-        MoreNavCard("Runtime Manager (8 Runtimes)", "Install, initialize, verify, or uninstall sandboxed engines", Icons.Default.Memory, "more_runtime", onOpenRuntimeManager)
-        MoreNavCard("Extension Manager & AI Builder", "Create, validate, and import .akari/.zip/.json packages", Icons.Default.Extension, "more_ext", onOpenExtensionBuilder)
-        MoreNavCard("Universal Browser & DOM", "Inspect web pages, Smart Reader & selectors", Icons.Default.Public, "more_browser", onOpenBrowser)
-        MoreNavCard("AI Workspace & Models", "Local ML Kit, Firebase Gemini & BYOK settings", Icons.Default.AutoAwesome, "more_ai", onOpenAiWorkspace)
-        MoreNavCard("Manga OCR & Glossary", "On-device bubble detection & translation memory", Icons.Default.Translate, "more_ocr", onOpenOcrStudio)
-        MoreNavCard("Downloads & Tracking", "Offline chapters, episodes & progress tracking", Icons.Default.Download, "more_downloads", onOpenDownloadsTracking)
-        MoreNavCard("Encrypted Backup & Sync", "AES-256-GCM .akaribk & optional PKCE sync", Icons.Default.Lock, "more_backup", onOpenBackupAndSync)
-        MoreNavCard("Cloud Runtime & Workers", "HTTPS worker probes & job logs", Icons.Default.CloudQueue, "more_cloud", onOpenCloudRuntime)
-        MoreNavCard("History & Bookmarks", "Reading history and saved chapters", Icons.Default.History, "more_history", onOpenHistoryBookmarks)
-        MoreNavCard("Privacy & Security Dashboard", "Consent gates, offline lock & Keystore vault", Icons.Default.Shield, "more_privacy", onOpenPrivacyDashboard)
-        MoreNavCard("AI Provider Settings", "Configure Gemini / Keystore BYOK endpoints", Icons.Default.Security, "more_ai_settings", onOpenAiSettings)
-        MoreNavCard("System Diagnostics", "Database, runtime health checks & vault telemetry", Icons.Default.Security, "more_diagnostics", onOpenDiagnostics)
+        MoreNavCard("Ecosystem Manager (33)", "Catalog, JS, OPDS & server adapters", Icons.Default.Public, "more_ecosystem", onOpenEcosystemManager)
+        MoreNavCard("Runtime Manager (8)", "Manage sandboxed runtime engines", Icons.Default.Memory, "more_runtime", onOpenRuntimeManager)
+        MoreNavCard("Extensions & AI Builder", "Build, validate & import packages", Icons.Default.Extension, "more_ext", onOpenExtensionBuilder)
+        MoreNavCard("Browser & DOM", "Web view, Reader & selectors", Icons.Default.Public, "more_browser", onOpenBrowser)
+        MoreNavCard("AI Workspace", "Local ML Kit, Gemini & BYOK", Icons.Default.AutoAwesome, "more_ai", onOpenAiWorkspace)
+        MoreNavCard("Manga OCR & Glossary", "Bubble OCR & translation glossary", Icons.Default.Translate, "more_ocr", onOpenOcrStudio)
+        MoreNavCard("Downloads & Tracking", "Offline media & reading progress", Icons.Default.Download, "more_downloads", onOpenDownloadsTracking)
+        MoreNavCard("Backup & Sync", "Encrypted .akaribk & PKCE sync", Icons.Default.Lock, "more_backup", onOpenBackupAndSync)
+        MoreNavCard("Cloud Runtime", "HTTPS worker endpoints & logs", Icons.Default.CloudQueue, "more_cloud", onOpenCloudRuntime)
+        MoreNavCard("History & Bookmarks", "Recent chapters & saved pages", Icons.Default.History, "more_history", onOpenHistoryBookmarks)
+        MoreNavCard("Privacy & Security", "Consent, offline lock & Keystore", Icons.Default.Shield, "more_privacy", onOpenPrivacyDashboard)
+        MoreNavCard("AI Providers", "Gemini & BYOK endpoint config", Icons.Default.Security, "more_ai_settings", onOpenAiSettings)
+        MoreNavCard("Diagnostics", "Database & runtime health checks", Icons.Default.Security, "more_diagnostics", onOpenDiagnostics)
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -230,13 +230,13 @@ private fun MoreNavCard(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).testTag(tag),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(icon, contentDescription = title, tint = MaterialTheme.colorScheme.primary)
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

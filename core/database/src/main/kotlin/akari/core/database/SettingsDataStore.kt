@@ -12,12 +12,19 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import akari.core.media.AkariThemePreset
 import akari.core.media.AuthMode
+import akari.core.media.MangaReaderOverride
+import akari.core.media.MangaReaderSettings
 import akari.core.media.ReadingDirection
 import akari.core.media.ThemeMode
+import akari.core.media.toCanonicalReadingMode
+import akari.core.media.toLegacyDirection
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 private val Context.akariDataStore: DataStore<Preferences> by preferencesDataStore(name = "akari_settings")
+private val settingsJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 data class AkariSettings(
     val themePreset: AkariThemePreset = AkariThemePreset.TOKYO_NIGHT,
@@ -44,6 +51,8 @@ data class AkariSettings(
     val biometricLockEnabled: Boolean = false,
     val aiRequestLimitPerSession: Int = 40,
     val aiTokensUsedTotal: Long = 0L,
+    val globalMangaSettings: MangaReaderSettings = MangaReaderSettings(),
+    val deviceMangaOverride: MangaReaderOverride = MangaReaderOverride(),
 )
 
 class SettingsRepository(private val context: Context) {
@@ -73,9 +82,20 @@ class SettingsRepository(private val context: Context) {
         val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock")
         val AI_REQUEST_LIMIT = intPreferencesKey("ai_request_limit")
         val AI_TOKENS_TOTAL = longPreferencesKey("ai_tokens_total")
+        val GLOBAL_MANGA_SETTINGS_JSON = stringPreferencesKey("global_manga_settings_json")
+        val DEVICE_MANGA_OVERRIDE_JSON = stringPreferencesKey("device_manga_override_json")
     }
 
     val settings: Flow<AkariSettings> = context.akariDataStore.data.map { prefs ->
+        val legacyDir = prefs[Keys.MANGA_DIR]?.let { runCatching { ReadingDirection.valueOf(it) }.getOrNull() }
+            ?: ReadingDirection.RTL
+        val globalManga = prefs[Keys.GLOBAL_MANGA_SETTINGS_JSON]?.let { raw ->
+            runCatching { settingsJson.decodeFromString<MangaReaderSettings>(raw).normalized() }.getOrNull()
+        } ?: MangaReaderSettings(readingMode = legacyDir.toCanonicalReadingMode())
+        val deviceOverride = prefs[Keys.DEVICE_MANGA_OVERRIDE_JSON]?.let { raw ->
+            runCatching { settingsJson.decodeFromString<MangaReaderOverride>(raw) }.getOrNull()
+        } ?: MangaReaderOverride()
+
         AkariSettings(
             themePreset = prefs[Keys.THEME_PRESET]?.let { runCatching { AkariThemePreset.valueOf(it) }.getOrNull() }
                 ?: AkariThemePreset.TOKYO_NIGHT,
@@ -86,8 +106,7 @@ class SettingsRepository(private val context: Context) {
             floatingHubVisible = prefs[Keys.HUB_VISIBLE] ?: true,
             hubOffsetX = prefs[Keys.HUB_X] ?: 0.85f,
             hubOffsetY = prefs[Keys.HUB_Y] ?: 0.78f,
-            defaultMangaDirection = prefs[Keys.MANGA_DIR]?.let { runCatching { ReadingDirection.valueOf(it) }.getOrNull() }
-                ?: ReadingDirection.RTL,
+            defaultMangaDirection = legacyDir,
             novelFontSizeSp = prefs[Keys.NOVEL_FONT_SP] ?: 18,
             novelLineHeightMultiplier = prefs[Keys.NOVEL_LINE_HEIGHT] ?: 1.55f,
             ocrOverlayEnabledByDefault = prefs[Keys.OCR_OVERLAY] ?: true,
@@ -105,6 +124,8 @@ class SettingsRepository(private val context: Context) {
             biometricLockEnabled = prefs[Keys.BIOMETRIC_LOCK] ?: false,
             aiRequestLimitPerSession = prefs[Keys.AI_REQUEST_LIMIT] ?: 40,
             aiTokensUsedTotal = prefs[Keys.AI_TOKENS_TOTAL] ?: 0L,
+            globalMangaSettings = globalManga,
+            deviceMangaOverride = deviceOverride,
         )
     }
 
@@ -139,7 +160,33 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setDefaultMangaDirection(direction: ReadingDirection) {
-        context.akariDataStore.edit { it[Keys.MANGA_DIR] = direction.name }
+        context.akariDataStore.edit { prefs ->
+            prefs[Keys.MANGA_DIR] = direction.name
+            val existing = prefs[Keys.GLOBAL_MANGA_SETTINGS_JSON]?.let { raw ->
+                runCatching { settingsJson.decodeFromString<MangaReaderSettings>(raw) }.getOrNull()
+            } ?: MangaReaderSettings()
+            prefs[Keys.GLOBAL_MANGA_SETTINGS_JSON] = settingsJson.encodeToString(
+                existing.copy(readingMode = direction.toCanonicalReadingMode()).normalized(),
+            )
+        }
+    }
+
+    suspend fun saveGlobalMangaSettings(settings: MangaReaderSettings) {
+        val normalized = settings.normalized()
+        context.akariDataStore.edit { prefs ->
+            prefs[Keys.GLOBAL_MANGA_SETTINGS_JSON] = settingsJson.encodeToString(normalized)
+            prefs[Keys.MANGA_DIR] = normalized.readingMode.toLegacyDirection().name
+        }
+    }
+
+    suspend fun saveDeviceMangaOverride(override: MangaReaderOverride) {
+        context.akariDataStore.edit { prefs ->
+            if (override.isEmpty()) {
+                prefs.remove(Keys.DEVICE_MANGA_OVERRIDE_JSON)
+            } else {
+                prefs[Keys.DEVICE_MANGA_OVERRIDE_JSON] = settingsJson.encodeToString(override)
+            }
+        }
     }
 
     suspend fun setCloudAiConsent(granted: Boolean) {
@@ -205,6 +252,12 @@ class SettingsRepository(private val context: Context) {
             it[Keys.NOVEL_LINE_HEIGHT] = settings.novelLineHeightMultiplier
             it[Keys.OCR_OVERLAY] = settings.ocrOverlayEnabledByDefault
             it[Keys.BACKUP_RETENTION] = settings.rollingBackupRetentionCount
+            it[Keys.GLOBAL_MANGA_SETTINGS_JSON] = settingsJson.encodeToString(settings.globalMangaSettings.normalized())
+            if (settings.deviceMangaOverride.isEmpty()) {
+                it.remove(Keys.DEVICE_MANGA_OVERRIDE_JSON)
+            } else {
+                it[Keys.DEVICE_MANGA_OVERRIDE_JSON] = settingsJson.encodeToString(settings.deviceMangaOverride)
+            }
         }
     }
 }

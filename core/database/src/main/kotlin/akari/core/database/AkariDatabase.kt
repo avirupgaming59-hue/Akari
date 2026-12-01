@@ -22,8 +22,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TranslationGlossaryEntity::class,
         CloudJobEntity::class,
         SyncCheckpointEntity::class,
+        MangaReaderOverrideEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AkariDatabase : RoomDatabase() {
@@ -38,6 +39,7 @@ abstract class AkariDatabase : RoomDatabase() {
     abstract fun glossaryDao(): GlossaryDao
     abstract fun cloudJobDao(): CloudJobDao
     abstract fun syncCheckpointDao(): SyncCheckpointDao
+    abstract fun mangaReaderOverrideDao(): MangaReaderOverrideDao
 
     companion object {
         private const val DB_NAME = "akari_local.db"
@@ -114,13 +116,29 @@ abstract class AkariDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS manga_reader_overrides (
+                        entryId TEXT NOT NULL PRIMARY KEY,
+                        overrideJson TEXT NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        FOREIGN KEY(entryId) REFERENCES library_entries(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_manga_reader_overrides_entryId ON manga_reader_overrides (entryId)")
+            }
+        }
+
         fun create(context: Context): AkariDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 AkariDatabase::class.java,
                 DB_NAME,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
 
         fun createInMemory(context: Context): AkariDatabase =

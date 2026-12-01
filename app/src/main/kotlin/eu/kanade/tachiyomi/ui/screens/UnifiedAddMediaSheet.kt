@@ -218,20 +218,19 @@ fun UnifiedAddMediaSheet(
         ) {
             Text(
                 text = "Add ${mediaType.name.lowercase().replaceFirstChar { it.uppercase() }}",
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
             )
 
-            // SECTION 1: INSTALLED EXTENSIONS FIRST
             Text(
-                text = "1. Browse Installed Extensions",
-                style = MaterialTheme.typography.titleMedium,
+                text = "1. Extensions",
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
 
             OutlinedTextField(
                 value = extQuery,
                 onValueChange = { extQuery = it },
-                placeholder = { Text("Search installed ${mediaType.name.lowercase()} sources…") },
+                placeholder = { Text("Search ${mediaType.name.lowercase()} sources…") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("unified_add_ext_search"),
@@ -254,7 +253,7 @@ fun UnifiedAddMediaSheet(
                 FilterChip(
                     selected = filterMode == ExtensionFilterMode.DISABLED_OR_ISSUES,
                     onClick = { filterMode = ExtensionFilterMode.DISABLED_OR_ISSUES },
-                    label = { Text("Disabled / Issues") },
+                    label = { Text("Issues") },
                 )
             }
 
@@ -265,8 +264,8 @@ fun UnifiedAddMediaSheet(
             if (filtered.isEmpty()) {
                 AkariEmptyState(
                     icon = Icons.Default.Extension,
-                    title = "No Compatible ${mediaType.name.lowercase().replaceFirstChar { it.uppercase() }} Extensions Installed",
-                    message = "Install extensions from Ecosystem Manager, build one with AI Extension Builder, or import an .akari/.zip/.json package below.",
+                    title = "No ${mediaType.name.lowercase().replaceFirstChar { it.uppercase() }} Extensions",
+                    message = "Install from Ecosystem Manager, build with AI, or import a package below.",
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -377,15 +376,15 @@ fun UnifiedAddMediaSheet(
 
             // SECTION 2: LOCAL MEDIA IMPORT (SAF)
             Text(
-                text = "2. Import Local ${mediaType.name.lowercase().replaceFirstChar { it.uppercase() }} from Device (SAF)",
-                style = MaterialTheme.typography.titleMedium,
+                text = "2. Local Files (SAF)",
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(
                 text = when (mediaType) {
-                    MediaType.MANGA -> "Supports .CBZ, .CBR, .ZIP, image folders, and individual image files."
-                    MediaType.NOVEL -> "Supports .EPUB, .TXT, .HTML, and local document folders."
-                    MediaType.ANIME -> "Supports locally stored .MP4, .MKV, .WEBM, and video folders."
+                    MediaType.MANGA -> ".CBZ, .CBR, .ZIP, folders, and images"
+                    MediaType.NOVEL -> ".EPUB, .TXT, .HTML, and folders"
+                    MediaType.ANIME -> ".MP4, .MKV, .WEBM, and folders"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

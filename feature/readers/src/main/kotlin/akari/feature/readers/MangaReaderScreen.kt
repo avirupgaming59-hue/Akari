@@ -1,39 +1,45 @@
 package akari.feature.readers
 
+import android.app.Activity
+import android.content.Context
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
 import android.net.Uri
-import androidx.compose.foundation.Image
+import android.os.Build
+import android.view.WindowManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.ViewCarousel
-import androidx.compose.material.icons.filled.ViewStream
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -42,11 +48,17 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,25 +67,40 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import akari.core.common.SafStorageHelper
 import akari.core.database.BookmarkRepository
 import akari.core.database.GlossaryRepository
 import akari.core.database.LibraryRepository
+import akari.core.database.MangaReaderSettingsRepository
+import akari.core.database.MangaScopedSettingsState
 import akari.core.database.ReadingProgressRepository
 import akari.core.media.ChapterOrEpisode
 import akari.core.media.LibraryEntry
+import akari.core.media.MangaNavigationMethod
+import akari.core.media.MangaOrientationLock
+import akari.core.media.MangaPageTransition
+import akari.core.media.MangaReaderCategory
+import akari.core.media.MangaReaderSettings
+import akari.core.media.MangaReaderSettingsScope
+import akari.core.media.MangaReadingMode
+import akari.core.media.MangaTapAction
 import akari.core.media.ReadingDirection
+import akari.core.media.isVerticalScrollMode
 import akari.feature.aicore.AIExecutionEngine
 import akari.feature.aicore.AIRequest
 import akari.feature.aicore.AIStreamEvent
@@ -82,14 +109,10 @@ import akari.feature.mangaocr.MangaOcrEngine
 import akari.feature.mangaocr.OcrRegionResult
 import akari.feature.mangaocr.OcrScriptMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-
-private sealed interface MangaPageSource {
-    data class ZipEntry(val archiveUri: Uri, val entryName: String) : MangaPageSource
-    data class BuiltInPage(val pageNumber: Int, val totalPages: Int, val seriesTitle: String, val chapterTitle: String) : MangaPageSource
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,144 +122,208 @@ fun MangaReaderScreen(
     libraryRepository: LibraryRepository,
     progressRepository: ReadingProgressRepository,
     bookmarkRepository: BookmarkRepository,
+    mangaSettingsRepository: MangaReaderSettingsRepository,
+    pageCacheManager: MangaPageCacheManager,
     ocrEngine: MangaOcrEngine,
     aiEngine: AIExecutionEngine,
     glossaryRepository: GlossaryRepository,
     initialDirection: ReadingDirection,
+    safLibraryTreeUri: String = "",
     onNavigateBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
+    val scopedState by mangaSettingsRepository.observeEffectiveSettings(entryId)
+        .collectAsStateWithLifecycle(initialValue = MangaScopedSettingsState())
+    val settings = scopedState.resolved
+
+    var activeChapterId by remember(chapterId) { mutableStateOf(chapterId) }
     var entry by remember { mutableStateOf<LibraryEntry?>(null) }
-    var chapter by remember { mutableStateOf<ChapterOrEpisode?>(null) }
-    var pages by remember { mutableStateOf<List<MangaPageSource>>(emptyList()) }
-    var direction by remember { mutableStateOf(initialDirection) }
+    var allChapters by remember { mutableStateOf<List<ChapterOrEpisode>>(emptyList()) }
+    var chapterBundles by remember { mutableStateOf<List<ChapterLoadBundle>>(emptyList()) }
+    var currentPageInChapter by remember { mutableIntStateOf(0) }
+    var activeChapterPageCount by remember { mutableIntStateOf(0) }
+    var isBookmarked by remember { mutableStateOf(false) }
+
     var showChrome by remember { mutableStateOf(true) }
+    var showSettingsDrawer by remember { mutableStateOf(false) }
+    var drawerCategory by remember { mutableStateOf(MangaReaderCategory.READING_MODES) }
+    var drawerScope by remember { mutableStateOf(MangaReaderSettingsScope.MANGA) }
+    var pageActionBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var currentVisibleBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var pendingTransitionChapter by remember { mutableStateOf<ChapterOrEpisode?>(null) }
+    var reloadNonce by remember { mutableIntStateOf(0) }
+
     var ocrOverlayActive by remember { mutableStateOf(false) }
     var ocrRegions by remember { mutableStateOf<List<OcrRegionResult>>(emptyList()) }
     var ocrStatus by remember { mutableStateOf<String?>(null) }
-    var currentPageIndex by remember { mutableIntStateOf(0) }
-    var isBookmarked by remember { mutableStateOf(false) }
+
+    val einkInfo = remember { EInkHardwareDetector.detect() }
+    val decodePolicy = remember(settings.memoryProfile, settings.preloadCount, settings.useRgb565WhenSafe) {
+        AdaptiveMemoryBudget.compute(
+            context = context,
+            profile = settings.memoryProfile,
+            requestedPreload = settings.preloadCount,
+            useRgb565WhenSafe = settings.useRgb565WhenSafe,
+        )
+    }
+    LaunchedEffect(decodePolicy, settings.autoClearCacheOnLowMemory) {
+        pageCacheManager.updateBudget(decodePolicy.cacheBudgetKb, settings.autoClearCacheOnLowMemory)
+    }
 
     val surfaceArgb = MaterialTheme.colorScheme.surfaceContainerHigh.toArgb()
     val accentArgb = MaterialTheme.colorScheme.primary.toArgb()
     val textArgb = MaterialTheme.colorScheme.onSurface.toArgb()
     val mutedArgb = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
 
-    LaunchedEffect(entryId, chapterId) {
-        val loadedEntry = libraryRepository.getById(entryId)
-        val loadedChapter = progressRepository.getChapter(chapterId)
-        entry = loadedEntry
-        chapter = loadedChapter
-        isBookmarked = loadedChapter?.isBookmarked ?: false
-        currentPageIndex = loadedChapter?.lastPageIndex?.coerceAtLeast(0) ?: 0
+    // System UI, Keep Screen On, Brightness, Orientation, and Display Cutout side-effects
+    val activity = context as? Activity
+    DisposableEffect(
+        activity,
+        settings.keepScreenOn,
+        settings.fullscreenMode,
+        showChrome,
+        settings.drawInDisplayCutout,
+        settings.orientationLock,
+        settings.customBrightnessEnabled,
+        settings.customBrightnessLevel,
+    ) {
+        val window = activity?.window
+        if (window != null) {
+            if (settings.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val safUriStr = loadedChapter?.localSafUri ?: loadedEntry?.localSafUri
-        val loadedPages: List<MangaPageSource> = withContext(Dispatchers.IO) {
-            if (!safUriStr.isNullOrBlank()) {
-                val uri = Uri.parse(safUriStr)
-                val entries = runCatching { SafStorageHelper.listZipImageEntries(context, uri) }.getOrDefault(emptyList())
-                if (entries.isNotEmpty()) {
-                    entries.map { MangaPageSource.ZipEntry(uri, it) }
+            val lp = window.attributes
+            lp.screenBrightness = if (settings.customBrightnessEnabled) settings.customBrightnessLevel else -1f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                lp.layoutInDisplayCutoutMode = if (settings.drawInDisplayCutout) {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 } else {
-                    emptyList()
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
                 }
+            }
+            window.attributes = lp
+
+            val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+            insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (settings.fullscreenMode && !showChrome) {
+                insetsController.hide(WindowInsetsCompat.Type.systemBars())
             } else {
-                emptyList()
+                insetsController.show(WindowInsetsCompat.Type.systemBars())
             }
         }
-        pages = if (loadedPages.isNotEmpty()) {
-            loadedPages
-        } else {
-            val total = (loadedChapter?.totalPages ?: 0).takeIf { it > 0 } ?: 8
-            (1..total).map { num ->
-                MangaPageSource.BuiltInPage(
-                    pageNumber = num,
-                    totalPages = total,
-                    seriesTitle = loadedEntry?.title ?: "Manga",
-                    chapterTitle = loadedChapter?.title ?: "Chapter",
+        activity?.requestedOrientation = when (settings.orientationLock) {
+            MangaOrientationLock.FREE -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            MangaOrientationLock.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            MangaOrientationLock.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            MangaOrientationLock.LOCKED_CURRENT -> ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        }
+        onDispose {
+            val w = activity?.window ?: return@onDispose
+            w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val lp = w.attributes
+            lp.screenBrightness = -1f
+            w.attributes = lp
+            WindowCompat.getInsetsController(w, w.decorView).show(WindowInsetsCompat.Type.systemBars())
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    // Load library entry + chapter bundles ONLY when entry/chapter/reloadNonce changes — never on settings tweak!
+    LaunchedEffect(entryId, activeChapterId, reloadNonce) {
+        val loadedEntry = libraryRepository.getById(entryId)
+        val observedChapters = progressRepository.observeChapters(entryId).firstOrNull().orEmpty()
+        val currentCh = progressRepository.getChapter(activeChapterId)
+            ?: observedChapters.firstOrNull { it.id == activeChapterId }
+        entry = loadedEntry
+        allChapters = if (observedChapters.isNotEmpty()) observedChapters else listOfNotNull(currentCh)
+        isBookmarked = currentCh?.isBookmarked ?: false
+        currentPageInChapter = currentCh?.lastPageIndex?.coerceAtLeast(0) ?: 0
+
+        val eligibleChapters = MangaDisplayLayoutBuilder.filterChaptersForContinuity(
+            chapters = allChapters,
+            activeChapterId = activeChapterId,
+            skipReadChapters = settings.skipReadChapters,
+            skipFilteredChapters = settings.skipFilteredChapters,
+            skipDuplicateChapters = settings.skipDuplicateChapters,
+        )
+        val activeIdx = eligibleChapters.indexOfFirst { it.id == activeChapterId }.coerceAtLeast(0)
+        // Load active chapter + nearby chapters cleanly for instant continuity & waterfall
+        val sliceChapters = eligibleChapters.subList(activeIdx, eligibleChapters.size)
+        val loadedBundles = withContext(Dispatchers.IO) {
+            sliceChapters.map { ch ->
+                ChapterLoadBundle(
+                    chapter = ch,
+                    pages = resolveChapterPages(context, loadedEntry, ch),
                 )
             }
         }
-        if (currentPageIndex >= pages.size) currentPageIndex = 0
+        chapterBundles = loadedBundles
+        val activeBundle = loadedBundles.firstOrNull { it.chapter.id == activeChapterId } ?: loadedBundles.firstOrNull()
+        activeChapterPageCount = activeBundle?.pages?.size ?: 0
+        if (currentPageInChapter >= activeChapterPageCount) currentPageInChapter = 0
     }
 
-    fun persistPage(index: Int) {
+    val activeChapter by remember(allChapters, activeChapterId) {
+        derivedStateOf { allChapters.firstOrNull { it.id == activeChapterId } }
+    }
+
+    fun persistProgress(ch: ChapterOrEpisode, pageIdx: Int, totalPages: Int) {
         val e = entry ?: return
-        val c = chapter ?: return
-        val reachedEnd = pages.isNotEmpty() && index >= pages.lastIndex
+        val reachedEnd = totalPages > 0 && pageIdx >= totalPages - 1
         scope.launch {
             progressRepository.saveProgressAndRecordHistory(
                 entry = e,
-                chapterId = c.id,
-                chapterTitle = c.title,
-                pageIndex = index,
-                isRead = c.isRead || reachedEnd,
+                chapterId = ch.id,
+                chapterTitle = ch.title,
+                pageIndex = pageIdx,
+                isRead = ch.isRead || reachedEnd,
             )
         }
     }
 
-    suspend fun decodePageBitmap(source: MangaPageSource): Bitmap? = withContext(Dispatchers.IO) {
-        when (source) {
-            is MangaPageSource.ZipEntry -> {
-                val bytes = SafStorageHelper.readZipEntryBytes(context, source.archiveUri, source.entryName) ?: return@withContext null
-                val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.let { ocrEngine.prepareBoundedBitmap(it) }
-            }
-            is MangaPageSource.BuiltInPage -> {
-                val bmp = Bitmap.createBitmap(900, 1300, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(bmp)
-                canvas.drawColor(surfaceArgb)
-                val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = accentArgb
-                    style = Paint.Style.STROKE
-                    strokeWidth = 6f
-                }
-                canvas.drawRoundRect(RectF(36f, 36f, 864f, 1264f), 28f, 28f, borderPaint)
-                val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = textArgb
-                    textSize = 42f
-                }
-                val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = mutedArgb
-                    textSize = 30f
-                }
-                canvas.drawText(source.seriesTitle.take(28), 72f, 140f, titlePaint)
-                canvas.drawText("${source.chapterTitle} — Page ${source.pageNumber}/${source.totalPages}", 72f, 200f, bodyPaint)
-                canvas.drawRoundRect(RectF(84f, 260f, 816f, 640f), 18f, 18f, borderPaint)
-                canvas.drawRoundRect(RectF(84f, 680f, 440f, 1180f), 18f, 18f, borderPaint)
-                canvas.drawRoundRect(RectF(470f, 680f, 816f, 1180f), 18f, 18f, borderPaint)
-                canvas.drawText("Panel ${source.pageNumber}.1 — Tap for controls", 114f, 450f, bodyPaint)
-                canvas.drawText("Import .CBZ via SAF", 110f, 920f, bodyPaint)
-                canvas.drawText("for full comic pages", 495f, 920f, bodyPaint)
-                bmp
-            }
+    fun trySwitchToChapter(nextChapter: ChapterOrEpisode) {
+        if (settings.chapterTransitionPrompt) {
+            pendingTransitionChapter = nextChapter
+        } else {
+            activeChapterId = nextChapter.id
         }
     }
 
-    fun runOcrOnPage(pageIdx: Int) {
-        val src = pages.getOrNull(pageIdx) ?: return
+    fun runOcrOnCurrentPage(item: MangaDisplayItem?) {
+        val src = when (item) {
+            is MangaDisplayItem.SinglePage -> item.item.source
+            is MangaDisplayItem.DoublePageSpread -> item.leftItem.source
+            else -> null
+        } ?: return
         scope.launch {
-            ocrStatus = "Running on-device ML Kit OCR…"
-            val bmp = decodePageBitmap(src) ?: return@launch
+            ocrStatus = "Running OCR…"
+            val bitmaps = loadProcessedBitmapsForPage(
+                context = context,
+                source = src,
+                settings = settings,
+                policy = decodePolicy,
+                cacheManager = pageCacheManager,
+                surfaceArgb = surfaceArgb,
+                accentArgb = accentArgb,
+                textArgb = textArgb,
+                mutedArgb = mutedArgb,
+            )
+            val bmp = bitmaps.firstOrNull() ?: return@launch
             runCatching {
                 val detected = ocrEngine.recognizeRegions(
                     bitmap = bmp,
                     scriptMode = OcrScriptMode.JAPANESE,
-                    rightToLeftReadingOrder = direction == ReadingDirection.RTL,
+                    rightToLeftReadingOrder = settings.readingMode == MangaReadingMode.RTL,
                 )
                 val enriched = detected.map { r ->
                     val cached = glossaryRepository.lookup(r.originalText, "English")
                     if (cached != null) r.copy(translatedText = cached.translatedText, fromGlossary = true) else r
                 }
                 ocrRegions = enriched
-                ocrStatus = if (enriched.isEmpty()) {
-                    "No text bubbles detected on page ${pageIdx + 1}."
-                } else {
-                    "OCR ready: ${enriched.size} regions."
-                }
+                ocrStatus = if (enriched.isEmpty()) "No text detected." else "OCR: ${enriched.size} regions"
                 if (enriched.isNotEmpty()) {
                     val prompt = "Translate concisely to English:\n" + enriched.joinToString("\n") { "${it.id}: ${it.originalText}" }
                     aiEngine.execute(AIRequest(AITaskType.OCR_TRANSLATION, prompt)).collect { ev ->
@@ -250,222 +337,651 @@ fun MangaReaderScreen(
                         }
                     }
                 }
-            }.onFailure { err ->
-                ocrStatus = "OCR error: ${err.localizedMessage}"
+            }.onFailure { ocrStatus = "OCR failed: ${it.localizedMessage}" }
+        }
+    }
+
+    val bgColor = rememberReaderBackgroundColor(settings.backgroundPreset)
+    val pageColorFilter = remember(settings.grayscaleFilter, settings.invertPageColors, settings.highContrastDisplay) {
+        MangaImagePipeline.buildPageColorFilter(
+            grayscale = settings.grayscaleFilter,
+            invertColors = settings.invertPageColors,
+            highContrast = settings.highContrastDisplay,
+        )
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bgColor),
+    ) {
+        val viewportWidthDp = maxWidth.value.roundToInt().coerceAtLeast(320)
+
+        val displayBundles by remember(chapterBundles, settings.readingMode, activeChapterId) {
+            derivedStateOf {
+                if (settings.readingMode == MangaReadingMode.WATERFALL) {
+                    chapterBundles
+                } else {
+                    chapterBundles.filter { it.chapter.id == activeChapterId }
+                        .ifEmpty { chapterBundles.take(1) }
+                }
+            }
+        }
+
+        val displayItems by remember(
+            displayBundles,
+            settings.readingMode,
+            settings.pageLayout,
+            settings.invertDoublePages,
+            settings.shiftDoublePageOffset,
+            settings.isolateChapterBoundaryPages,
+            viewportWidthDp,
+        ) {
+            derivedStateOf {
+                MangaDisplayLayoutBuilder.buildDisplayItems(
+                    bundles = displayBundles,
+                    settings = settings,
+                    viewportWidthDp = viewportWidthDp,
+                    includeWaterfallDividers = settings.readingMode == MangaReadingMode.WATERFALL,
+                )
+            }
+        }
+
+        // Map currentChapter + currentPageInChapter cleanly to active display item index without resetting progress
+        val initialMappedIdx = remember(displayItems.size, activeChapterId, currentPageInChapter) {
+            val found = displayItems.indexOfFirst { item ->
+                item.primaryChapter.id == activeChapterId && item.primaryPageIndex >= currentPageInChapter
+            }
+            if (found >= 0) found else 0
+        }
+
+        var currentDisplayIndex by remember(displayItems.size) {
+            mutableIntStateOf(initialMappedIdx.coerceIn(0, (displayItems.size - 1).coerceAtLeast(0)))
+        }
+
+        val pagerState = rememberPagerState(
+            initialPage = currentDisplayIndex,
+            pageCount = { displayItems.size.coerceAtLeast(1) },
+        )
+        val verticalListState = rememberLazyListState(initialFirstVisibleItemIndex = currentDisplayIndex)
+
+        LaunchedEffect(currentDisplayIndex) {
+            if (!settings.readingMode.isVerticalScrollMode() && displayItems.isNotEmpty()) {
+                val safe = currentDisplayIndex.coerceIn(0, displayItems.lastIndex)
+                if (pagerState.currentPage != safe) {
+                    if (settings.pageTransitionAnimation == MangaPageTransition.NONE || settings.reducedAnimations || settings.staticPageRender) {
+                        pagerState.scrollToPage(safe)
+                    } else {
+                        pagerState.animateScrollToPage(safe)
+                    }
+                }
+            }
+        }
+
+        LaunchedEffect(pagerState.currentPage, displayItems) {
+            if (!settings.readingMode.isVerticalScrollMode() && displayItems.isNotEmpty()) {
+                val item = displayItems.getOrNull(pagerState.currentPage) ?: return@LaunchedEffect
+                currentDisplayIndex = pagerState.currentPage
+                activeChapterId = item.primaryChapter.id
+                currentPageInChapter = item.primaryPageIndex
+                isBookmarked = item.primaryChapter.isBookmarked
+                persistProgress(item.primaryChapter, item.primaryPageIndex, activeChapterPageCount)
+                if (ocrOverlayActive) runOcrOnCurrentPage(item)
+
+                // Preload ahead according to adaptive memory policy
+                val prefetchEnd = (pagerState.currentPage + decodePolicy.effectivePreloadCount).coerceAtMost(displayItems.lastIndex)
+                for (p in (pagerState.currentPage + 1)..prefetchEnd) {
+                    val src = (displayItems.getOrNull(p) as? MangaDisplayItem.SinglePage)?.item?.source ?: continue
+                    scope.launch {
+                        loadProcessedBitmapsForPage(
+                            context, src, settings, decodePolicy, pageCacheManager,
+                            surfaceArgb, accentArgb, textArgb, mutedArgb,
+                        )
+                    }
+                }
+            }
+        }
+
+        LaunchedEffect(verticalListState.firstVisibleItemIndex, displayItems) {
+            if (settings.readingMode.isVerticalScrollMode() && displayItems.isNotEmpty()) {
+                val item = displayItems.getOrNull(verticalListState.firstVisibleItemIndex) ?: return@LaunchedEffect
+                currentDisplayIndex = verticalListState.firstVisibleItemIndex
+                activeChapterId = item.primaryChapter.id
+                currentPageInChapter = item.primaryPageIndex
+                isBookmarked = item.primaryChapter.isBookmarked
+                persistProgress(item.primaryChapter, item.primaryPageIndex, activeChapterPageCount)
+            }
+        }
+
+        fun stepPage(delta: Int) {
+            if (displayItems.isEmpty()) return
+            val target = currentDisplayIndex + delta
+            if (target in displayItems.indices) {
+                currentDisplayIndex = target
+                if (settings.readingMode.isVerticalScrollMode()) {
+                    scope.launch { verticalListState.animateScrollToItem(target) }
+                }
+            } else if (delta > 0 && settings.seamlessChapterTransition) {
+                val eligible = MangaDisplayLayoutBuilder.filterChaptersForContinuity(
+                    allChapters, activeChapterId, settings.skipReadChapters, settings.skipFilteredChapters, settings.skipDuplicateChapters,
+                )
+                val nextIdx = eligible.indexOfFirst { it.id == activeChapterId } + 1
+                eligible.getOrNull(nextIdx)?.let(::trySwitchToChapter)
+            } else if (delta < 0 && settings.seamlessChapterTransition) {
+                val eligible = MangaDisplayLayoutBuilder.filterChaptersForContinuity(
+                    allChapters, activeChapterId, settings.skipReadChapters, settings.skipFilteredChapters, settings.skipDuplicateChapters,
+                )
+                val prevIdx = eligible.indexOfFirst { it.id == activeChapterId } - 1
+                eligible.getOrNull(prevIdx)?.let(::trySwitchToChapter)
+            }
+        }
+
+        fun handleTap(normX: Float, normY: Float) {
+            if (showSettingsDrawer) {
+                showSettingsDrawer = false
+                return
+            }
+            when (MangaTapZoneEngine.resolveAction(normX, normY, settings)) {
+                MangaTapAction.NEXT_PAGE -> stepPage(1)
+                MangaTapAction.PREV_PAGE -> stepPage(-1)
+                MangaTapAction.TOGGLE_MENU -> showChrome = !showChrome
+                MangaTapAction.OPEN_SETTINGS -> showSettingsDrawer = true
+                MangaTapAction.ZOOM, MangaTapAction.NONE -> Unit
+            }
+        }
+
+        Scaffold(
+            containerColor = bgColor,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            modifier = Modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent { keyEvent ->
+                    if (keyEvent.type == KeyEventType.KeyDown) {
+                        MangaHardwareInputHandler.handleKeyDown(
+                            keyCode = keyEvent.nativeKeyEvent.keyCode,
+                            settings = settings,
+                            onNextPage = { stepPage(1) },
+                            onPrevPage = { stepPage(-1) },
+                            onToggleMenu = { showChrome = !showChrome },
+                        )
+                    } else false
+                },
+        ) { _ ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (displayItems.isEmpty()) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter))
+                } else {
+                    when (settings.readingMode) {
+                        MangaReadingMode.WEBTOON,
+                        MangaReadingMode.CONTINUOUS_GAPPED,
+                        MangaReadingMode.WATERFALL,
+                        -> {
+                            val gapDp = if (settings.readingMode == MangaReadingMode.WEBTOON) 0.dp else settings.webtoonVerticalGapDp.dp
+                            LazyColumn(
+                                state = verticalListState,
+                                verticalArrangement = Arrangement.spacedBy(gapDp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = settings.webtoonHorizontalPaddingDp.dp),
+                            ) {
+                                itemsIndexed(displayItems, key = { _, item -> item.key }) { idx, displayItem ->
+                                    when (displayItem) {
+                                        is MangaDisplayItem.ChapterDivider -> WaterfallChapterDividerRow(displayItem)
+                                        is MangaDisplayItem.SinglePage -> {
+                                            InteractiveMangaPageHost(
+                                                source = displayItem.item.source,
+                                                settings = settings,
+                                                policy = decodePolicy,
+                                                cacheManager = pageCacheManager,
+                                                ocrRegions = if (ocrOverlayActive && idx == currentDisplayIndex) ocrRegions else emptyList(),
+                                                colorFilter = pageColorFilter,
+                                                isScrollMode = true,
+                                                reloadNonce = reloadNonce,
+                                                onTapNormalized = ::handleTap,
+                                                onLongPressBitmap = { pageActionBitmap = it },
+                                                onBitmapReady = { if (idx == currentDisplayIndex) currentVisibleBitmap = it },
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp),
+                                            )
+                                        }
+                                        is MangaDisplayItem.DoublePageSpread -> Unit
+                                    }
+                                }
+                            }
+                        }
+                        MangaReadingMode.VERTICAL_PAGED -> {
+                            VerticalPager(
+                                state = pagerState,
+                                userScrollEnabled = settings.navigationMethod != MangaNavigationMethod.TAP_ONLY,
+                                modifier = Modifier.fillMaxSize(),
+                            ) { idx ->
+                                RenderPagedItem(
+                                    item = displayItems[idx],
+                                    settings = settings,
+                                    policy = decodePolicy,
+                                    cacheManager = pageCacheManager,
+                                    ocrRegions = if (ocrOverlayActive && idx == currentDisplayIndex) ocrRegions else emptyList(),
+                                    colorFilter = pageColorFilter,
+                                    reloadNonce = reloadNonce,
+                                    onTapNormalized = ::handleTap,
+                                    onLongPressBitmap = { pageActionBitmap = it },
+                                    onBitmapReady = { if (idx == currentDisplayIndex) currentVisibleBitmap = it },
+                                )
+                            }
+                        }
+                        MangaReadingMode.RTL,
+                        MangaReadingMode.LTR,
+                        -> {
+                            HorizontalPager(
+                                state = pagerState,
+                                reverseLayout = settings.readingMode == MangaReadingMode.RTL,
+                                userScrollEnabled = settings.navigationMethod != MangaNavigationMethod.TAP_ONLY,
+                                modifier = Modifier.fillMaxSize(),
+                            ) { idx ->
+                                RenderPagedItem(
+                                    item = displayItems[idx],
+                                    settings = settings,
+                                    policy = decodePolicy,
+                                    cacheManager = pageCacheManager,
+                                    ocrRegions = if (ocrOverlayActive && idx == currentDisplayIndex) ocrRegions else emptyList(),
+                                    colorFilter = pageColorFilter,
+                                    reloadNonce = reloadNonce,
+                                    onTapNormalized = ::handleTap,
+                                    onLongPressBitmap = { pageActionBitmap = it },
+                                    onBitmapReady = { if (idx == currentDisplayIndex) currentVisibleBitmap = it },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // In-app Night Dimming overlay (never modifies Android System brightness!)
+                if (settings.nightDimmingEnabled && settings.nightDimmingStrength > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFF0A0805).copy(alpha = settings.nightDimmingStrength)),
+                    )
+                }
+
+                TapZoneHintsOverlay(settings = settings)
+
+                // Floating Page Info Bar
+                if (settings.showPageInfoBar && displayItems.isNotEmpty() && !showSettingsDrawer) {
+                    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    ReaderPageInfoBar(
+                        chapterTitle = activeChapter?.title ?: "Chapter",
+                        pageIndex = currentPageInChapter,
+                        totalPages = activeChapterPageCount,
+                        settings = settings,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = if (showChrome) navBarBottom + 96.dp else navBarBottom + 10.dp),
+                    )
+                }
+
+                // Top Chrome Bar
+                AnimatedVisibility(
+                    visible = showChrome,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.align(Alignment.TopCenter),
+                ) {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                        ),
+                        title = {
+                            Column {
+                                Text(
+                                    text = entry?.title ?: "Manga",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${activeChapter?.title ?: ""} · ${currentPageInChapter + 1}/${activeChapterPageCount.coerceAtLeast(1)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onNavigateBack, modifier = Modifier.size(48.dp).testTag("manga_reader_back_btn")) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
+                        },
+                        actions = {
+                            IconButton(
+                                onClick = {
+                                    val next = !isBookmarked
+                                    isBookmarked = next
+                                    activeChapter?.let { ch -> scope.launch { bookmarkRepository.toggleBookmark(ch.id, next) } }
+                                },
+                                modifier = Modifier.size(48.dp).testTag("manga_bookmark_btn"),
+                            ) {
+                                Icon(
+                                    imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                    contentDescription = "Bookmark",
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    ocrOverlayActive = !ocrOverlayActive
+                                    if (ocrOverlayActive) runOcrOnCurrentPage(displayItems.getOrNull(currentDisplayIndex))
+                                    else {
+                                        ocrRegions = emptyList()
+                                        ocrStatus = null
+                                    }
+                                },
+                                modifier = Modifier.size(48.dp).testTag("manga_ocr_toggle_btn"),
+                            ) {
+                                Icon(Icons.Default.Translate, contentDescription = "OCR Translate")
+                            }
+                            IconButton(
+                                onClick = { showSettingsDrawer = true },
+                                modifier = Modifier.size(48.dp).testTag("manga_reader_settings_btn"),
+                            ) {
+                                Icon(Icons.Outlined.Tune, contentDescription = "Reader Settings")
+                            }
+                        },
+                    )
+                }
+
+                // Bottom Quick Bar
+                AnimatedVisibility(
+                    visible = showChrome && !showSettingsDrawer && displayItems.isNotEmpty(),
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    Surface(
+                        tonalElevation = 4.dp,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = navBottom + 8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(
+                                        selected = settings.readingMode == MangaReadingMode.RTL,
+                                        onClick = {
+                                            scope.launch {
+                                                mangaSettingsRepository.updateInScope(entryId, drawerScope) { s, o ->
+                                                    s.copy(readingMode = MangaReadingMode.RTL) to o.copy(readingMode = MangaReadingMode.RTL)
+                                                }
+                                            }
+                                        },
+                                        label = { Text("RTL") },
+                                        modifier = Modifier.testTag("manga_dir_rtl"),
+                                    )
+                                    FilterChip(
+                                        selected = settings.readingMode == MangaReadingMode.LTR,
+                                        onClick = {
+                                            scope.launch {
+                                                mangaSettingsRepository.updateInScope(entryId, drawerScope) { s, o ->
+                                                    s.copy(readingMode = MangaReadingMode.LTR) to o.copy(readingMode = MangaReadingMode.LTR)
+                                                }
+                                            }
+                                        },
+                                        label = { Text("LTR") },
+                                        modifier = Modifier.testTag("manga_dir_ltr"),
+                                    )
+                                    FilterChip(
+                                        selected = settings.readingMode == MangaReadingMode.WEBTOON,
+                                        onClick = {
+                                            scope.launch {
+                                                mangaSettingsRepository.updateInScope(entryId, drawerScope) { s, o ->
+                                                    s.copy(readingMode = MangaReadingMode.WEBTOON) to o.copy(readingMode = MangaReadingMode.WEBTOON)
+                                                }
+                                            }
+                                        },
+                                        label = { Text("Webtoon") },
+                                        modifier = Modifier.testTag("manga_dir_webtoon"),
+                                    )
+                                }
+                                TextButton(
+                                    onClick = { showSettingsDrawer = true },
+                                    modifier = Modifier.testTag("quick_open_drawer_btn"),
+                                ) {
+                                    Text("Settings")
+                                }
+                            }
+                            if (displayItems.size > 1) {
+                                Slider(
+                                    value = currentDisplayIndex.toFloat().coerceIn(0f, displayItems.lastIndex.toFloat()),
+                                    onValueChange = {
+                                        val next = it.roundToInt().coerceIn(0, displayItems.lastIndex)
+                                        currentDisplayIndex = next
+                                        if (settings.readingMode.isVerticalScrollMode()) {
+                                            scope.launch { verticalListState.scrollToItem(next) }
+                                        }
+                                    },
+                                    valueRange = 0f..displayItems.lastIndex.toFloat(),
+                                )
+                            }
+                            ocrStatus?.let {
+                                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
+
+                // Unified Bottom Reader Settings Drawer
+                ReaderSettingsDrawerOverlay(
+                    visible = showSettingsDrawer,
+                    mangaTitle = entry?.title ?: "Manga",
+                    scopedState = scopedState,
+                    selectedCategory = drawerCategory,
+                    selectedScope = drawerScope,
+                    einkInfo = einkInfo,
+                    cacheSizeKb = pageCacheManager.currentSizeKb(),
+                    cacheBudgetKb = pageCacheManager.maxBudgetKb(),
+                    onSelectCategory = { drawerCategory = it },
+                    onSelectScope = { drawerScope = it },
+                    onResetManga = {
+                        scope.launch {
+                            mangaSettingsRepository.resetManga(entryId)
+                            snackbarHostState.showSnackbar("Reset overrides for this manga")
+                        }
+                    },
+                    onResetDevice = {
+                        scope.launch {
+                            mangaSettingsRepository.resetDeviceOverride()
+                            snackbarHostState.showSnackbar("Cleared device overrides")
+                        }
+                    },
+                    onClearCacheNow = {
+                        pageCacheManager.evictAll()
+                        scope.launch { snackbarHostState.showSnackbar("Trimmed page memory cache") }
+                    },
+                    onMutate = { updateGlobal, updateOverride ->
+                        scope.launch {
+                            mangaSettingsRepository.updateInScope(entryId, drawerScope) { global, override ->
+                                updateGlobal(global) to updateOverride(override)
+                            }
+                        }
+                    },
+                    onDismiss = { showSettingsDrawer = false },
+                )
             }
         }
     }
 
-    Scaffold(
-        topBar = {
-            if (showChrome) {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = entry?.title ?: "Manga Reader",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = "${chapter?.title ?: ""} · ${currentPageIndex + 1}/${pages.size.coerceAtLeast(1)}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
+    // Chapter Transition Confirmation Dialog when enabled
+    pendingTransitionChapter?.let { targetCh ->
+        AlertDialog(
+            onDismissRequest = { pendingTransitionChapter = null },
+            title = { Text("Next chapter") },
+            text = { Text("Open ${targetCh.title}?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingTransitionChapter = null
+                        activeChapterId = targetCh.id
                     },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("manga_reader_back_btn")) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            onClick = {
-                                val next = !isBookmarked
-                                isBookmarked = next
-                                chapter?.let { ch -> scope.launch { bookmarkRepository.toggleBookmark(ch.id, next) } }
-                            },
-                            modifier = Modifier.testTag("manga_bookmark_btn"),
-                        ) {
-                            Icon(
-                                imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                contentDescription = "Toggle Bookmark",
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                ocrOverlayActive = !ocrOverlayActive
-                                if (ocrOverlayActive) runOcrOnPage(currentPageIndex)
-                                else {
-                                    ocrRegions = emptyList()
-                                    ocrStatus = null
-                                }
-                            },
-                            modifier = Modifier.testTag("manga_ocr_toggle_btn"),
-                        ) {
-                            Icon(Icons.Default.Translate, contentDescription = "Toggle OCR Translation Overlay")
-                        }
-                    },
-                )
-            }
-        },
-        bottomBar = {
-            if (showChrome && pages.isNotEmpty()) {
-                Surface(tonalElevation = 3.dp) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FilterChip(
-                                selected = direction == ReadingDirection.RTL,
-                                onClick = { direction = ReadingDirection.RTL },
-                                leadingIcon = { Icon(Icons.Default.ViewCarousel, contentDescription = null) },
-                                label = { Text("RTL") },
-                                modifier = Modifier.testTag("manga_dir_rtl"),
-                            )
-                            FilterChip(
-                                selected = direction == ReadingDirection.LTR,
-                                onClick = { direction = ReadingDirection.LTR },
-                                label = { Text("LTR") },
-                                modifier = Modifier.testTag("manga_dir_ltr"),
-                            )
-                            FilterChip(
-                                selected = direction == ReadingDirection.WEBTOON,
-                                onClick = { direction = ReadingDirection.WEBTOON },
-                                leadingIcon = { Icon(Icons.Default.ViewStream, contentDescription = null) },
-                                label = { Text("Webtoon") },
-                                modifier = Modifier.testTag("manga_dir_webtoon"),
-                            )
-                        }
-                        if (pages.size > 1) {
-                            Slider(
-                                value = currentPageIndex.toFloat(),
-                                onValueChange = {
-                                    val next = it.roundToInt().coerceIn(0, pages.lastIndex)
-                                    currentPageIndex = next
-                                    persistPage(next)
-                                },
-                                valueRange = 0f..pages.lastIndex.toFloat(),
-                            )
-                        }
-                        ocrStatus?.let {
-                            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-            }
-        },
-    ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { showChrome = !showChrome },
-        ) {
-            if (pages.isEmpty()) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter))
-            } else if (direction == ReadingDirection.WEBTOON) {
-                val listState = rememberLazyListState(initialFirstVisibleItemIndex = currentPageIndex)
-                LaunchedEffect(listState.firstVisibleItemIndex) {
-                    currentPageIndex = listState.firstVisibleItemIndex
-                    persistPage(currentPageIndex)
-                }
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                    itemsIndexed(pages) { idx, src ->
-                        MangaPageCanvas(
-                            source = src,
-                            decode = { decodePageBitmap(it) },
-                            ocrRegions = if (ocrOverlayActive && idx == currentPageIndex) ocrRegions else emptyList(),
-                            modifier = Modifier.fillMaxWidth().height(540.dp),
-                        )
-                    }
-                }
-            } else {
-                val pagerState = rememberPagerState(initialPage = currentPageIndex, pageCount = { pages.size })
-                LaunchedEffect(currentPageIndex) {
-                    if (pagerState.currentPage != currentPageIndex && currentPageIndex in pages.indices) {
-                        pagerState.scrollToPage(currentPageIndex)
-                    }
-                }
-                LaunchedEffect(pagerState.currentPage) {
-                    currentPageIndex = pagerState.currentPage
-                    persistPage(currentPageIndex)
-                    if (ocrOverlayActive) runOcrOnPage(currentPageIndex)
-                }
-                HorizontalPager(
-                    state = pagerState,
-                    reverseLayout = direction == ReadingDirection.RTL,
-                    modifier = Modifier.fillMaxSize(),
-                ) { pageIdx ->
-                    MangaPageCanvas(
-                        source = pages[pageIdx],
-                        decode = { decodePageBitmap(it) },
-                        ocrRegions = if (ocrOverlayActive && pageIdx == currentPageIndex) ocrRegions else emptyList(),
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-            Spacer(Modifier.height(1.dp))
-        }
+                ) { Text("Continue") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingTransitionChapter = null }) { Text("Stay") }
+            },
+        )
     }
+
+    // Long-press Page Actions Sheet
+    PageActionsBottomSheet(
+        visible = pageActionBitmap != null,
+        pageNumber = currentPageInChapter + 1,
+        onDismiss = { pageActionBitmap = null },
+        onSavePage = {
+            val bmp = pageActionBitmap ?: currentVisibleBitmap ?: return@PageActionsBottomSheet
+            scope.launch {
+                val treeUri = safLibraryTreeUri.takeIf { it.isNotBlank() }?.let(Uri::parse)
+                val res = MangaPageActions.savePageToPictures(
+                    context = context,
+                    bitmap = bmp,
+                    mangaTitle = entry?.title ?: "Manga",
+                    chapterTitle = activeChapter?.title ?: "Chapter",
+                    pageNumber = currentPageInChapter + 1,
+                    safTreeUri = treeUri,
+                )
+                snackbarHostState.showSnackbar(res.getOrElse { it.localizedMessage ?: "Save failed" })
+            }
+        },
+        onSharePage = {
+            val bmp = pageActionBitmap ?: currentVisibleBitmap ?: return@PageActionsBottomSheet
+            scope.launch {
+                MangaPageActions.sharePage(context, bmp, "${entry?.title ?: "Manga"} p.${currentPageInChapter + 1}")
+            }
+        },
+        onCopyPage = {
+            val bmp = pageActionBitmap ?: currentVisibleBitmap ?: return@PageActionsBottomSheet
+            scope.launch {
+                val res = MangaPageActions.copyPageToClipboard(context, bmp, entry?.title ?: "Manga Page")
+                snackbarHostState.showSnackbar(res.getOrElse { it.localizedMessage ?: "Copy failed" })
+            }
+        },
+        onSetAsCover = {
+            val bmp = pageActionBitmap ?: currentVisibleBitmap ?: return@PageActionsBottomSheet
+            val e = entry ?: return@PageActionsBottomSheet
+            scope.launch {
+                val res = MangaPageActions.setAsCover(context, e, bmp, libraryRepository)
+                snackbarHostState.showSnackbar(res.getOrElse { it.localizedMessage ?: "Cover update failed" })
+            }
+        },
+        onRefreshChapter = {
+            pageCacheManager.evictAll()
+            reloadNonce++
+        },
+        onOpenSettings = { showSettingsDrawer = true },
+    )
 }
 
 @Composable
-private fun MangaPageCanvas(
-    source: MangaPageSource,
-    decode: suspend (MangaPageSource) -> Bitmap?,
+private fun RenderPagedItem(
+    item: MangaDisplayItem,
+    settings: MangaReaderSettings,
+    policy: AdaptiveDecodePolicy,
+    cacheManager: MangaPageCacheManager,
     ocrRegions: List<OcrRegionResult>,
-    modifier: Modifier = Modifier,
+    colorFilter: androidx.compose.ui.graphics.ColorFilter?,
+    reloadNonce: Int,
+    onTapNormalized: (Float, Float) -> Unit,
+    onLongPressBitmap: (Bitmap) -> Unit,
+    onBitmapReady: (Bitmap) -> Unit,
 ) {
-    val density = LocalDensity.current
-    var bitmap by remember(source) { mutableStateOf<Bitmap?>(null) }
-    var sizePx by remember { mutableStateOf(IntSize.Zero) }
-
-    LaunchedEffect(source) {
-        bitmap = decode(source)
-    }
-
-    Box(
-        modifier = modifier.onSizeChanged { sizePx = it },
-        contentAlignment = Alignment.Center,
-    ) {
-        val bmp = bitmap
-        if (bmp != null) {
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = "Manga Page",
-                contentScale = ContentScale.Fit,
+    when (item) {
+        is MangaDisplayItem.SinglePage -> {
+            InteractiveMangaPageHost(
+                source = item.item.source,
+                settings = settings,
+                policy = policy,
+                cacheManager = cacheManager,
+                ocrRegions = ocrRegions,
+                colorFilter = colorFilter,
+                isScrollMode = false,
+                reloadNonce = reloadNonce,
+                onTapNormalized = onTapNormalized,
+                onLongPressBitmap = onLongPressBitmap,
+                onBitmapReady = onBitmapReady,
                 modifier = Modifier.fillMaxSize(),
             )
-            if (ocrRegions.isNotEmpty() && sizePx.width > 0) {
-                ocrRegions.forEach { reg ->
-                    val x = (reg.normalizedLeft * sizePx.width).roundToInt()
-                    val y = (reg.normalizedTop * sizePx.height).roundToInt()
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .offset { IntOffset(x, y) }
-                            .widthIn(max = with(density) { (sizePx.width * 0.5f).toDp() })
-                            .background(
-                                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
-                                RoundedCornerShape(8.dp),
-                            )
-                            .padding(horizontal = 6.dp, vertical = 3.dp),
-                    ) {
-                        Text(
-                            text = reg.translatedText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
         }
+        is MangaDisplayItem.DoublePageSpread -> {
+            DoublePageSpreadView(
+                spread = item,
+                settings = settings,
+                policy = policy,
+                cacheManager = cacheManager,
+                colorFilter = colorFilter,
+                reloadNonce = reloadNonce,
+                onTapNormalized = onTapNormalized,
+                onLongPressBitmap = onLongPressBitmap,
+                onBitmapReady = onBitmapReady,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        is MangaDisplayItem.ChapterDivider -> Unit
+    }
+}
+
+private fun resolveChapterPages(
+    context: Context,
+    entry: LibraryEntry?,
+    chapter: ChapterOrEpisode,
+): List<MangaPageSource> {
+    val safUriStr = chapter.localSafUri ?: entry?.localSafUri
+    if (!safUriStr.isNullOrBlank()) {
+        val uri = Uri.parse(safUriStr)
+        // Check CBZ/ZIP first
+        val zipEntries = runCatching { SafStorageHelper.listZipImageEntries(context, uri) }.getOrDefault(emptyList())
+        if (zipEntries.isNotEmpty()) {
+            return zipEntries.map { MangaPageSource.ZipEntry(uri, it) }
+        }
+        // Check SAF directory of images
+        val treeImages = runCatching {
+            DocumentFile.fromTreeUri(context, uri)
+                ?.listFiles()
+                ?.filter { file ->
+                    file.isFile && (
+                        file.type?.startsWith("image/") == true ||
+                            file.name?.lowercase()?.let { n ->
+                                n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".webp")
+                            } == true
+                        )
+                }
+                ?.sortedBy { it.name.orEmpty().lowercase() }
+                ?.map { MangaPageSource.SafImage(it.uri, it.name.orEmpty()) }
+                .orEmpty()
+        }.getOrDefault(emptyList())
+        if (treeImages.isNotEmpty()) return treeImages
+
+        // Check single SAF image document
+        val doc = runCatching { DocumentFile.fromSingleUri(context, uri) }.getOrNull()
+        if (doc != null && doc.type?.startsWith("image/") == true) {
+            return listOf(MangaPageSource.SafImage(uri, doc.name.orEmpty()))
+        }
+    }
+
+    val total = chapter.totalPages.takeIf { it > 0 } ?: 8
+    return (1..total).map { num ->
+        MangaPageSource.BuiltInPage(
+            chapterId = chapter.id,
+            pageNumber = num,
+            totalPages = total,
+            seriesTitle = entry?.title ?: "Manga",
+            chapterTitle = chapter.title,
+        )
     }
 }

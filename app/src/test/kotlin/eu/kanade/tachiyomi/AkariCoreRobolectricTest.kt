@@ -105,6 +105,16 @@ class AkariCoreRobolectricTest {
         assertEquals(33, EcosystemRegistry.allEcosystems.size)
         assertEquals(33, EcosystemRegistry.allEcosystems.map { it.id }.distinct().size)
 
+        val expectedNames = listOf(
+            "Mihon", "Tachiyomi", "Aniyomi", "Aidoku", "Paperback", "Mangayomi",
+            "Venera", "VeneraNext", "Kototoro", "Kotatsu", "Suwayomi", "Nyora",
+            "Legado", "IReader", "LNReader", "Shosetsu", "Sora", "Tsundoku",
+            "CloudStream", "TVBox", "HakuNeko", "Komikku", "Cimoc", "Houdoku",
+            "UMA Plugin", "Fushi", "Anymex", "Dantotsu", "Dartotsu", "Usagi",
+            "Moku", "Manatan", "Sumidoku",
+        )
+        assertEquals(expectedNames, EcosystemRegistry.allEcosystems.map { it.name })
+
         val mangaFiltered = EcosystemRegistry.filter(mediaType = MediaType.MANGA)
         val novelFiltered = EcosystemRegistry.filter(mediaType = MediaType.NOVEL)
         val animeFiltered = EcosystemRegistry.filter(mediaType = MediaType.ANIME)
@@ -117,10 +127,11 @@ class AkariCoreRobolectricTest {
         assertEquals(EcosystemCompatibilityLevel.CATALOG_AVAILABLE, mihon.compatibilityLevel)
         assertEquals(RuntimeKind.APK_METADATA_INSPECTOR, mihon.runtimeKind)
 
-        // Native & server adapters report FULLY_COMPATIBLE
-        assertEquals(EcosystemCompatibilityLevel.FULLY_COMPATIBLE, EcosystemRegistry.findById("AKARI_JS")!!.compatibilityLevel)
+        // Native/compatible adapters and built-in presets resolve cleanly
+        assertEquals(EcosystemCompatibilityLevel.FULLY_COMPATIBLE, EcosystemRegistry.findById("MANGAYOMI_JSON")!!.compatibilityLevel)
         assertEquals(EcosystemCompatibilityLevel.FULLY_COMPATIBLE, EcosystemRegistry.findById("SUWAYOMI_SERVER")!!.compatibilityLevel)
-        assertEquals(EcosystemCompatibilityLevel.FULLY_COMPATIBLE, EcosystemRegistry.findById("STREMIO_ADDON")!!.compatibilityLevel)
+        assertEquals(EcosystemCompatibilityLevel.EXECUTION_VERIFIED, EcosystemRegistry.findById("LEGADO_BOOKSOURCE")!!.compatibilityLevel)
+        assertEquals(EcosystemCompatibilityLevel.FULLY_COMPATIBLE, EcosystemRegistry.findById("AKARI_JS")!!.compatibilityLevel)
     }
 
     @Test

@@ -233,8 +233,8 @@ fun AnimePlayerScreen(
             } else {
                 AkariEmptyState(
                     icon = Icons.Default.PlayArrow,
-                    title = "Ready for Local or HTTPS Playback",
-                    message = uriError ?: "Select a local video via Android Files (SAF) to play with Media3 ExoPlayer.",
+                    title = "Ready to Play",
+                    message = uriError ?: "Select a local video via SAF or attach an HTTPS stream.",
                 )
             }
 

@@ -251,3 +251,22 @@ interface SyncCheckpointDao {
     @Query("DELETE FROM sync_checkpoints WHERE providerId = :providerId")
     suspend fun deleteByProvider(providerId: String)
 }
+
+@Dao
+interface MangaReaderOverrideDao {
+    @Query("SELECT * FROM manga_reader_overrides WHERE entryId = :entryId LIMIT 1")
+    fun observeByEntry(entryId: String): Flow<MangaReaderOverrideEntity?>
+
+    @Query("SELECT * FROM manga_reader_overrides WHERE entryId = :entryId LIMIT 1")
+    suspend fun getByEntry(entryId: String): MangaReaderOverrideEntity?
+
+    @Upsert
+    suspend fun upsert(entity: MangaReaderOverrideEntity)
+
+    @Query("DELETE FROM manga_reader_overrides WHERE entryId = :entryId")
+    suspend fun deleteByEntry(entryId: String)
+
+    @Query("SELECT * FROM manga_reader_overrides")
+    suspend fun getAllSnapshot(): List<MangaReaderOverrideEntity>
+}
+

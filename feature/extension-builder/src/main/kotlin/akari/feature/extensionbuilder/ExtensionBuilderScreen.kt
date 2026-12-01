@@ -177,7 +177,8 @@ fun ExtensionBuilderScreen(
     }
 
     val builderEcosystems = remember {
-        EcosystemRegistry.allEcosystems.filter { it.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR }
+        EcosystemRegistry.builtInPresets +
+            EcosystemRegistry.allEcosystems.filter { it.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR }
     }
 
     Scaffold(

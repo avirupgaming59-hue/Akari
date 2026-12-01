@@ -14,6 +14,7 @@ import akari.core.database.ExtensionRepository
 import akari.core.database.GlossaryRepository
 import akari.core.database.HistoryRepository
 import akari.core.database.LibraryRepository
+import akari.core.database.MangaReaderSettingsRepository
 import akari.core.database.MangaRepository
 import akari.core.database.NovelRepository
 import akari.core.database.ReadingProgressRepository
@@ -32,6 +33,7 @@ import akari.feature.aicore.OpenAiCompatibleAIProvider
 import akari.feature.cloudbackup.EncryptedBackupEngine
 import akari.feature.extensionbuilder.ExtensionRuntimeManager
 import akari.feature.mangaocr.MangaOcrEngine
+import akari.feature.readers.MangaPageCacheManager
 import akari.feature.webintelligence.WebIntelligenceAnalyzer
 
 class AkariAppGraph(context: Context) {
@@ -40,6 +42,10 @@ class AkariAppGraph(context: Context) {
     val database: AkariDatabase by lazy { AkariDatabase.create(appContext) }
     val cryptoVault: KeystoreCryptoVault by lazy { KeystoreCryptoVault(appContext) }
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(appContext) }
+    val mangaReaderSettingsRepository: MangaReaderSettingsRepository by lazy {
+        MangaReaderSettingsRepository(database, settingsRepository)
+    }
+    val mangaPageCacheManager: MangaPageCacheManager by lazy { MangaPageCacheManager() }
 
     val libraryRepository: LibraryRepository by lazy { LibraryRepository(database) }
     val mangaRepository: MangaRepository by lazy { MangaRepository(database) }

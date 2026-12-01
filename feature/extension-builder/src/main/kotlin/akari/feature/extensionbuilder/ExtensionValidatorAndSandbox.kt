@@ -38,7 +38,7 @@ data class FullBuildValidationReport(
 object ExtensionSecurityValidator {
 
     val ALLOWED_ECOSYSTEMS: Set<String>
-        get() = EcosystemRegistry.allEcosystems.map { it.id }.toSet()
+        get() = (EcosystemRegistry.allEcosystems + EcosystemRegistry.builtInPresets).map { it.id }.toSet()
 
     val ALLOWED_PERMISSIONS: Set<String> = ExtensionPermissionManager.ALL_ALLOWED_PERMISSIONS
 

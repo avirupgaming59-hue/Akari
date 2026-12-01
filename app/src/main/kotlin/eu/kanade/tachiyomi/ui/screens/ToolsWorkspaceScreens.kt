@@ -551,7 +551,7 @@ fun DiagnosticsScreen(
                     Text("Registered Ecosystems: ${EcosystemRegistry.allEcosystems.size} (Manga, Novel, Anime, JS, OPDS, Companion)")
                     Text("Hybrid Extension Runtimes: ${runtimes.size} seeded / ${ExtensionRuntimeRegistry.runtimes.size} defined")
                     Text("Installed Extensions: ${extensions.size} (${extensions.count { it.isEnabled }} enabled)")
-                    Text("Library Entries (Room v3): ${library.size}")
+                    Text("Library Entries (Room v4): ${library.size}")
                     Text("AI Models Registered: ${aiEngine.registry.allModels().size}")
                     Text("Keystore Vault Secrets: ${cryptoVault.listStoredSecretIds().size}")
                 }

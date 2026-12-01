@@ -494,10 +494,13 @@ private fun AkariRootShell(
                         libraryRepository = graph.libraryRepository,
                         progressRepository = graph.readingProgressRepository,
                         bookmarkRepository = graph.bookmarkRepository,
+                        mangaSettingsRepository = graph.mangaReaderSettingsRepository,
+                        pageCacheManager = graph.mangaPageCacheManager,
                         ocrEngine = graph.mangaOcrEngine,
                         aiEngine = graph.aiExecutionEngine,
                         glossaryRepository = graph.glossaryRepository,
                         initialDirection = settings.defaultMangaDirection,
+                        safLibraryTreeUri = settings.safLibraryTreeUri,
                         onNavigateBack = { navController.popBackStack() },
                     )
                 }

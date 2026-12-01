@@ -129,10 +129,9 @@ fun NovelReaderScreen(
                 EpubSection(
                     title = loadedChapter?.title ?: "Chapter 1",
                     paragraphs = listOf(
-                        "${loadedEntry?.title ?: "AKARI Novel"} — Local Prose Reader",
+                        "${loadedEntry?.title ?: "AKARI Novel"} · Local Reader",
                         loadedEntry?.description?.takeIf { it.isNotBlank() }
-                            ?: "This chapter is running inside AKARI's distraction-free offline novel reader. You can import .EPUB or .TXT volumes via Android Storage Access Framework from the Novels tab.",
-                        "Typography controls let you adjust font scale and line height dynamically while preserving scroll progress locally in Room.",
+                            ?: "Import .EPUB or .TXT volumes via Android SAF from the Novels tab.",
                     ),
                 ),
             )

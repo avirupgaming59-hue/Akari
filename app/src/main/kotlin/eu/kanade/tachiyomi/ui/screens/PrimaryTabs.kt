@@ -101,9 +101,9 @@ fun HomeTab(
     ) {
         item {
             AkariHeroBanner(
-                title = "AKARI Universal Media & Web Ecosystem",
-                subtitle = "Local-first Manga, Novels, Anime, Web Intelligence, Sandboxed Extensions, and Hybrid AI — zero forced accounts.",
-                badge = "${settings?.authMode?.name ?: "LOCAL_ONLY"} · ${entries.size} Library Items",
+                title = "AKARI Media & Web Hub",
+                subtitle = "Local-first Manga, Novels, Anime, Extensions & Hybrid AI.",
+                badge = "${settings?.authMode?.name ?: "LOCAL_ONLY"} · ${entries.size} Items",
                 badgeIcon = Icons.Default.Shield,
             )
         }
@@ -146,15 +146,15 @@ fun HomeTab(
         }
 
         item {
-            Text("Continue Reading & Watching", style = MaterialTheme.typography.titleLarge)
+            Text("Continue", style = MaterialTheme.typography.titleMedium)
         }
 
         if (history.isEmpty()) {
             item {
                 AkariEmptyState(
                     icon = Icons.Default.PlayArrow,
-                    title = "No Recent Activity Yet",
-                    message = "Open Manga, Novels, or Anime tabs and tap Add (+) to browse installed extensions or import local .CBZ/.EPUB/.TXT/.MP4 files via SAF.",
+                    title = "No Recent Activity",
+                    message = "Open Manga, Novels, or Anime and tap Add (+) to browse extensions or import files.",
                 )
             }
         } else {
@@ -299,8 +299,8 @@ fun MediaLibraryTab(
                     MediaType.NOVEL -> Icons.Default.Book
                     MediaType.ANIME -> Icons.Default.Movie
                 },
-                title = "Your $mediaLabel Shelf is Empty",
-                message = "Tap Add $mediaLabel (+) to browse installed extensions or import local files/folders via Android SAF.",
+                title = "Empty $mediaLabel Shelf",
+                message = "Tap Add $mediaLabel to browse extensions or import files.",
             )
         } else {
             LazyVerticalGrid(

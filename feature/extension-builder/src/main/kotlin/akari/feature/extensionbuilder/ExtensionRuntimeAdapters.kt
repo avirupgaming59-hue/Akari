@@ -353,14 +353,7 @@ class RepoJsonRuntimeAdapter(
         preferredMediaType: MediaType,
     ): List<CatalogMediaItem> {
         permissionManager.requirePermission(manifest, ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS)
-        val endpoint = when (manifest.ecosystem) {
-            "NEKO_MANGADEX" -> {
-                val q = URLEncoder.encode(query.ifBlank { "manga" }, "UTF-8")
-                "${manifest.baseUrl.trimEnd('/')}/manga?limit=20&title=$q"
-            }
-            "STREMIO_ADDON" -> "${manifest.baseUrl.trimEnd('/')}/catalog/${if (preferredMediaType == MediaType.ANIME) "series" else "movie"}/top.json"
-            else -> manifest.baseUrl
-        }
+        val endpoint = manifest.baseUrl
         val raw = sandbox.fetchBoundedText(manifest, endpoint)
         return parseJsonCatalog(manifest, raw, query, preferredMediaType)
     }
@@ -389,7 +382,14 @@ class RepoJsonRuntimeAdapter(
             trimmed.startsWith("[") -> JSONArray(trimmed)
             trimmed.startsWith("{") -> {
                 val obj = JSONObject(trimmed)
-                obj.optJSONArray("metas") ?: obj.optJSONArray("data") ?: obj.optJSONArray("items") ?: JSONArray()
+                obj.optJSONArray("extensions")
+                    ?: obj.optJSONArray("sources")
+                    ?: obj.optJSONArray("plugins")
+                    ?: obj.optJSONArray("sites")
+                    ?: obj.optJSONArray("metas")
+                    ?: obj.optJSONArray("data")
+                    ?: obj.optJSONArray("items")
+                    ?: JSONArray()
             }
             else -> JSONArray()
         }
@@ -398,23 +398,30 @@ class RepoJsonRuntimeAdapter(
             val attr = obj.optJSONObject("attributes")
             val titleMap = attr?.optJSONObject("title")
             val title = obj.optString("name")
+                .ifBlank { obj.optString("bookSourceName") }
                 .ifBlank { obj.optString("title") }
+                .ifBlank { obj.optString("pkg") }
                 .ifBlank { titleMap?.optString("en").orEmpty() }
                 .ifBlank { return@mapNotNull null }
-            if (query.isNotBlank() && !title.contains(query, ignoreCase = true) && manifest.ecosystem != "NEKO_MANGADEX") {
+            if (query.isNotBlank() && !title.contains(query, ignoreCase = true)) {
                 return@mapNotNull null
             }
             val itemId = obj.optString("id", "${manifest.id}_$idx")
             val detailUrl = obj.optString("url")
+                .ifBlank { obj.optString("bookSourceUrl") }
+                .ifBlank { obj.optString("baseUrl") }
                 .ifBlank { "${manifest.baseUrl.trimEnd('/')}/item/$itemId" }
-            val cover = obj.optString("poster").ifBlank { obj.optString("cover") }.takeIf { it.startsWith("https://") }
+            val cover = obj.optString("poster")
+                .ifBlank { obj.optString("cover") }
+                .ifBlank { obj.optString("icon") }
+                .takeIf { it.startsWith("https://") }
             CatalogMediaItem(
                 id = itemId,
                 title = title,
-                author = obj.optString("author", manifest.name),
+                author = obj.optString("author", obj.optString("bookSourceGroup", manifest.name)),
                 coverUrl = cover,
                 detailUrl = detailUrl,
-                summary = obj.optString("description").take(180),
+                summary = obj.optString("description").ifBlank { obj.optString("lang") }.take(180),
                 mediaType = mediaType,
                 sourceExtensionId = manifest.id,
                 ecosystemId = manifest.ecosystem,
@@ -440,31 +447,30 @@ class CompanionServerRuntimeAdapter(
     ): List<CatalogMediaItem> {
         val allowLan = ExtensionPermissionManager.PERM_COMPANION_LAN in manifest.permissions
         val endpoint = when (manifest.ecosystem) {
-            "KOMGA_SERVER" -> "${manifest.baseUrl.trimEnd('/')}/api/v1/series?search=${URLEncoder.encode(query, "UTF-8")}"
-            "KAVITA_SERVER" -> "${manifest.baseUrl.trimEnd('/')}/api/Series/all"
             "SUWAYOMI_SERVER" -> "${manifest.baseUrl.trimEnd('/')}/api/v1/category/0"
+            "SUMIDOKU_SERVER" -> "${manifest.baseUrl.trimEnd('/')}/api/manga"
             else -> manifest.baseUrl
         }
         val body = sandbox.fetchBoundedText(manifest, endpoint, allowPrivateLan = allowLan)
-        return RepoJsonRuntimeAdapter(sandbox, permissionManager).let {
-            runCatching {
-                val arr = if (body.trim().startsWith("[")) JSONArray(body) else JSONObject(body).optJSONArray("content") ?: JSONArray()
-                (0 until minOf(arr.length(), 30)).mapNotNull { idx ->
-                    val o = arr.optJSONObject(idx) ?: return@mapNotNull null
-                    val title = o.optString("name").ifBlank { o.optString("title") }.ifBlank { return@mapNotNull null }
-                    CatalogMediaItem(
-                        id = o.optString("id", "srv_$idx"),
-                        title = title,
-                        author = manifest.name,
-                        detailUrl = manifest.baseUrl,
-                        summary = o.optString("summary", "Hosted on ${manifest.name}"),
-                        mediaType = preferredMediaType,
-                        sourceExtensionId = manifest.id,
-                        ecosystemId = manifest.ecosystem,
-                    )
-                }
-            }.getOrDefault(emptyList())
-        }
+        return runCatching {
+            val arr = if (body.trim().startsWith("[")) JSONArray(body)
+            else JSONObject(body).optJSONArray("content") ?: JSONObject(body).optJSONArray("items") ?: JSONArray()
+            (0 until minOf(arr.length(), 30)).mapNotNull { idx ->
+                val o = arr.optJSONObject(idx) ?: return@mapNotNull null
+                val title = o.optString("name").ifBlank { o.optString("title") }.ifBlank { return@mapNotNull null }
+                if (query.isNotBlank() && !title.contains(query, ignoreCase = true)) return@mapNotNull null
+                CatalogMediaItem(
+                    id = o.optString("id", "srv_$idx"),
+                    title = title,
+                    author = manifest.name,
+                    detailUrl = manifest.baseUrl,
+                    summary = o.optString("summary", "Hosted on ${manifest.name}"),
+                    mediaType = preferredMediaType,
+                    sourceExtensionId = manifest.id,
+                    ecosystemId = manifest.ecosystem,
+                )
+            }
+        }.getOrDefault(emptyList())
     }
 
     override suspend fun fetchPopular(manifest: ExtensionManifest, preferredMediaType: MediaType) =

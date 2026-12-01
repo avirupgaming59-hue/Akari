@@ -111,24 +111,40 @@ fun EcosystemManagerScreen(
             val parsed = runCatching {
                 val trimmed = fetchedJson.trim()
                 val arr = if (trimmed.startsWith("[")) JSONArray(trimmed)
-                else JSONObject(trimmed).optJSONArray("extensions") ?: JSONObject(trimmed).optJSONArray("items") ?: JSONArray()
-                (0 until minOf(arr.length(), 25)).mapNotNull { idx ->
+                else {
+                    val obj = JSONObject(trimmed)
+                    obj.optJSONArray("extensions")
+                        ?: obj.optJSONArray("sources")
+                        ?: obj.optJSONArray("plugins")
+                        ?: obj.optJSONArray("sites")
+                        ?: obj.optJSONArray("items")
+                        ?: JSONArray()
+                }
+                val isApkOnly = eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR
+                (0 until minOf(arr.length(), 30)).mapNotNull { idx ->
                     val o = arr.optJSONObject(idx) ?: return@mapNotNull null
-                    val name = o.optString("name").ifBlank { return@mapNotNull null }
+                    val name = o.optString("name")
+                        .ifBlank { o.optString("bookSourceName") }
+                        .ifBlank { o.optString("title") }
+                        .ifBlank { o.optString("pkg") }
+                        .ifBlank { return@mapNotNull null }
                     val id = o.optString("id", "${eco.id.lowercase()}_${name.lowercase().replace(Regex("[^a-z0-9]+"), "_")}")
-                    val base = o.optString("baseUrl").ifBlank { repoUrl }
+                    val base = o.optString("baseUrl")
+                        .ifBlank { o.optString("bookSourceUrl") }
+                        .ifBlank { o.optString("url") }
+                        .ifBlank { repoUrl }
                     ExtensionManifest(
                         id = id,
                         name = name,
-                        version = o.optString("version", "1.0.0"),
+                        version = o.optString("version").ifBlank { o.optString("ver", "1.0.0") },
                         ecosystem = eco.id,
                         mediaTypes = eco.supportedMediaTypes,
                         baseUrl = base,
                         permissions = listOf(ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS, ExtensionPermissionManager.PERM_DOM_EXTRACT),
                         scriptBody = "// Synced from ${eco.name} repository\nconst akariSource = { id: \"$id\", listSelector: \"article, .item\", titleSelector: \"h1, h2, a\", chapterSelector: \"a[href]\" };",
-                        isEnabled = true,
-                        isApprovedByUser = true,
-                        healthStatus = "CATALOG_SYNCED",
+                        isEnabled = !isApkOnly,
+                        isApprovedByUser = !isApkOnly,
+                        healthStatus = if (isApkOnly) "CATALOG_ONLY_APK" else "CATALOG_SYNCED",
                         repositoryUrl = repoUrl.ifBlank { eco.upstreamUrl },
                         runtimeId = eco.runtimeId,
                         installSource = "ECOSYSTEM_CATALOG",
@@ -299,10 +315,12 @@ fun EcosystemManagerScreen(
                     label = { Text("Any Status") },
                 )
                 listOf(
-                    EcosystemCompatibilityLevel.FULLY_COMPATIBLE to "Fully Compatible",
-                    EcosystemCompatibilityLevel.EXECUTION_VERIFIED to "Verified",
-                    EcosystemCompatibilityLevel.CATALOG_AVAILABLE to "Catalog Only",
+                    EcosystemCompatibilityLevel.REGISTERED to "Registered",
+                    EcosystemCompatibilityLevel.CATALOG_AVAILABLE to "Catalog Available",
+                    EcosystemCompatibilityLevel.RUNTIME_AVAILABLE to "Runtime Available",
                     EcosystemCompatibilityLevel.INSTALL_SUPPORTED to "Installable",
+                    EcosystemCompatibilityLevel.EXECUTION_VERIFIED to "Execution Verified",
+                    EcosystemCompatibilityLevel.FULLY_COMPATIBLE to "Fully Compatible",
                 ).forEach { (lvl, label) ->
                     FilterChip(
                         selected = compatFilter == lvl,
@@ -357,7 +375,7 @@ fun EcosystemManagerScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 AkariStatusPill(
-                                    label = eco.compatibilityLevel.name.replace('_', ' '),
+                                    label = eco.compatibilityLevel.displayLabel(),
                                     icon = if (eco.compatibilityLevel == EcosystemCompatibilityLevel.FULLY_COMPATIBLE ||
                                         eco.compatibilityLevel == EcosystemCompatibilityLevel.EXECUTION_VERIFIED
                                     ) Icons.Default.CheckCircle else Icons.Default.Info,
@@ -444,10 +462,11 @@ fun EcosystemManagerScreen(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text("Status: ${eco.compatibilityLevel.name}", style = MaterialTheme.typography.titleSmall)
-                    Text("Upstream: ${eco.upstreamUrl}", style = MaterialTheme.typography.bodySmall)
-                    Text("Package Format: ${eco.catalogFormat}", style = MaterialTheme.typography.bodySmall)
-                    Text("Required Runtime: ${runtimeDesc?.name ?: eco.runtimeId} (${runtimeDesc?.memoryLimitMb ?: 16} MB cap)", style = MaterialTheme.typography.bodySmall)
+                    Text("Status: ${eco.compatibilityLevel.displayLabel()}", style = MaterialTheme.typography.titleSmall)
+                    Text("Supported Media: ${eco.supportedMediaTypes.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                    Text("Upstream Repo: ${eco.upstreamUrl}", style = MaterialTheme.typography.bodySmall)
+                    Text("Extension Format: ${eco.extensionFormat.name} (${eco.catalogFormat})", style = MaterialTheme.typography.bodySmall)
+                    Text("Runtime Required: ${runtimeDesc?.name ?: eco.runtimeId} (${runtimeDesc?.memoryLimitMb ?: 16} MB cap)", style = MaterialTheme.typography.bodySmall)
                     Text("Details: ${eco.compatibilityNote}", style = MaterialTheme.typography.bodySmall)
                     if (eco.knownLimitations.isNotBlank()) {
                         Text("Limitations: ${eco.knownLimitations}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -457,8 +476,9 @@ fun EcosystemManagerScreen(
             confirmButton = {
                 Button(onClick = {
                     val targetUrl = eco.defaultRepoUrl.ifBlank { "https://example.org" }
+                    val builderEco = if (eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR) "AKARI_JS" else eco.id
                     selectedDetailEco = null
-                    onOpenExtensionBuilder(targetUrl, eco.id)
+                    onOpenExtensionBuilder(targetUrl, builderEco)
                 }) {
                     Icon(Icons.Default.Build, contentDescription = null)
                     Text(" Open AI Builder")
@@ -548,8 +568,10 @@ fun EcosystemManagerScreen(
                                     Text(cand.titleName(), style = MaterialTheme.typography.titleSmall)
                                     Text("${cand.ecosystem} · ${cand.baseUrl}", style = MaterialTheme.typography.labelSmall)
                                 }
+                                val canInstallDirectly = eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR &&
+                                    eco.compatibilityLevel != EcosystemCompatibilityLevel.REGISTERED
                                 FilledTonalButton(
-                                    enabled = eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR,
+                                    enabled = canInstallDirectly,
                                     onClick = {
                                         scope.launch {
                                             runtimeManager.lifecycleManager.installOrUpdate(cand)
@@ -558,7 +580,13 @@ fun EcosystemManagerScreen(
                                     },
                                 ) {
                                     Icon(Icons.Default.Download, contentDescription = null)
-                                    Text(if (alreadyInstalled) " Update" else " Install")
+                                    Text(
+                                        when {
+                                            !canInstallDirectly -> " Catalog Only"
+                                            alreadyInstalled -> " Update"
+                                            else -> " Install"
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -568,6 +596,15 @@ fun EcosystemManagerScreen(
             }
         }
     }
+}
+
+private fun EcosystemCompatibilityLevel.displayLabel(): String = when (this) {
+    EcosystemCompatibilityLevel.REGISTERED -> "Registered"
+    EcosystemCompatibilityLevel.CATALOG_AVAILABLE -> "Catalog Available"
+    EcosystemCompatibilityLevel.RUNTIME_AVAILABLE -> "Runtime Available"
+    EcosystemCompatibilityLevel.INSTALL_SUPPORTED -> "Installable"
+    EcosystemCompatibilityLevel.EXECUTION_VERIFIED -> "Execution Verified"
+    EcosystemCompatibilityLevel.FULLY_COMPATIBLE -> "Fully Compatible"
 }
 
 private fun ExtensionManifest.titleName(): String = "$name v$version"

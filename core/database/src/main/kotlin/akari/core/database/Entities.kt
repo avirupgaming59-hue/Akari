@@ -219,3 +219,22 @@ data class SyncCheckpointEntity(
     val lastSyncedAt: Long,
     val accountEmail: String = "",
 )
+
+@Entity(
+    tableName = "manga_reader_overrides",
+    foreignKeys = [
+        ForeignKey(
+            entity = LibraryEntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["entryId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["entryId"], unique = true)],
+)
+data class MangaReaderOverrideEntity(
+    @PrimaryKey val entryId: String,
+    val overrideJson: String,
+    val updatedAt: Long = System.currentTimeMillis(),
+)
+
