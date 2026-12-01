@@ -20,7 +20,8 @@ data class AkariStrings(
     val searchHint: String = "Search titles, authors, or sources…",
     val importLocal: String = "Import File",
     val emptyLibraryTitle: String = "Your Sanctuary is Quiet",
-    val emptyLibraryBody: String = "Discover manga, public-domain novels, and anime in Browse—or import CBZ, EPUB, FB2, TXT, or video files directly from your device.",
+    val emptyLibraryBody: String = "Discover manga, public-domain novels, and anime in Browse—or import CBZ, EPUB, FB2, TXT," +
+        "or video files directly from your device.",
     val browseSources: String = "Browse Catalogs",
     val addToLibrary: String = "Add to Library",
     val inLibrary: String = "In Library",
