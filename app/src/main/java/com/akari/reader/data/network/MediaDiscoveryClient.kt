@@ -29,7 +29,9 @@ class MediaDiscoveryClient {
     suspend fun searchMangaDex(query: String): Result<List<MediaItemEntity>> = withContext(Dispatchers.IO) {
         runCatching {
             val encoded = URLEncoder.encode(query.ifBlank { "adventure" }, "UTF-8")
-            val url = "https://api.mangadex.org/manga?title=$encoded&limit=15&includes[]=cover_art&contentRating[]=safe&contentRating[]=suggestive&order[followedCount]=desc"
+            val url = "https://api.mangadex.org/manga?" +
+                "title=$encoded&limit=15&includes[]=cover_art&" +
+                "contentRating[]=safe&contentRating[]=suggestive&order[followedCount]=desc"
             val req = Request.Builder()
                 .url(url)
                 .header("User-Agent", "AKARI-Android/1.0")
