@@ -20,7 +20,9 @@ data class ParsedNovelBook(
 object NovelParser {
 
     private val chapterHeadingRegex = Regex(
-        pattern = """^(?:#{1,3}\s+.+|(?:chapter|chap\.|part|book|prologue|epilogue|interlude)\s*[\dIVXLC.:-]*.*|(?:অধ্যায়|পর্ব|পরিচ্ছেদ|ভূমিকা|উপসংহার)\s*[\d০-৯.:-]*.*|第[\d一二三四五六七八九十百千]+[章話節回].*|プロローグ.*|エピローグ.*)$""",
+        pattern = """"""^(?:#{1,3}\s+.+|(?:chapter|chap\.|part|book|prologue|epilogue|interlude)""" +
+            """\s*[\dIVXLC.:-]*.*|(?:অধ্যায়|পর্ব|পরিচ্ছেদ|ভূমিকা|উপসংহার)\s*[\d০-৯.:-]""" +
+            """*.*|第[\d一二三四五六七八九十百千]+[章話節回].*|プロローグ.*|エピローグ.*)$""",
         options = setOf(RegexOption.IGNORE_CASE)
     )
 
@@ -334,7 +336,8 @@ object NovelParser {
             ncxHref?.let { href ->
                 val ncxXml = entries[resolveZipPath(href)]?.let(::decodeBytesWithBom)
                 if (ncxXml != null) {
-                    Regex("""(?is)<navPoint[^>]*>.*?<navLabel[^>]*>\s*<text[^>]*>(.*?)</text>.*?</navLabel>.*?<content\s+[^>]*src\s*=\s*["']([^"']+)["']""").findAll(ncxXml)
+                    Regex(""""""(?is)<navPoint[^>]*>.*?<navLabel[^>]*>\s*<text[^>]*>(.*?)</text>.*?</nav""" +
+                    """Label>.*?<content\s+[^>]*src\s*=\s*["']([^"']+)["']""").findAll(ncxXml)
                         .forEach { m ->
                             val label = decodeHtmlEntities(m.groupValues[1]).trim()
                             val src = resolveZipPath(m.groupValues[2])
