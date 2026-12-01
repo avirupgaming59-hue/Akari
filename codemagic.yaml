@@ -1,0 +1,91 @@
+workflows:
+  akari-android-verify:
+    name: AKARI Android build and verification
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    environment:
+      java: 21
+      node: 20
+
+    scripts:
+      - name: Configure Android SDK
+        script: |
+          set -euo pipefail
+
+          # Codemagic macOS images install the Android SDK here.
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/share/android-sdk}}"
+          if [ ! -d "$SDK_ROOT" ] && [ -d "/usr/local/share/android-sdk" ]; then
+            SDK_ROOT="/usr/local/share/android-sdk"
+          fi
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "Android SDK root was not found: $SDK_ROOT"
+            exit 1
+          fi
+
+          # Resolve sdkmanager explicitly; it is not guaranteed to be on PATH.
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -perm -111 -print -quit 2>/dev/null || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "sdkmanager executable was not found under $SDK_ROOT/cmdline-tools"
+            find "$SDK_ROOT" -maxdepth 5 -type f -name sdkmanager -print 2>/dev/null || true
+            exit 1
+          fi
+
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export PATH="$(dirname "$SDKMANAGER"):$SDK_ROOT/platform-tools:$PATH"
+
+          echo "Android SDK root: $SDK_ROOT"
+          echo "Android SDK manager: $SDKMANAGER"
+          printf 'sdk.dir=%s\n' "$SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+
+          # sdkmanager may close the input pipe after accepting all licenses.
+          # Temporarily disable pipefail so yes receiving SIGPIPE (141) does not
+          # fail this step; the sdkmanager exit status remains the pipeline status.
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Verify Gradle wrapper
+        script: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          java -version
+          ./gradlew --version
+
+      - name: Run unit tests
+        script: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace \
+            :app:testDebugUnitTest \
+            :data:testDebugUnitTest
+
+      - name: Run Android lint
+        script: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace :app:lintDebug :app:lintRelease
+
+      - name: Run browser simulator smoke test
+        script: |
+          set -euo pipefail
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node tools/akari-device-simulator/test.mjs
+
+      - name: Build verified Debug and Release APKs
+        script: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace \
+            :app:assembleDebug \
+            :app:assembleRelease
+
+    artifacts:
+      - app/build/outputs/apk/**/*.apk
+      - app/build/reports/**/*
+      - app/build/test-results/**/*
+      - app/build/outputs/androidTest-results/**/*
+      - app/build/reports/androidTests/**/*

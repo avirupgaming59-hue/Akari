@@ -1,11 +1,17 @@
-*.iml
+# Build files
 .gradle
-/local.properties
-/.idea/
-.DS_Store
-/build
-/app/build
+.kotlin
+build
+
+# IDE files
+*.iml
+.idea/*
+!.idea/icon.svg
 /captures
-.externalNativeBuild
-.cxx
-.env
+
+# Configuration files
+keystore.properties
+local.properties
+
+# macOS specific files
+.DS_Store

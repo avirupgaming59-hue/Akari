@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">AKARI</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_manga">Manga</string>
+    <string name="nav_novels">Novels</string>
+    <string name="nav_anime">Anime</string>
+    <string name="nav_more">More</string>
+
+    <string name="hub_title">AKARI Feature Hub</string>
+    <string name="hub_search_hint">Search tools, AI, browser, cloud…</string>
+    <string name="hub_cat_browser">Browser &amp; Web</string>
+    <string name="hub_cat_ai">AI Center</string>
+    <string name="hub_cat_cloud">Cloud &amp; Development</string>
+    <string name="hub_cat_extensions">Extensions &amp; Sources</string>
+    <string name="hub_cat_data">Data &amp; Utilities</string>
+
+    <string name="action_import_saf">Import via Files (SAF)</string>
+    <string name="action_add_sample">Create Local Entry</string>
+    <string name="action_backup_create">Create Encrypted Backup</string>
+    <string name="action_backup_restore">Restore Encrypted Backup</string>
+    <string name="offline_mode_badge">Local-First Mode</string>
+    <string name="cloud_consent_required">Cloud AI requires explicit permission before sending page content.</string>
+</resources>

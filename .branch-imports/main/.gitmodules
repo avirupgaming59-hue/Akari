@@ -1,0 +1,4 @@
+[submodule "third_party/tsuki-for-akari"]
+	path = third_party/tsuki-for-akari
+	url = https://github.com/avirupgaming59-hue/Tsuki-for-Akari.git
+	branch = devel

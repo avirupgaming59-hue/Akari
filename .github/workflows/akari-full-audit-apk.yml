@@ -1,0 +1,84 @@
+name: Akari Full Audit and APK Build
+
+on:
+  push:
+    branches:
+      - akari/universal-ecosystem-integration
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Do not cancel a full-project validation run midway. Pushes are serialized.
+concurrency:
+  group: akari-full-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  full-validation:
+    name: Full repository validation and Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+
+      - name: Record repository inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Tracked files: $(git ls-files | wc -l)"
+          echo "Kotlin files: $(git ls-files '*.kt' '*.kts' | wc -l)"
+          echo "XML files: $(git ls-files '*.xml' | wc -l)"
+          echo "JSON files: $(git ls-files '*.json' | wc -l)"
+          echo "Gradle files: $(git ls-files '*gradle*' | wc -l)"
+          git diff --check
+
+      # One Gradle invocation configures the project once and executes all
+      # verification, lint, and APK tasks. --continue gathers independent
+      # task failures instead of stopping at the first failing task.
+      - name: Run full project checks, tests, lint, and debug APK build
+        run: ./gradlew check lintDebug :app:assembleDebug --continue --no-daemon --stacktrace --console=plain
+
+      - name: Verify APK output exists
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find app/build/outputs/apk -type f -name '*.apk' -print -quit | grep -q .; then
+            find app/build/outputs/apk -type f -name '*.apk' -print
+          else
+            echo "No APK was produced."
+            exit 1
+          fi
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: akari-validation-reports
+          path: |
+            **/build/reports/tests/**
+            **/build/reports/lint-results-*.html
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload debug APK
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: akari-debug-apk
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,41 @@
+name: Import Mihon baseline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-mihon.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-baseline:
+    name: Import complete Mihon source snapshot into AKARI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone the selected Mihon reference branch
+        env:
+          SOURCE_REPOSITORY: avirupgaming59-hue/mihon
+          SOURCE_BRANCH: tsuki-development
+        run: |
+          git clone --depth 1 --single-branch --branch "$SOURCE_BRANCH" "https://github.com/$SOURCE_REPOSITORY.git" "$RUNNER_TEMP/mihon"
+
+      - name: Prepare a clean AKARI baseline snapshot
+        run: |
+          rm -rf "$RUNNER_TEMP/mihon/.git"
+          rm -rf "$RUNNER_TEMP/mihon/.github/workflows"
+          git -C "$RUNNER_TEMP/mihon" init -b mihon-baseline
+          git -C "$RUNNER_TEMP/mihon" config user.name "AKARI Import Bot"
+          git -C "$RUNNER_TEMP/mihon" config user.email "akari-import-bot@users.noreply.github.com"
+          git -C "$RUNNER_TEMP/mihon" add -A
+          git -C "$RUNNER_TEMP/mihon" commit -m "Import complete Mihon source snapshot"
+
+      - name: Push the baseline branch to the private AKARI repository
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          git -C "$RUNNER_TEMP/mihon" remote add akari "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$RUNNER_TEMP/mihon" push akari HEAD:refs/heads/mihon-baseline
