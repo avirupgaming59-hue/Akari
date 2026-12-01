@@ -107,7 +107,7 @@ androidxTestCore = "1.6.1"
 androidxTestExtJunit = "1.2.1"
 [libraries]
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "androidx-security-crypto" }
-androidx-compose-material3-window-size-class = { module = "androidx.compose.material3:material3-window-size-class" }
+androidx-compose-material3-window-size = { module = "androidx.compose.material3:material3-window-size-class" }
 aboutLibraries-compose = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutLibraries" }
 android-desugar = { module = "com.android.tools:desugar_jdk_libs", version.ref = "android-desugar" }
 android-gradle = { module = "com.android.tools.build:gradle", version.ref = "android-gradle" }
