@@ -20,7 +20,8 @@ data class ParsedNovelBook(
 object NovelParser {
 
     private val chapterHeadingRegex = Regex(
-        pattern = """"""^(?:#{1,3}\s+.+|(?:chapter|chap\.|part|book|prologue|epilogue|interlude)""" +
+        pattern = """""""""^(?:#{1,3}\s+.+|(?:chapter|chap\.|part|book|prologue|epilogue|interlu""" +
+            """de)""" +
             """\s*[\dIVXLC.:-]*.*|(?:অধ্যায়|পর্ব|পরিচ্ছেদ|ভূমিকা|উপসংহার)\s*[\d০-৯.:-]""" +
             """*.*|第[\d一二三四五六七八九十百千]+[章話節回].*|プロローグ.*|エピローグ.*)$""",
         options = setOf(RegexOption.IGNORE_CASE)
