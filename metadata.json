@@ -1,6 +1,6 @@
 {
   "name": "AKARI",
-  "description": "Hybrid local-first manga, novel, and anime reader with provider-agnostic AI workspace, on-device OCR, WebView intelligence, encrypted backups, and cloud runtime controls.",
+  "description": "Android manga, comic, and light novel reader with library management, chapter updates, reading history, universal extension repository metadata, and customizable Mihon-style themes.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
