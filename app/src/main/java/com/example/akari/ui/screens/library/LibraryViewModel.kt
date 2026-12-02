@@ -108,7 +108,7 @@ class LibraryViewModel(
         )
     }
 
-    private val prefsFlow = combine(
+    private val prefsFlow = combine<Any?, Array<Any?>>(
         repository.preferences.libraryDisplayMode,
         repository.preferences.librarySortMode,
         repository.preferences.librarySortAscending,

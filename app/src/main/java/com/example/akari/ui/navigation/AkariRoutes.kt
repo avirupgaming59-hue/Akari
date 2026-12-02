@@ -51,3 +51,28 @@ data class SettingsRoute(val initialSection: String = "")
 
 @Serializable
 data object AboutRoute
+
+@Serializable
+data class AiWorkspaceRoute(
+    val initialSpecialistId: String = "core",
+    val initialMangaId: Long = -1L,
+    val initialPrompt: String = "",
+)
+
+@Serializable
+data object AiSpecialistsRoute
+
+@Serializable
+data class AiSpecialistSettingsRoute(val specialistId: String = "core")
+
+@Serializable
+data object AiModelsPerformanceRoute
+
+@Serializable
+data object AiKnowledgeRoute
+
+@Serializable
+data object AiSecurityAuditRoute
+
+@Serializable
+data object AiDiagnosticsSelfTestRoute

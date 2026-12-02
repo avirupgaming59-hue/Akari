@@ -1,6 +1,13 @@
 package com.example.akari
 
 import android.app.Application
+import com.example.akari.data.ai.AiCoordinator
+import com.example.akari.data.ai.AiPreferencesStore
+import com.example.akari.data.ai.AiSecurityManager
+import com.example.akari.data.ai.AiSelfTestRunner
+import com.example.akari.data.ai.GeminiAiGateway
+import com.example.akari.data.ai.KnowledgeRagEngine
+import com.example.akari.data.ai.LowRamAiRuntime
 import com.example.akari.data.local.AkariDatabase
 import com.example.akari.data.local.AppPreferences
 import com.example.akari.data.remote.MangaDexClient
@@ -34,4 +41,21 @@ class AppContainer(application: Application) {
         mangaDexClient = mangaDexClient,
         universalRepoClient = universalRepositoryClient,
     )
+
+    val aiPreferencesStore = AiPreferencesStore(application)
+    val lowRamAiRuntime = LowRamAiRuntime(application, aiPreferencesStore)
+    val aiSecurityManager = AiSecurityManager(aiPreferencesStore)
+    val knowledgeRagEngine = KnowledgeRagEngine(database.dao(), repository, aiPreferencesStore)
+    val geminiAiGateway = GeminiAiGateway()
+    val aiCoordinator = AiCoordinator(
+        context = application,
+        dao = database.dao(),
+        repository = repository,
+        store = aiPreferencesStore,
+        runtime = lowRamAiRuntime,
+        security = aiSecurityManager,
+        knowledge = knowledgeRagEngine,
+        geminiGateway = geminiAiGateway,
+    )
+    val aiSelfTestRunner = AiSelfTestRunner(aiCoordinator)
 }
