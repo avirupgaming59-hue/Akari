@@ -22,9 +22,12 @@ object NetworkSecurityUtils {
         3306, 3389, 5432, 5900, 6379, 9200, 11211, 27017,
     )
 
-    fun ssrfSafeDns(allowPrivateLanForSelfHosted: Boolean = false): Dns = object : Dns {
+    fun ssrfSafeDns(
+        allowPrivateLanForSelfHosted: Boolean = false,
+        delegateDns: Dns = Dns.SYSTEM,
+    ): Dns = object : Dns {
         override fun lookup(hostname: String): List<InetAddress> {
-            val resolved = Dns.SYSTEM.lookup(hostname)
+            val resolved = delegateDns.lookup(hostname)
             if (!allowPrivateLanForSelfHosted) {
                 val blocked = resolved.firstOrNull { isPrivateOrLoopbackAddress(it) }
                 if (blocked != null) {
@@ -40,13 +43,14 @@ object NetworkSecurityUtils {
         readTimeoutSec: Long = 45L,
         writeTimeoutSec: Long = 30L,
         allowPrivateLanForSelfHosted: Boolean = false,
+        delegateDns: Dns = Dns.SYSTEM,
     ): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(connectTimeoutSec, TimeUnit.SECONDS)
         .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
         .writeTimeout(writeTimeoutSec, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
-        .dns(ssrfSafeDns(allowPrivateLanForSelfHosted))
+        .dns(ssrfSafeDns(allowPrivateLanForSelfHosted, delegateDns))
         .build()
 
     fun validatePublicHttpsUrl(
@@ -94,13 +98,21 @@ object NetworkSecurityUtils {
     fun validateResolvedAddresses(
         host: String,
         allowPrivateLanForSelfHosted: Boolean = false,
+        dns: Dns = Dns.SYSTEM,
     ) {
         val cleanHost = host.trim().lowercase().removePrefix("[").removeSuffix("]")
         if (cleanHost.isBlank()) throw SecurityException("Empty hostname.")
         if (!allowPrivateLanForSelfHosted && isPrivateOrLoopbackHost(cleanHost)) {
             throw SecurityException("Blocked private/loopback host: $cleanHost")
         }
-        val ips = runCatching { InetAddress.getAllByName(cleanHost) }.getOrNull().orEmpty()
+        val ips = try {
+            dns.lookup(cleanHost)
+        } catch (err: UnknownHostException) {
+            if (err.message?.contains("Blocked DNS", ignoreCase = true) == true) {
+                throw SecurityException(err.message, err)
+            }
+            emptyList()
+        }
         if (!allowPrivateLanForSelfHosted && ips.any { isPrivateOrLoopbackAddress(it) }) {
             throw SecurityException("Blocked DNS resolution to private/loopback IP for $cleanHost")
         }
@@ -128,8 +140,7 @@ object NetworkSecurityUtils {
             val addr = runCatching { InetAddress.getByName(lower) }.getOrNull() ?: return true
             return isPrivateOrLoopbackAddress(addr)
         }
-        val ips = runCatching { InetAddress.getAllByName(lower) }.getOrNull() ?: return false
-        return ips.any { isPrivateOrLoopbackAddress(it) }
+        return false
     }
 
     fun isPrivateOrLoopbackAddress(address: InetAddress): Boolean {

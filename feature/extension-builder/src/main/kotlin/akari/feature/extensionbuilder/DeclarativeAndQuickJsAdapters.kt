@@ -95,11 +95,37 @@ class DeclarativeJsoupRuntimeAdapter(
         permissionManager.requirePermission(manifest, ExtensionPermissionManager.PERM_DOM_EXTRACT)
         permissionManager.requirePermission(manifest, ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS)
         val html = sandbox.fetchBoundedText(manifest, chapterUrl)
-        val doc = Jsoup.parse(html, chapterUrl)
-        val sel = manifest.contentSelector.ifBlank {
-            "article p, img[src], img[data-src], video[src], video source[src], source[src], iframe[src]"
+        return extractContentPreviewFromHtml(manifest, html, chapterUrl)
+    }
+
+    fun extractContentPreviewFromHtml(
+        manifest: ExtensionManifest,
+        html: String,
+        chapterUrl: String,
+    ): List<String> {
+        val rawSel = manifest.contentSelector.trim()
+        if (rawSel.startsWith("regex:", ignoreCase = true)) {
+            val pattern = rawSel.substringAfter(":").trim()
+            if (pattern.isNotBlank()) {
+                val regex = runCatching { Regex(pattern) }.getOrNull()
+                if (regex != null) {
+                    return regex.findAll(html)
+                        .take(120)
+                        .mapNotNull { m ->
+                            val raw = m.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: m.value
+                            val abs = resolveRelativeAgainstBase(chapterUrl, raw.trim())
+                            if (isSafePublicUrl(abs)) abs else null
+                        }
+                        .distinct()
+                        .toList()
+                }
+            }
         }
-        return safeSelect(doc, sel).take(80).mapNotNull { el ->
+        val doc = Jsoup.parse(html, chapterUrl)
+        val sel = rawSel.ifBlank {
+            "article p, img[src], img[data-src], img[data-lazy-src], img[data-original], video[src], video source[src], source[src], iframe[src]"
+        }
+        return safeSelect(doc, sel).take(120).mapNotNull { el ->
             when (el.tagName().lowercase()) {
                 "img", "video", "source", "iframe" -> resolveImageOrMediaSrc(el)
                 "a" -> el.absUrl("href").takeIf { isSafePublicUrl(it) } ?: el.text().trim().takeIf { it.isNotBlank() }
@@ -117,7 +143,7 @@ class DeclarativeJsoupRuntimeAdapter(
         val doc = Jsoup.parse(html, baseUrl)
         val listSel = manifest.listSelector.ifBlank { "article, .card, .item, li" }
         val titleSel = manifest.titleSelector.ifBlank { "h1, h2, h3, a" }
-        val coverSel = manifest.coverSelector.ifBlank { "img[src], img[data-src]" }
+        val coverSel = manifest.coverSelector.ifBlank { "img[src], img[data-src], img[data-original]" }
         val cards = safeSelect(doc, listSel).take(40)
         return cards.mapIndexedNotNull { idx, el ->
             val titleEl = safeSelectFirst(el, titleSel) ?: safeSelectFirst(el, "a")
@@ -166,9 +192,10 @@ class DeclarativeJsoupRuntimeAdapter(
 
     private fun resolveImageOrMediaSrc(el: org.jsoup.nodes.Element): String? {
         val candidates = listOf(
-            el.absUrl("src"),
             el.absUrl("data-src"),
             el.absUrl("data-lazy-src"),
+            el.absUrl("data-original"),
+            el.absUrl("src"),
         )
         return candidates.firstOrNull { isSafePublicUrl(it) }
     }

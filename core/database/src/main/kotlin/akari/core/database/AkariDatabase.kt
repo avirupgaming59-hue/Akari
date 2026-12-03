@@ -23,8 +23,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CloudJobEntity::class,
         SyncCheckpointEntity::class,
         MangaReaderOverrideEntity::class,
+        SourceMangaLinkEntity::class,
+        MangaChapterManifestEntity::class,
+        MangaPageSpecEntity::class,
+        ImageDiskCacheIndexEntity::class,
+        W2EAnalysisHistoryEntity::class,
+        ExtensionVersionEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class AkariDatabase : RoomDatabase() {
@@ -40,6 +46,11 @@ abstract class AkariDatabase : RoomDatabase() {
     abstract fun cloudJobDao(): CloudJobDao
     abstract fun syncCheckpointDao(): SyncCheckpointDao
     abstract fun mangaReaderOverrideDao(): MangaReaderOverrideDao
+    abstract fun sourceMangaLinkDao(): SourceMangaLinkDao
+    abstract fun mangaPageManifestDao(): MangaPageManifestDao
+    abstract fun imageDiskCacheIndexDao(): ImageDiskCacheIndexDao
+    abstract fun w2eAnalysisHistoryDao(): W2EAnalysisHistoryDao
+    abstract fun extensionVersionDao(): ExtensionVersionDao
 
     companion object {
         private const val DB_NAME = "akari_local.db"
@@ -163,13 +174,145 @@ abstract class AkariDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cached_catalog_items ADD COLUMN language TEXT NOT NULL DEFAULT 'en'")
+                db.execSQL("ALTER TABLE cached_catalog_items ADD COLUMN tagsCsv TEXT NOT NULL DEFAULT ''")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS source_manga_links (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        canonicalLibraryEntryId TEXT NOT NULL,
+                        sourceId TEXT NOT NULL,
+                        ecosystemId TEXT NOT NULL,
+                        sourceTitle TEXT NOT NULL,
+                        sourceUrl TEXT NOT NULL,
+                        coverUrl TEXT,
+                        language TEXT NOT NULL,
+                        isPrimary INTEGER NOT NULL,
+                        lastSyncedAt INTEGER NOT NULL,
+                        FOREIGN KEY(canonicalLibraryEntryId) REFERENCES library_entries(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_source_manga_links_canonicalLibraryEntryId ON source_manga_links (canonicalLibraryEntryId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_source_manga_links_sourceId_sourceUrl ON source_manga_links (sourceId, sourceUrl)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS manga_chapter_manifests (
+                        chapterId TEXT NOT NULL PRIMARY KEY,
+                        libraryEntryId TEXT NOT NULL,
+                        sourceId TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        expectedPageCount INTEGER NOT NULL,
+                        extractedPageCount INTEGER NOT NULL,
+                        decodedPageCount INTEGER NOT NULL,
+                        failedPageCount INTEGER NOT NULL,
+                        missingIndicesCsv TEXT NOT NULL,
+                        duplicateUrlsRemoved INTEGER NOT NULL,
+                        duplicateSha256Detected INTEGER NOT NULL,
+                        usedWebViewFallback INTEGER NOT NULL,
+                        statusMessage TEXT NOT NULL,
+                        verifiedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_manga_chapter_manifests_libraryEntryId ON manga_chapter_manifests (libraryEntryId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_manga_chapter_manifests_status ON manga_chapter_manifests (status)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS manga_page_specs (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        chapterId TEXT NOT NULL,
+                        libraryEntryId TEXT NOT NULL,
+                        pageIndex INTEGER NOT NULL,
+                        imageUrl TEXT NOT NULL,
+                        refererUrl TEXT,
+                        localCacheKey TEXT,
+                        sha256 TEXT,
+                        widthPx INTEGER NOT NULL,
+                        heightPx INTEGER NOT NULL,
+                        byteSize INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        retryCount INTEGER NOT NULL,
+                        errorMessage TEXT,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_manga_page_specs_chapterId_pageIndex ON manga_page_specs (chapterId, pageIndex)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_manga_page_specs_status ON manga_page_specs (status)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS image_disk_cache_index (
+                        cacheKey TEXT NOT NULL PRIMARY KEY,
+                        imageUrl TEXT NOT NULL,
+                        chapterId TEXT NOT NULL,
+                        libraryEntryId TEXT NOT NULL,
+                        filePath TEXT NOT NULL,
+                        sha256 TEXT NOT NULL,
+                        widthPx INTEGER NOT NULL,
+                        heightPx INTEGER NOT NULL,
+                        byteSize INTEGER NOT NULL,
+                        lastAccessedAt INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_image_disk_cache_index_chapterId ON image_disk_cache_index (chapterId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_image_disk_cache_index_lastAccessedAt ON image_disk_cache_index (lastAccessedAt)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS w2e_analysis_history (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        targetUrl TEXT NOT NULL,
+                        domain TEXT NOT NULL,
+                        mediaType TEXT NOT NULL,
+                        detectedLanguage TEXT NOT NULL,
+                        structureSummary TEXT NOT NULL,
+                        requiresWebViewFallback INTEGER NOT NULL,
+                        detectedApiEndpointsJson TEXT NOT NULL,
+                        recommendedSelectorsJson TEXT NOT NULL,
+                        confidenceScore REAL NOT NULL,
+                        stagesSummary TEXT NOT NULL,
+                        generatedExtensionId TEXT,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_w2e_analysis_history_domain ON w2e_analysis_history (domain)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_w2e_analysis_history_createdAt ON w2e_analysis_history (createdAt)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS extension_versions (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        extensionId TEXT NOT NULL,
+                        version TEXT NOT NULL,
+                        checksumSha256 TEXT NOT NULL,
+                        changelog TEXT NOT NULL,
+                        manifestJson TEXT NOT NULL,
+                        packageZipPath TEXT,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_extension_versions_extensionId_createdAt ON extension_versions (extensionId, createdAt)")
+            }
+        }
+
         fun create(context: Context): AkariDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 AkariDatabase::class.java,
                 DB_NAME,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
 
         fun createInMemory(context: Context): AkariDatabase =

@@ -237,6 +237,12 @@ data class CatalogMediaItem(
     val mediaType: MediaType,
     val sourceExtensionId: String,
     val ecosystemId: String,
+    val language: String = "en",
+    val popularityScore: Int = 0,
+    val latestChapterTitle: String? = null,
+    val latestChapterNumber: Float? = null,
+    val updatedAt: Long = 0L,
+    val paginationNextUrl: String? = null,
 )
 
 @Serializable

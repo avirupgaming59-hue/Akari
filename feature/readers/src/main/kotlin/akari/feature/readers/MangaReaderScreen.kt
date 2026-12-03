@@ -89,15 +89,22 @@ import akari.core.common.SafStorageHelper
 import akari.core.database.BookmarkRepository
 import akari.core.database.GlossaryRepository
 import akari.core.database.LibraryRepository
+import akari.core.database.MangaPageManifestRepository
 import akari.core.database.MangaReaderSettingsRepository
 import akari.core.database.MangaScopedSettingsState
 import akari.core.database.ReadingProgressRepository
+import akari.core.database.SettingsRepository
+import akari.core.designsystem.AkariCompactOutlinedButton
 import akari.core.designsystem.AkariCompactTextButton
 import akari.core.designsystem.AkariCompactUi
+import akari.core.designsystem.SquareShape
 import akari.core.media.ChapterOrEpisode
 import akari.core.media.LibraryEntry
+import akari.core.media.MangaChapterCompletenessReport
+import akari.core.media.MangaChapterCompletenessStatus
 import akari.core.media.MangaNavigationMethod
 import akari.core.media.MangaOrientationLock
+import akari.core.media.MangaPageFetchStatus
 import akari.core.media.MangaPageTransition
 import akari.core.media.MangaReaderCategory
 import akari.core.media.MangaReaderSettings
@@ -105,6 +112,7 @@ import akari.core.media.MangaReaderSettingsScope
 import akari.core.media.MangaReadingMode
 import akari.core.media.MangaTapAction
 import akari.core.media.ReadingDirection
+import akari.core.media.RemoteChapterPageResolver
 import akari.core.media.isVerticalScrollMode
 import akari.feature.aicore.AIExecutionEngine
 import akari.feature.aicore.AIRequest
@@ -134,11 +142,20 @@ fun MangaReaderScreen(
     glossaryRepository: GlossaryRepository,
     initialDirection: ReadingDirection,
     safLibraryTreeUri: String = "",
+    remotePageResolver: RemoteChapterPageResolver? = null,
+    diskCacheManager: MangaDiskCacheManager? = null,
+    completenessEngine: MangaChapterCompletenessEngine? = null,
+    mangaPageManifestRepository: MangaPageManifestRepository? = null,
+    settingsRepository: SettingsRepository? = null,
     onNavigateBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val activeDiskCache = remember(diskCacheManager) { diskCacheManager ?: MangaDiskCacheManager(context.applicationContext) }
+    val activeCompleteness = remember(completenessEngine, activeDiskCache, mangaPageManifestRepository) {
+        completenessEngine ?: MangaChapterCompletenessEngine(activeDiskCache, mangaPageManifestRepository)
+    }
 
     val scopedState by mangaSettingsRepository.observeEffectiveSettings(entryId)
         .collectAsStateWithLifecycle(initialValue = MangaScopedSettingsState())
@@ -151,6 +168,10 @@ fun MangaReaderScreen(
     var currentPageInChapter by remember { mutableIntStateOf(0) }
     var activeChapterPageCount by remember { mutableIntStateOf(0) }
     var isBookmarked by remember { mutableStateOf(false) }
+    var chapterCompletenessReports by remember { mutableStateOf<Map<String, MangaChapterCompletenessReport>>(emptyMap()) }
+    var remoteLoadError by remember { mutableStateOf<String?>(null) }
+    var forceWebViewChapterIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var isRetryingChapter by remember { mutableStateOf(false) }
 
     var showChrome by remember { mutableStateOf(true) }
     var showSettingsDrawer by remember { mutableStateOf(false) }
@@ -176,6 +197,10 @@ fun MangaReaderScreen(
     }
     LaunchedEffect(decodePolicy, settings.autoClearCacheOnLowMemory) {
         pageCacheManager.updateBudget(decodePolicy.cacheBudgetKb, settings.autoClearCacheOnLowMemory)
+    }
+    LaunchedEffect(settings.diskCacheSizeMb) {
+        activeDiskCache.setMaxBudgetMb(settings.diskCacheSizeMb)
+        activeDiskCache.trimToBudget()
     }
 
     val surfaceArgb = MaterialTheme.colorScheme.surfaceContainerHigh.toArgb()
@@ -238,6 +263,7 @@ fun MangaReaderScreen(
 
     // Load library entry + chapter bundles ONLY when entry/chapter/reloadNonce changes — never on settings tweak!
     LaunchedEffect(entryId, activeChapterId, reloadNonce) {
+        remoteLoadError = null
         val loadedEntry = libraryRepository.getById(entryId)
         val observedChapters = progressRepository.observeChapters(entryId).firstOrNull().orEmpty()
         val currentCh = progressRepository.getChapter(activeChapterId)
@@ -257,14 +283,66 @@ fun MangaReaderScreen(
         val activeIdx = eligibleChapters.indexOfFirst { it.id == activeChapterId }.coerceAtLeast(0)
         // Load active chapter + nearby chapters cleanly for instant continuity & waterfall
         val sliceChapters = eligibleChapters.subList(activeIdx, eligibleChapters.size)
+        val newReports = LinkedHashMap<String, MangaChapterCompletenessReport>()
+        var activeChapterError: String? = null
         val loadedBundles = withContext(Dispatchers.IO) {
-            sliceChapters.map { ch ->
-                ChapterLoadBundle(
-                    chapter = ch,
-                    pages = resolveChapterPages(context, loadedEntry, ch),
-                )
+            sliceChapters.mapIndexed { sliceIndex, ch ->
+                val localPages = resolveLocalChapterPages(context, loadedEntry, ch)
+                val pages = when {
+                    localPages != null -> localPages
+                    !ch.url.isNullOrBlank() -> {
+                        // Hybrid Option C: NEVER fake remote manga chapters with BuiltInPage.
+                        if (loadedEntry == null || remotePageResolver == null) {
+                            if (sliceIndex == 0) {
+                                activeChapterError = "Remote chapter resolver is not configured for '${ch.title}'."
+                            }
+                            emptyList()
+                        } else if (sliceIndex == 0 || settings.readingMode == MangaReadingMode.WATERFALL) {
+                            val res = remotePageResolver.resolveChapterPages(
+                                libraryEntry = loadedEntry,
+                                chapter = ch,
+                                forceWebViewFallback = forceWebViewChapterIds.contains(ch.id),
+                            )
+                            res.fold(
+                                onSuccess = { resolved ->
+                                    val report = activeCompleteness.verifyAndPrepareChapter(
+                                        chapterId = ch.id,
+                                        libraryEntryId = loadedEntry.id,
+                                        sourceId = resolved.sourceId,
+                                        rawSpecs = resolved.pages,
+                                        usedWebViewFallback = resolved.usedWebViewFallback,
+                                    )
+                                    newReports[ch.id] = report
+                                    val validSpecs = report.pages.filter {
+                                        it.status != MangaPageFetchStatus.DUPLICATE_HASH_SKIPPED
+                                    }
+                                    if (validSpecs.isEmpty() && sliceIndex == 0) {
+                                        activeChapterError = report.statusMessage.ifBlank {
+                                            "No valid pages could be loaded for '${ch.title}'."
+                                        }
+                                    }
+                                    validSpecs.map { MangaPageSource.RemotePage(it) }
+                                },
+                                onFailure = { err ->
+                                    if (sliceIndex == 0) {
+                                        activeChapterError = err.localizedMessage
+                                            ?: "Failed to resolve remote chapter '${ch.title}'."
+                                    }
+                                    emptyList()
+                                },
+                            )
+                        } else {
+                            // Lazy neighbor chapters in non-waterfall modes resolve when activated or prefetched
+                            emptyList()
+                        }
+                    }
+                    else -> buildBuiltInFallbackPages(loadedEntry, ch)
+                }
+                ChapterLoadBundle(chapter = ch, pages = pages)
             }
         }
+        chapterCompletenessReports = chapterCompletenessReports + newReports
+        remoteLoadError = activeChapterError
         chapterBundles = loadedBundles
         val activeBundle = loadedBundles.firstOrNull { it.chapter.id == activeChapterId } ?: loadedBundles.firstOrNull()
         activeChapterPageCount = activeBundle?.pages?.size ?: 0
@@ -287,6 +365,39 @@ fun MangaReaderScreen(
                 isRead = ch.isRead || reachedEnd,
             )
         }
+    }
+
+    fun retryMissingPages(targetChapterId: String) {
+        val e = entry ?: return
+        if (isRetryingChapter) return
+        scope.launch {
+            isRetryingChapter = true
+            val existingReport = chapterCompletenessReports[targetChapterId]
+            val updated = if (existingReport != null) {
+                activeCompleteness.retryFailedOrMissingPages(
+                    chapterId = targetChapterId,
+                )
+            } else null
+            if (updated != null) {
+                chapterCompletenessReports = chapterCompletenessReports + (targetChapterId to updated)
+                val updatedPages = updated.pages
+                    .filter { it.status != MangaPageFetchStatus.DUPLICATE_HASH_SKIPPED }
+                    .map { MangaPageSource.RemotePage(it) }
+                chapterBundles = chapterBundles.map { bundle ->
+                    if (bundle.chapter.id == targetChapterId) bundle.copy(pages = updatedPages) else bundle
+                }
+                remoteLoadError = if (updatedPages.isEmpty()) updated.statusMessage else null
+                snackbarHostState.showSnackbar(updated.statusMessage)
+            } else {
+                reloadNonce++
+            }
+            isRetryingChapter = false
+        }
+    }
+
+    fun retryWithWebView(targetChapterId: String) {
+        forceWebViewChapterIds = forceWebViewChapterIds + targetChapterId
+        reloadNonce++
     }
 
     fun trySwitchToChapter(nextChapter: ChapterOrEpisode) {
@@ -315,6 +426,7 @@ fun MangaReaderScreen(
                 accentArgb = accentArgb,
                 textArgb = textArgb,
                 mutedArgb = mutedArgb,
+                diskCacheManager = activeDiskCache,
             )
             val bmp = bitmaps.firstOrNull() ?: return@launch
             runCatching {
@@ -433,15 +545,37 @@ fun MangaReaderScreen(
                 persistProgress(item.primaryChapter, item.primaryPageIndex, activeChapterPageCount)
                 if (ocrOverlayActive) runOcrOnCurrentPage(item)
 
-                // Preload ahead according to adaptive memory policy
+                // Preload ahead according to adaptive memory policy + bounded disk cache
                 val prefetchEnd = (pagerState.currentPage + decodePolicy.effectivePreloadCount).coerceAtMost(displayItems.lastIndex)
+                val remotePrefetchSpecs = ArrayList<akari.core.media.MangaChapterPageSpec>()
                 for (p in (pagerState.currentPage + 1)..prefetchEnd) {
                     val src = (displayItems.getOrNull(p) as? MangaDisplayItem.SinglePage)?.item?.source ?: continue
+                    if (src is MangaPageSource.RemotePage) {
+                        remotePrefetchSpecs += src.spec
+                    }
                     scope.launch {
                         loadProcessedBitmapsForPage(
                             context, src, settings, decodePolicy, pageCacheManager,
                             surfaceArgb, accentArgb, textArgb, mutedArgb,
+                            diskCacheManager = activeDiskCache,
                         )
+                    }
+                }
+                if (remotePrefetchSpecs.isNotEmpty()) {
+                    scope.launch {
+                        activeDiskCache.prefetchPages(remotePrefetchSpecs, maxPages = decodePolicy.effectivePreloadCount)
+                    }
+                }
+                // Next-chapter prefetch near end of current chapter
+                if (pagerState.currentPage >= (displayItems.lastIndex - 1).coerceAtLeast(0)) {
+                    val nextCh = allChapters.getOrNull(allChapters.indexOfFirst { it.id == activeChapterId } + 1)
+                    val loadedEntry = entry
+                    if (nextCh != null && !nextCh.url.isNullOrBlank() && loadedEntry != null && remotePageResolver != null) {
+                        scope.launch {
+                            remotePageResolver.resolveChapterPages(loadedEntry, nextCh).onSuccess { nextRes ->
+                                activeDiskCache.prefetchPages(nextRes.pages, maxPages = 2)
+                            }
+                        }
                     }
                 }
             }
@@ -455,6 +589,18 @@ fun MangaReaderScreen(
                 currentPageInChapter = item.primaryPageIndex
                 isBookmarked = item.primaryChapter.isBookmarked
                 persistProgress(item.primaryChapter, item.primaryPageIndex, activeChapterPageCount)
+
+                val prefetchEnd = (verticalListState.firstVisibleItemIndex + decodePolicy.effectivePreloadCount)
+                    .coerceAtMost(displayItems.lastIndex)
+                val remotePrefetch = ((verticalListState.firstVisibleItemIndex + 1)..prefetchEnd)
+                    .mapNotNull { idx ->
+                        ((displayItems.getOrNull(idx) as? MangaDisplayItem.SinglePage)?.item?.source as? MangaPageSource.RemotePage)?.spec
+                    }
+                if (remotePrefetch.isNotEmpty()) {
+                    scope.launch {
+                        activeDiskCache.prefetchPages(remotePrefetch, maxPages = decodePolicy.effectivePreloadCount)
+                    }
+                }
             }
         }
 
@@ -514,7 +660,50 @@ fun MangaReaderScreen(
         ) { _ ->
             Box(modifier = Modifier.fillMaxSize()) {
                 if (displayItems.isEmpty()) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter))
+                    if (remoteLoadError != null) {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(16.dp)
+                                .clip(SquareShape)
+                                .border(1.dp, MaterialTheme.colorScheme.error, SquareShape)
+                                .background(MaterialTheme.colorScheme.errorContainer)
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Remote Chapter Unavailable",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            Text(
+                                text = remoteLoadError.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                AkariCompactOutlinedButton(
+                                    onClick = { reloadNonce++ },
+                                    modifier = Modifier.testTag("manga_remote_retry_btn"),
+                                ) {
+                                    Text("Retry", style = MaterialTheme.typography.labelMedium)
+                                }
+                                activeChapter?.id?.let { chId ->
+                                    AkariCompactOutlinedButton(
+                                        onClick = { retryWithWebView(chId) },
+                                        modifier = Modifier.testTag("manga_webview_retry_btn"),
+                                    ) {
+                                        Text("WebView Fallback", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                                AkariCompactTextButton(onClick = onNavigateBack) {
+                                    Text("Back", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter))
+                    }
                 } else {
                     when (settings.readingMode) {
                         MangaReadingMode.WEBTOON,
@@ -545,6 +734,8 @@ fun MangaReaderScreen(
                                                 onTapNormalized = ::handleTap,
                                                 onLongPressBitmap = { pageActionBitmap = it },
                                                 onBitmapReady = { if (idx == currentDisplayIndex) currentVisibleBitmap = it },
+                                                diskCacheManager = activeDiskCache,
+                                                onRetryPage = { activeChapter?.id?.let(::retryMissingPages) },
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp),
                                             )
                                         }
@@ -570,6 +761,8 @@ fun MangaReaderScreen(
                                     onTapNormalized = ::handleTap,
                                     onLongPressBitmap = { pageActionBitmap = it },
                                     onBitmapReady = { if (idx == currentDisplayIndex) currentVisibleBitmap = it },
+                                    diskCacheManager = activeDiskCache,
+                                    onRetryPage = { activeChapter?.id?.let(::retryMissingPages) },
                                 )
                             }
                         }
@@ -593,6 +786,8 @@ fun MangaReaderScreen(
                                     onTapNormalized = ::handleTap,
                                     onLongPressBitmap = { pageActionBitmap = it },
                                     onBitmapReady = { if (idx == currentDisplayIndex) currentVisibleBitmap = it },
+                                    diskCacheManager = activeDiskCache,
+                                    onRetryPage = { activeChapter?.id?.let(::retryMissingPages) },
                                 )
                             }
                         }
@@ -786,6 +981,60 @@ fun MangaReaderScreen(
                     }
                 }
 
+                // Chapter Completeness Status Banner (visible when partial/failed or while top chrome is shown for remote chapters)
+                val activeReport = chapterCompletenessReports[activeChapterId]
+                val showCompletenessBanner = activeReport != null && (
+                    activeReport.status == MangaChapterCompletenessStatus.PARTIALLY_AVAILABLE ||
+                        activeReport.status == MangaChapterCompletenessStatus.RETRY_REQUIRED ||
+                        activeReport.status == MangaChapterCompletenessStatus.FAILED ||
+                        showChrome
+                    )
+                if (showCompletenessBanner && activeReport != null && !showSettingsDrawer) {
+                    Surface(
+                        shape = SquareShape,
+                        color = if (activeReport.status == MangaChapterCompletenessStatus.COMPLETE) {
+                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
+                        } else {
+                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.94f)
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = AkariCompactUi.TopBarHeight + 6.dp, start = 10.dp, end = 10.dp)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquareShape)
+                            .testTag("chapter_completeness_banner"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "${activeReport.status.label}: ${activeReport.decodedPageCount}/${activeReport.expectedPageCount} pages" +
+                                    if (activeReport.usedWebViewFallback) " (WebView)" else "",
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (activeReport.failedPageCount > 0 || activeReport.missingIndices.isNotEmpty()) {
+                                AkariCompactTextButton(
+                                    onClick = { retryMissingPages(activeChapterId) },
+                                    enabled = !isRetryingChapter,
+                                    modifier = Modifier.testTag("retry_missing_pages_btn"),
+                                ) {
+                                    Text(if (isRetryingChapter) "Retrying…" else "Retry Missing", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            if (activeReport.status != MangaChapterCompletenessStatus.COMPLETE && !activeReport.usedWebViewFallback) {
+                                AkariCompactTextButton(
+                                    onClick = { retryWithWebView(activeChapterId) },
+                                    modifier = Modifier.testTag("retry_webview_banner_btn"),
+                                ) {
+                                    Text("WebView Retry", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Unified Bottom Reader Settings Drawer
                 ReaderSettingsDrawer(
                     visible = showSettingsDrawer,
@@ -799,6 +1048,8 @@ fun MangaReaderScreen(
                     onStatusMessage = { msg ->
                         scope.launch { snackbarHostState.showSnackbar(msg) }
                     },
+                    diskCacheManager = activeDiskCache,
+                    settingsRepository = settingsRepository,
                     onDismiss = { showSettingsDrawer = false },
                 )
             }
@@ -809,6 +1060,7 @@ fun MangaReaderScreen(
     pendingTransitionChapter?.let { targetCh ->
         AlertDialog(
             onDismissRequest = { pendingTransitionChapter = null },
+            shape = SquareShape,
             title = { Text("Next chapter") },
             text = { Text("Open ${targetCh.title}?") },
             confirmButton = {
@@ -886,6 +1138,8 @@ private fun RenderPagedItem(
     onTapNormalized: (Float, Float) -> Unit,
     onLongPressBitmap: (Bitmap) -> Unit,
     onBitmapReady: (Bitmap) -> Unit,
+    diskCacheManager: MangaDiskCacheManager? = null,
+    onRetryPage: (() -> Unit)? = null,
 ) {
     when (item) {
         is MangaDisplayItem.SinglePage -> {
@@ -901,6 +1155,8 @@ private fun RenderPagedItem(
                 onTapNormalized = onTapNormalized,
                 onLongPressBitmap = onLongPressBitmap,
                 onBitmapReady = onBitmapReady,
+                diskCacheManager = diskCacheManager,
+                onRetryPage = onRetryPage,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -915,6 +1171,8 @@ private fun RenderPagedItem(
                 onTapNormalized = onTapNormalized,
                 onLongPressBitmap = onLongPressBitmap,
                 onBitmapReady = onBitmapReady,
+                diskCacheManager = diskCacheManager,
+                onRetryPage = onRetryPage,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -932,14 +1190,14 @@ private fun QuickModePill(
     Surface(
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        shape = RoundedCornerShape(8.dp),
+        shape = SquareShape,
         modifier = Modifier
             .height(28.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(SquareShape)
             .border(
                 width = 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(8.dp),
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                shape = SquareShape,
             )
             .clickable(onClick = onClick)
             .testTag(testTag),
@@ -958,20 +1216,18 @@ private fun QuickModePill(
     }
 }
 
-private fun resolveChapterPages(
+private fun resolveLocalChapterPages(
     context: Context,
     entry: LibraryEntry?,
     chapter: ChapterOrEpisode,
-): List<MangaPageSource> {
+): List<MangaPageSource>? {
     val safUriStr = chapter.localSafUri ?: entry?.localSafUri
     if (!safUriStr.isNullOrBlank()) {
         val uri = Uri.parse(safUriStr)
-        // Check CBZ/ZIP first
         val zipEntries = runCatching { SafStorageHelper.listZipImageEntries(context, uri) }.getOrDefault(emptyList())
         if (zipEntries.isNotEmpty()) {
             return zipEntries.map { MangaPageSource.ZipEntry(uri, it) }
         }
-        // Check SAF directory of images
         val treeImages = runCatching {
             DocumentFile.fromTreeUri(context, uri)
                 ?.listFiles()
@@ -989,13 +1245,18 @@ private fun resolveChapterPages(
         }.getOrDefault(emptyList())
         if (treeImages.isNotEmpty()) return treeImages
 
-        // Check single SAF image document
         val doc = runCatching { DocumentFile.fromSingleUri(context, uri) }.getOrNull()
         if (doc != null && doc.type?.startsWith("image/") == true) {
             return listOf(MangaPageSource.SafImage(uri, doc.name.orEmpty()))
         }
     }
+    return null
+}
 
+private fun buildBuiltInFallbackPages(
+    entry: LibraryEntry?,
+    chapter: ChapterOrEpisode,
+): List<MangaPageSource> {
     val total = chapter.totalPages.takeIf { it > 0 } ?: 8
     return (1..total).map { num ->
         MangaPageSource.BuiltInPage(

@@ -11,6 +11,7 @@ import akari.core.designsystem.AkariCompactTonalButton
 import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariHeroBanner
 import akari.core.designsystem.AkariStatusPill
+import akari.core.designsystem.SquareShape
 import akari.core.media.ChapterOrEpisode
 import akari.core.media.ExtensionManifest
 import akari.core.media.LibraryEntry
@@ -284,6 +285,7 @@ fun MediaLibraryTab(
     onOpenEcosystemManager: () -> Unit,
     onOpenExtensionManager: () -> Unit,
     onOpenRuntimeManager: () -> Unit,
+    onOpenUniversalCatalog: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val items by libraryRepository.observeByType(mediaType).collectAsStateWithLifecycle(emptyList())
@@ -338,6 +340,15 @@ fun MediaLibraryTab(
             ) {
                 Icon(Icons.Default.Extension, contentDescription = "Sources", modifier = Modifier.size(15.dp))
                 Text(" Sources (${compatibleExtCount.size})", style = MaterialTheme.typography.labelMedium)
+            }
+            if (mediaType == MediaType.MANGA) {
+                AkariCompactTonalButton(
+                    onClick = onOpenUniversalCatalog,
+                    modifier = Modifier.testTag("quick_universal_catalog"),
+                ) {
+                    Icon(Icons.Default.Public, contentDescription = "Universal Catalog", modifier = Modifier.size(15.dp))
+                    Text(" Catalog", style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
 
@@ -417,6 +428,7 @@ fun MediaLibraryTab(
 
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
+            shape = SquareShape,
             title = { Text("Create Local $mediaLabel") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -477,7 +489,7 @@ fun MediaLibraryTab(
     val currentDetail = selectedEntry
     if (currentDetail != null) {
         val chapters by progressRepository.observeChapters(currentDetail.id).collectAsStateWithLifecycle(emptyList())
-        ModalBottomSheet(onDismissRequest = { selectedEntry = null }) {
+        ModalBottomSheet(onDismissRequest = { selectedEntry = null }, shape = SquareShape) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

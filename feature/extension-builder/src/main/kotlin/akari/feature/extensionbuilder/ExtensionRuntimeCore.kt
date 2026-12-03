@@ -426,7 +426,11 @@ class ExtensionSandbox(
                     var redirects = 0
                     while (true) {
                         val currentHost = runCatching { java.net.URI(currentUrl).host?.lowercase().orEmpty() }.getOrDefault("")
-                        NetworkSecurityUtils.validateResolvedAddresses(currentHost, allowPrivateLanForSelfHosted = allowPrivateLan)
+                        NetworkSecurityUtils.validateResolvedAddresses(
+                            host = currentHost,
+                            allowPrivateLanForSelfHosted = allowPrivateLan,
+                            dns = client.dns,
+                        )
 
                         val reqBuilder = Request.Builder()
                             .url(currentUrl)
@@ -544,6 +548,24 @@ class ExtensionCompatibilityResolver(
     private val runtimeStateRepository: RuntimeStateRepository,
     private val inProcessInitProvider: (String) -> RuntimeInitState = { RuntimeInitState.UNINITIALIZED },
 ) {
+    companion object {
+        val DOCUMENTED_RUNTIME_OVERRIDES: Map<String, Set<String>> = mapOf(
+            "AKARI_JS" to setOf("quickjs_sandbox", "isolated_webview"),
+            "AKARI_DOM" to setOf("declarative_jsoup", "isolated_webview"),
+            "HAKUNEKO_JS" to setOf("quickjs_sandbox", "isolated_webview"),
+            "SUMIDOKU_SERVER" to setOf("companion_server_bridge", "opds_atom_parser"),
+        )
+
+        fun isRuntimeAllowedForEcosystem(
+            eco: akari.core.media.EcosystemDefinition,
+            runtimeDesc: RuntimeDescriptor,
+        ): Boolean {
+            if (eco.id !in runtimeDesc.supportedEcosystemIds) return false
+            if (runtimeDesc.id == eco.runtimeId) return true
+            return runtimeDesc.id in DOCUMENTED_RUNTIME_OVERRIDES[eco.id].orEmpty()
+        }
+    }
+
     suspend fun resolve(manifest: ExtensionManifest): ExtensionCompatibilityStatus {
         val eco = EcosystemRegistry.findById(manifest.ecosystem)
             ?: return ExtensionCompatibilityStatus(
@@ -553,16 +575,27 @@ class ExtensionCompatibilityResolver(
                 runtimeStatus = RuntimeLifecycleStatus.UNSUPPORTED,
                 summary = "Unknown ecosystem '${manifest.ecosystem}'.",
             )
+
+        if (manifest.runtimeId.isBlank()) {
+            return ExtensionCompatibilityStatus(
+                isRunnable = false,
+                ecosystemLevel = eco.compatibilityLevel,
+                runtimeInstalled = false,
+                runtimeStatus = RuntimeLifecycleStatus.UNSUPPORTED,
+                summary = "Manifest missing runtimeId mapping.",
+            )
+        }
+
         val runtimeDesc = ExtensionRuntimeRegistry.findById(manifest.runtimeId)
-            ?: ExtensionRuntimeRegistry.findById(eco.runtimeId)
             ?: return ExtensionCompatibilityStatus(
                 isRunnable = false,
                 ecosystemLevel = eco.compatibilityLevel,
                 runtimeInstalled = false,
                 runtimeStatus = RuntimeLifecycleStatus.UNSUPPORTED,
-                summary = "No runtime registered for ${eco.name}.",
+                summary = "Unknown or unregistered runtime '${manifest.runtimeId}'.",
             )
 
+        val runtimeMatchesEco = isRuntimeAllowedForEcosystem(eco, runtimeDesc)
         val state = runtimeStateRepository.getById(runtimeDesc.id)
         val installState = if (state != null) {
             RuntimeStateMachine.parseInstallState(state)
@@ -581,12 +614,34 @@ class ExtensionCompatibilityResolver(
             isEnabled = isEnabled,
         )
         val installed = installState == RuntimeInstallState.INSTALLED
-        val capabilitySupported = runtimeDesc.capabilityLevel != RuntimeCapabilityLevel.VALIDATION_ONLY &&
-            runtimeDesc.capabilityLevel != RuntimeCapabilityLevel.UNSUPPORTED &&
-            eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR &&
-            eco.runtimeKind != RuntimeKind.WASM_SANDBOX_BRIDGE &&
-            eco.compatibilityLevel != EcosystemCompatibilityLevel.REGISTERED &&
-            eco.compatibilityLevel != EcosystemCompatibilityLevel.UNSUPPORTED
+
+        val formatExecutable = eco.extensionFormat != akari.core.media.ExtensionFormat.APK_MODULE &&
+            eco.extensionFormat != akari.core.media.ExtensionFormat.WASM_MODULE
+
+        val runtimeExecutable = runtimeDesc.capabilityLevel == RuntimeCapabilityLevel.FULL_EXECUTION ||
+            runtimeDesc.capabilityLevel == RuntimeCapabilityLevel.LIMITED_BRIDGE
+
+        val ecosystemExecutionEligible = eco.compatibilityLevel in setOf(
+            EcosystemCompatibilityLevel.RUNTIME_AVAILABLE,
+            EcosystemCompatibilityLevel.INSTALLABLE,
+            EcosystemCompatibilityLevel.EXECUTION_VERIFIED,
+            EcosystemCompatibilityLevel.FULLY_COMPATIBLE,
+        )
+
+        val requiredPermissions = when (runtimeDesc.kind) {
+            RuntimeKind.QUICKJS_SANDBOX,
+            RuntimeKind.DECLARATIVE_JSOUP,
+            RuntimeKind.ISOLATED_WEBVIEW -> setOf(
+                ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS,
+                ExtensionPermissionManager.PERM_DOM_EXTRACT,
+            )
+            RuntimeKind.OPDS_ATOM_PARSER,
+            RuntimeKind.COMPANION_SERVER_BRIDGE -> setOf(
+                ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS,
+            )
+            else -> emptySet()
+        }
+        val hasRequiredPermissions = requiredPermissions.all { it in manifest.permissions }
 
         val runtimeReadyOrLazy = effectiveStatus in setOf(
             RuntimeLifecycleStatus.INSTALLED,
@@ -595,22 +650,40 @@ class ExtensionCompatibilityResolver(
             RuntimeLifecycleStatus.DEGRADED,
         )
 
-        val runnable = installed &&
+        val runnable = runtimeMatchesEco &&
+            formatExecutable &&
+            runtimeExecutable &&
+            ecosystemExecutionEligible &&
+            hasRequiredPermissions &&
+            installed &&
             isEnabled &&
             manifest.isApprovedByUser &&
             manifest.isEnabled &&
-            capabilitySupported &&
+            manifest.healthStatus != "ISOLATED_DISABLED" &&
+            manifest.healthStatus != "CATALOG_ONLY" &&
             runtimeReadyOrLazy
 
         val summary = when {
             !manifest.isApprovedByUser -> "Pending explicit user approval."
             !manifest.isEnabled -> "Extension disabled."
-            eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR ->
+            manifest.healthStatus == "ISOLATED_DISABLED" -> "Extension auto-isolated due to repeated execution failures."
+            !runtimeMatchesEco ->
+                "Runtime '${runtimeDesc.id}' does not match ecosystem '${eco.name}' mapping '${eco.runtimeId}'."
+            eco.extensionFormat == akari.core.media.ExtensionFormat.APK_MODULE ||
+                eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR ->
                 "APK DEX execution disabled by policy; use Suwayomi-Server or AI Builder."
-            eco.runtimeKind == RuntimeKind.WASM_SANDBOX_BRIDGE || runtimeDesc.capabilityLevel == RuntimeCapabilityLevel.VALIDATION_ONLY ->
+            eco.extensionFormat == akari.core.media.ExtensionFormat.WASM_MODULE ||
+                runtimeDesc.capabilityLevel == RuntimeCapabilityLevel.VALIDATION_ONLY ->
                 "WASM runtime is validation-only; in-app WASM/WASI execution unsupported. Use Sumidoku server."
+            runtimeDesc.capabilityLevel == RuntimeCapabilityLevel.CATALOG_ONLY ->
+                "Runtime '${runtimeDesc.name}' is catalog metadata-only and cannot execute extensions."
             eco.compatibilityLevel == EcosystemCompatibilityLevel.UNSUPPORTED ->
                 "Ecosystem '${eco.name}' format is unsupported for direct execution."
+            eco.compatibilityLevel == EcosystemCompatibilityLevel.REGISTERED ||
+                eco.compatibilityLevel == EcosystemCompatibilityLevel.CATALOG_AVAILABLE ->
+                "Ecosystem '${eco.name}' is ${eco.compatibilityLevel.name.lowercase().replace('_', ' ')} only; adapt target site to AKARI_JS/AKARI_DOM to execute."
+            !hasRequiredPermissions ->
+                "Extension lacks required permissions (${requiredPermissions.joinToString()})."
             !installed -> "Runtime '${runtimeDesc.name}' is not installed."
             !isEnabled -> "Runtime '${runtimeDesc.name}' is disabled."
             effectiveStatus == RuntimeLifecycleStatus.ERROR ->

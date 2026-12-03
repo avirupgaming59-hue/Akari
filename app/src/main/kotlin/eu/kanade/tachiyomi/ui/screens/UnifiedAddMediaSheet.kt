@@ -7,6 +7,7 @@ import akari.core.designsystem.AkariCompactOutlinedButton
 import akari.core.designsystem.AkariCompactTonalButton
 import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariStatusPill
+import akari.core.designsystem.SquareShape
 import akari.core.media.ChapterOrEpisode
 import akari.core.media.ExtensionManifest
 import akari.core.media.LibraryEntry
@@ -219,7 +220,7 @@ fun UnifiedAddMediaSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, shape = SquareShape) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

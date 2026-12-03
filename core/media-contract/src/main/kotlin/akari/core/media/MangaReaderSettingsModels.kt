@@ -254,6 +254,7 @@ data class MangaReaderSettings(
     val highContrastDisplay: Boolean = false,
     val einkRefreshIntervalPages: Int = 5,
     val einkFlashMode: MangaEInkFlashMode = MangaEInkFlashMode.FAST_REGAL,
+    val einkVisualMode: EInkVisualMode = EInkVisualMode.STANDARD_OLED,
 ) {
     fun normalized(): MangaReaderSettings {
         val safeZones = if (customTapZones.size == 9) {
@@ -402,6 +403,7 @@ data class MangaReaderOverride(
     val highContrastDisplay: Boolean? = null,
     val einkRefreshIntervalPages: Int? = null,
     val einkFlashMode: MangaEInkFlashMode? = null,
+    val einkVisualMode: EInkVisualMode? = null,
 ) {
     fun isEmpty(): Boolean = this == MangaReaderOverride()
 
@@ -478,6 +480,7 @@ data class MangaReaderOverride(
             highContrastDisplay = highContrastDisplay ?: base.highContrastDisplay,
             einkRefreshIntervalPages = einkRefreshIntervalPages ?: base.einkRefreshIntervalPages,
             einkFlashMode = einkFlashMode ?: base.einkFlashMode,
+            einkVisualMode = einkVisualMode ?: base.einkVisualMode,
         ).normalized()
     }
 }
@@ -545,6 +548,7 @@ object MangaSettingCatalog {
         MangaSettingDescriptor("manga.rgb565", MangaReaderCategory.MEMORY_PERFORMANCE, "RGB_565 Safe Decode", "AKARI"),
         MangaSettingDescriptor("manga.disk_cache", MangaReaderCategory.MEMORY_PERFORMANCE, "Disk Cache & Low-RAM Trim", "AKARI/Mihon"),
         MangaSettingDescriptor("manga.accessibility_static", MangaReaderCategory.EINK_ACCESSIBILITY, "Reduced Animations & High Contrast", "Kotatsu/Komikku"),
+        MangaSettingDescriptor("manga.eink_visual_mode", MangaReaderCategory.EINK_ACCESSIBILITY, "E-Ink Visual Mode", "AKARI"),
         MangaSettingDescriptor("manga.eink_hardware", MangaReaderCategory.EINK_ACCESSIBILITY, "E-Ink Refresh & Flash", "Kotatsu/Komikku", requiresEInkHardware = true),
     )
 }

@@ -54,6 +54,7 @@ import akari.core.designsystem.AkariCompactTonalButton
 import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariStatusPill
+import akari.core.designsystem.SquareShape
 import akari.core.media.CatalogMediaItem
 import akari.core.media.CatalogSeriesDetail
 import akari.core.media.ChapterOrEpisode
@@ -272,7 +273,7 @@ fun SourceCatalogBrowserScreen(
     }
 
     selectedDetail?.let { detail ->
-        ModalBottomSheet(onDismissRequest = { selectedDetail = null }) {
+        ModalBottomSheet(onDismissRequest = { selectedDetail = null }, shape = SquareShape) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

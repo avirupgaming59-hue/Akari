@@ -11,6 +11,7 @@ import akari.core.database.RuntimeStateRepository
 import akari.core.media.CatalogMediaItem
 import akari.core.media.CatalogSeriesDetail
 import akari.core.media.ExtensionManifest
+import akari.core.media.MangaChapterPageSpec
 import akari.core.media.MediaType
 import akari.core.media.RuntimeCapabilityLevel
 import akari.core.media.RuntimeDescriptor
@@ -68,6 +69,7 @@ class ExtensionExecutionEngine(
     private val compatibilityResolver: ExtensionCompatibilityResolver,
     private val healthMonitor: ExtensionHealthMonitor,
     private val catalogCacheRepository: CatalogCacheRepository,
+    private val sandbox: ExtensionSandbox? = null,
     private val ensureRuntimeInitialized: suspend (String) -> Result<String> = { Result.success("Ready") },
 ) {
     suspend fun searchCatalog(
@@ -102,6 +104,63 @@ class ExtensionExecutionEngine(
                             detailUrl = it.detailUrl,
                             summary = it.summary,
                             mediaType = it.mediaType.name,
+                            language = it.language,
+                            popularityScore = it.popularityScore,
+                            latestChapterTitle = it.latestChapterTitle,
+                            latestChapterNumber = it.latestChapterNumber,
+                            updatedAt = it.updatedAt,
+                            paginationNextUrl = it.paginationNextUrl,
+                        )
+                    },
+                )
+            }
+            items
+        }.onFailure { err ->
+            healthMonitor.recordFailure(manifest, err)
+        }
+    }
+
+    suspend fun fetchLatestCatalog(
+        manifest: ExtensionManifest,
+        mediaType: MediaType,
+        maxPages: Int = 4,
+    ): Result<List<CatalogMediaItem>> {
+        val compat = compatibilityResolver.resolve(manifest)
+        if (!compat.isRunnable) {
+            return Result.failure(IllegalStateException(compat.summary))
+        }
+        val initRes = ensureRuntimeInitialized(manifest.runtimeId)
+        if (initRes.isFailure) {
+            val err = initRes.exceptionOrNull() ?: IllegalStateException("Runtime initialization failed")
+            healthMonitor.recordFailure(manifest, err)
+            return Result.failure(err)
+        }
+        val adapter = runtimeFactory.getAdapter(manifest.runtimeId)
+        return runCatching {
+            val items = when (adapter) {
+                is DeclarativeJsoupRuntimeAdapter -> adapter.fetchLatest(manifest, mediaType, maxPages)
+                else -> adapter.fetchPopular(manifest, mediaType)
+            }
+            healthMonitor.recordSuccess(manifest)
+            if (items.isNotEmpty()) {
+                catalogCacheRepository.saveItems(
+                    items.map {
+                        CachedCatalogItemEntity(
+                            id = it.id,
+                            ecosystemId = it.ecosystemId,
+                            extensionId = it.sourceExtensionId,
+                            title = it.title,
+                            author = it.author,
+                            coverUrl = it.coverUrl,
+                            detailUrl = it.detailUrl,
+                            summary = it.summary,
+                            mediaType = it.mediaType.name,
+                            language = it.language,
+                            popularityScore = it.popularityScore,
+                            latestChapterTitle = it.latestChapterTitle,
+                            latestChapterNumber = it.latestChapterNumber,
+                            updatedAt = it.updatedAt,
+                            paginationNextUrl = it.paginationNextUrl,
                         )
                     },
                 )
@@ -145,6 +204,67 @@ class ExtensionExecutionEngine(
             pages
         }.onFailure { healthMonitor.recordFailure(manifest, it) }
     }
+
+    suspend fun loadChapterImages(
+        manifest: ExtensionManifest,
+        chapterId: String,
+        libraryEntryId: String,
+        chapterUrl: String,
+        htmlOverride: String? = null,
+    ): Result<List<MangaChapterPageSpec>> {
+        val compat = compatibilityResolver.resolve(manifest)
+        if (!compat.isRunnable) return Result.failure(IllegalStateException(compat.summary))
+        val initRes = ensureRuntimeInitialized(manifest.runtimeId)
+        if (initRes.isFailure) {
+            val err = initRes.exceptionOrNull() ?: IllegalStateException("Runtime initialization failed")
+            healthMonitor.recordFailure(manifest, err)
+            return Result.failure(err)
+        }
+        val adapter = runtimeFactory.getAdapter(manifest.runtimeId)
+        val domAdapter = runtimeFactory.getAdapter("declarative_jsoup") as DeclarativeJsoupRuntimeAdapter
+        return runCatching {
+            val specs = when {
+                adapter is QuickJsRuntimeAdapter -> {
+                    val html = htmlOverride ?: runtimeFactory.getAdapter("declarative_jsoup").let {
+                        // Fetch through sandbox via DeclarativeJsoup's shared sandbox instance
+                        loadHtmlForManifest(manifest, chapterUrl)
+                    }
+                    adapter.extractChapterImageManifest(manifest, chapterId, libraryEntryId, chapterUrl, html)
+                }
+                adapter is DeclarativeJsoupRuntimeAdapter -> {
+                    val html = htmlOverride ?: loadHtmlForManifest(manifest, chapterUrl)
+                    adapter.extractChapterImageManifest(manifest, chapterId, libraryEntryId, chapterUrl, html)
+                }
+                htmlOverride != null -> {
+                    domAdapter.extractChapterImageManifest(manifest, chapterId, libraryEntryId, chapterUrl, htmlOverride)
+                }
+                else -> {
+                    val rawUrls = adapter.extractContentPreview(manifest, chapterUrl)
+                    val now = System.currentTimeMillis()
+                    rawUrls.filter {
+                        NetworkSecurityUtils.validatePublicHttpsUrl(it) is akari.core.common.UrlValidationResult.Valid
+                    }.distinct().mapIndexed { idx, imgUrl ->
+                        MangaChapterPageSpec(
+                            id = "${chapterId}_page_$idx",
+                            chapterId = chapterId,
+                            libraryEntryId = libraryEntryId,
+                            pageIndex = idx,
+                            imageUrl = imgUrl,
+                            refererUrl = chapterUrl,
+                            updatedAt = now,
+                        )
+                    }
+                }
+            }
+            healthMonitor.recordSuccess(manifest)
+            specs
+        }.onFailure { healthMonitor.recordFailure(manifest, it) }
+    }
+
+    private suspend fun loadHtmlForManifest(manifest: ExtensionManifest, url: String): String {
+        val activeSandbox = sandbox ?: throw IllegalStateException("Sandbox unavailable for chapter fetch.")
+        return activeSandbox.fetchBoundedText(manifest, url)
+    }
 }
 
 class ExtensionRuntimeManager(
@@ -180,6 +300,7 @@ class ExtensionRuntimeManager(
         compatibilityResolver = compatibilityResolver,
         healthMonitor = healthMonitor,
         catalogCacheRepository = catalogCacheRepository,
+        sandbox = sandbox,
         ensureRuntimeInitialized = ::ensureRuntimeInitializedForExecution,
     )
 

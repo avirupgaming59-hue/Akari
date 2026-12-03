@@ -2,6 +2,7 @@ package akari.core.designsystem
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -57,7 +57,8 @@ fun AkariCompactButton(
         onClick = onClick,
         enabled = enabled,
         contentPadding = AkariCompactUi.ButtonContentPadding,
-        shape = RoundedCornerShape(10.dp),
+        shape = SquareShape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = AkariCompactUi.ButtonMinHeight),
         content = content,
     )
@@ -74,7 +75,8 @@ fun AkariCompactTonalButton(
         onClick = onClick,
         enabled = enabled,
         contentPadding = AkariCompactUi.ButtonContentPadding,
-        shape = RoundedCornerShape(10.dp),
+        shape = SquareShape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = AkariCompactUi.ButtonMinHeight),
         content = content,
     )
@@ -91,8 +93,8 @@ fun AkariCompactOutlinedButton(
         onClick = onClick,
         enabled = enabled,
         contentPadding = AkariCompactUi.ButtonContentPadding,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+        shape = SquareShape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
         modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = AkariCompactUi.ButtonMinHeight),
         content = content,
     )
@@ -108,6 +110,7 @@ fun AkariCompactTextButton(
     TextButton(
         onClick = onClick,
         enabled = enabled,
+        shape = SquareShape,
         contentPadding = AkariCompactUi.TextButtonContentPadding,
         modifier = modifier.defaultMinSize(minWidth = 40.dp, minHeight = 28.dp),
         content = content,
@@ -125,7 +128,8 @@ fun AkariStatusPill(
     Surface(
         color = containerColor,
         contentColor = contentColor,
-        shape = RoundedCornerShape(999.dp),
+        shape = SquareShape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier,
     ) {
         Row(
@@ -163,7 +167,8 @@ fun AkariHeroBanner(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(15.dp))
+            .clip(SquareShape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquareShape)
             .background(
                 Brush.linearGradient(
                     colors = listOf(
@@ -219,7 +224,8 @@ fun AkariEmptyState(
     ) {
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-            shape = RoundedCornerShape(14.dp),
+            shape = SquareShape,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.size(46.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {

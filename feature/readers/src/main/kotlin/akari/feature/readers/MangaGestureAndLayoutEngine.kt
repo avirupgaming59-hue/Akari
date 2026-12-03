@@ -3,6 +3,7 @@ package akari.feature.readers
 import android.net.Uri
 import android.view.KeyEvent
 import akari.core.media.ChapterOrEpisode
+import akari.core.media.MangaChapterPageSpec
 import akari.core.media.MangaNavigationMethod
 import akari.core.media.MangaPageLayout
 import akari.core.media.MangaReaderSettings
@@ -35,6 +36,12 @@ sealed interface MangaPageSource {
         val chapterTitle: String,
     ) : MangaPageSource {
         override val stableId: String = "builtin:${chapterId}:${pageNumber}"
+    }
+
+    data class RemotePage(
+        val spec: MangaChapterPageSpec,
+    ) : MangaPageSource {
+        override val stableId: String = "remote:${spec.chapterId}:${spec.pageIndex}:${spec.imageUrl.hashCode()}"
     }
 }
 

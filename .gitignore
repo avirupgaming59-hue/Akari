@@ -1,17 +1,19 @@
-# Build files
-.gradle
-.kotlin
-build
+# Gradle & build artifacts
+.gradle/
+build/
+**/build/
+.build-outputs/
+*.apk
+*.aab
+*.ap_
+*.dex
 
-# IDE files
-*.iml
-.idea/*
-!.idea/icon.svg
-/captures
-
-# Configuration files
-keystore.properties
+# Local / IDE files
 local.properties
-
-# macOS specific files
+*.iml
+.idea/
 .DS_Store
+captures/
+*.hprof
+.cxx/
+.kotlin/

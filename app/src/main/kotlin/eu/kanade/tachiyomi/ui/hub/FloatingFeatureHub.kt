@@ -32,8 +32,10 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.HealthAndSafety
+import akari.core.designsystem.SquareShape
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
@@ -87,6 +89,7 @@ enum class HubDestinationId {
     RUNTIME_MANAGER,
 
     // Extensions & Sources
+    UNIVERSAL_CATALOG,
     ECOSYSTEM_MANAGER,
     EXTENSION_MANAGER,
     EXTENSION_REPOSITORY,
@@ -190,6 +193,13 @@ fun buildHubToolCatalog(): List<HubToolItem> = listOf(
     ),
 
     // Extensions & Sources
+    HubToolItem(
+        HubDestinationId.UNIVERSAL_CATALOG,
+        "Universal Catalog",
+        R.string.hub_cat_extensions,
+        Icons.Default.MenuBook,
+        "hub_universal_catalog",
+    ),
     HubToolItem(
         HubDestinationId.ECOSYSTEM_MANAGER,
         "Ecosystem Manager (33)",
@@ -316,7 +326,7 @@ fun FloatingFeatureHub(
 
         SmallFloatingActionButton(
             onClick = { showSheet = true },
-            shape = RoundedCornerShape(13.dp),
+            shape = SquareShape,
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier
@@ -358,7 +368,10 @@ fun FloatingFeatureHub(
             searchQuery.isBlank() || it.title.contains(searchQuery, ignoreCase = true)
         }
 
-        ModalBottomSheet(onDismissRequest = { showSheet = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showSheet = false },
+            shape = SquareShape,
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

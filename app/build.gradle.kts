@@ -7,15 +7,16 @@ plugins {
 }
 
 android {
-    namespace = "com.example.akari"
+    namespace = "eu.kanade.tachiyomi"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.aistudio.akari.kxmzpq"
-        minSdk = 26
+        applicationId = "app.mihon"
+        minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 39
+        versionName = "0.21.3"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -42,8 +43,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     buildFeatures {
@@ -57,18 +58,43 @@ android {
         }
     }
 
+    sourceSets {
+        getByName("main") {
+            java.setSrcDirs(emptyList<java.io.File>())
+        }
+        getByName("test") {
+            java.setSrcDirs(emptyList<java.io.File>())
+        }
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
 }
 
 dependencies {
+    implementation(project(":core:common"))
+    implementation(project(":core:media-contract"))
+    implementation(project(":core:database"))
+    implementation(project(":core:designsystem"))
+
+    implementation(project(":feature:ai-core"))
+    implementation(project(":feature:ai-workspace"))
+    implementation(project(":feature:web-intelligence"))
+    implementation(project(":feature:extension-builder"))
+    implementation(project(":feature:manga-ocr"))
+    implementation(project(":feature:readers"))
+    implementation(project(":feature:cloud-backup"))
+
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.work.runtime.ktx)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -78,6 +104,7 @@ dependencies {
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material3.windowsize)
+    implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
     implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
@@ -102,7 +129,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.core.ktx)
+    testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)

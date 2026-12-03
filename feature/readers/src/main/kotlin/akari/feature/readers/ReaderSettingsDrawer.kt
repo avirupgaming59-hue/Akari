@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -71,7 +72,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import akari.core.database.MangaReaderSettingsRepository
 import akari.core.database.MangaScopedSettingsState
+import akari.core.database.SettingsRepository
 import akari.core.designsystem.AkariCompactTextButton
+import akari.core.designsystem.SquareShape
+import akari.core.media.EInkVisualMode
 import akari.core.media.MangaReaderCategory
 import akari.core.media.MangaReaderSettingsScope
 import kotlinx.coroutines.launch
@@ -92,11 +96,17 @@ fun ReaderSettingsDrawer(
     selectedScope: MangaReaderSettingsScope = MangaReaderSettingsScope.MANGA,
     onSelectScope: (MangaReaderSettingsScope) -> Unit = {},
     onStatusMessage: (String) -> Unit = {},
+    diskCacheManager: MangaDiskCacheManager? = null,
+    settingsRepository: SettingsRepository? = null,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val scopedState by mangaSettingsRepository.observeEffectiveSettings(entryId)
         .collectAsStateWithLifecycle(initialValue = MangaScopedSettingsState())
+    val appSettings by (settingsRepository?.settings ?: kotlinx.coroutines.flow.flowOf(akari.core.database.AkariSettings()))
+        .collectAsStateWithLifecycle(initialValue = akari.core.database.AkariSettings())
+    val diskUsageBytes by (diskCacheManager?.observeUsageBytes() ?: kotlinx.coroutines.flow.flowOf(0L))
+        .collectAsStateWithLifecycle(initialValue = 0L)
     val einkInfo = remember { EInkHardwareDetector.detect() }
 
     var selectedCategory by remember { mutableStateOf(initialCategory) }
@@ -111,6 +121,9 @@ fun ReaderSettingsDrawer(
         einkInfo = einkInfo,
         cacheSizeKb = pageCacheManager.currentSizeKb(),
         cacheBudgetKb = pageCacheManager.maxBudgetKb(),
+        diskUsageBytes = diskUsageBytes,
+        diskBudgetBytes = diskCacheManager?.currentBudgetBytes() ?: (appSettings.diskCacheMaxMb.toLong() * 1024L * 1024L),
+        activeVisualMode = appSettings.einkVisualMode,
         onSelectCategory = { selectedCategory = it },
         onSelectScope = {
             activeScope = it
@@ -132,6 +145,29 @@ fun ReaderSettingsDrawer(
             pageCacheManager.evictAll()
             onStatusMessage("Trimmed page memory cache")
         },
+        onClearDiskCache = if (diskCacheManager != null) {
+            {
+                scope.launch {
+                    diskCacheManager.clearAll()
+                    onStatusMessage("Cleared page disk cache")
+                }
+            }
+        } else null,
+        onDiskCacheMbChanged = { mb ->
+            scope.launch {
+                diskCacheManager?.setMaxBudgetMb(mb)
+                diskCacheManager?.trimToBudget()
+                settingsRepository?.setDiskCacheMaxMb(mb)
+            }
+        },
+        onEInkVisualModeChanged = if (settingsRepository != null) {
+            { mode ->
+                scope.launch {
+                    settingsRepository.setEInkVisualMode(mode)
+                    onStatusMessage("Visual mode: ${mode.label}")
+                }
+            }
+        } else null,
         onMutate = { updateGlobal, updateOverride ->
             scope.launch {
                 mangaSettingsRepository.updateInScope(entryId, activeScope) { global, override ->
@@ -162,6 +198,12 @@ fun ReaderSettingsDrawerOverlay(
     onMutate: SettingsMutator,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    diskUsageBytes: Long = 0L,
+    diskBudgetBytes: Long = MangaDiskCacheManager.DEFAULT_MAX_BYTES,
+    activeVisualMode: EInkVisualMode = EInkVisualMode.STANDARD_OLED,
+    onClearDiskCache: (() -> Unit)? = null,
+    onDiskCacheMbChanged: ((Int) -> Unit)? = null,
+    onEInkVisualModeChanged: ((EInkVisualMode) -> Unit)? = null,
 ) {
     var expandedSheet by remember { mutableStateOf(false) }
 
@@ -196,7 +238,7 @@ fun ReaderSettingsDrawerOverlay(
             )
 
             Surface(
-                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+                shape = SquareShape,
                 tonalElevation = 6.dp,
                 shadowElevation = 10.dp,
                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -205,6 +247,7 @@ fun ReaderSettingsDrawerOverlay(
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .height(targetSheetHeight)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquareShape)
                     // Isolate touches inside drawer from underlying reader tap/drag layer
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -246,7 +289,7 @@ fun ReaderSettingsDrawerOverlay(
                                 .align(Alignment.CenterHorizontally)
                                 .width(28.dp)
                                 .height(3.dp)
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(SquareShape)
                                 .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)),
                         )
                         Spacer(Modifier.height(4.dp))
@@ -353,9 +396,14 @@ fun ReaderSettingsDrawerOverlay(
                             Surface(
                                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                                 contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                shape = RoundedCornerShape(9.dp),
+                                shape = SquareShape,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(9.dp))
+                                    .clip(SquareShape)
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                        shape = SquareShape,
+                                    )
                                     .clickable { onSelectCategory(cat) }
                                     .testTag("category_tab_${cat.name}"),
                             ) {
@@ -400,6 +448,12 @@ fun ReaderSettingsDrawerOverlay(
                             cacheBudgetKb = cacheBudgetKb,
                             onClearCacheNow = onClearCacheNow,
                             onMutate = onMutate,
+                            diskUsageBytes = diskUsageBytes,
+                            diskBudgetBytes = diskBudgetBytes,
+                            onClearDiskCache = onClearDiskCache,
+                            onDiskCacheMbChanged = onDiskCacheMbChanged,
+                            activeVisualMode = activeVisualMode,
+                            onEInkVisualModeChanged = onEInkVisualModeChanged,
                         )
                         Spacer(Modifier.height(10.dp))
                     }
@@ -421,10 +475,15 @@ private fun ScopeChip(
     Surface(
         color = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        shape = RoundedCornerShape(8.dp),
+        shape = SquareShape,
         modifier = modifier
             .height(28.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(SquareShape)
+            .border(
+                width = 1.dp,
+                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                shape = SquareShape,
+            )
             .clickable(onClick = onClick)
             .testTag(testTag),
     ) {
@@ -444,7 +503,7 @@ private fun ScopeChip(
                 Box(
                     modifier = Modifier
                         .size(5.dp)
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(SquareShape)
                         .background(MaterialTheme.colorScheme.primary),
                 )
             }

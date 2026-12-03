@@ -81,6 +81,7 @@ import eu.kanade.tachiyomi.ui.screens.MediaLibraryTab
 import eu.kanade.tachiyomi.ui.screens.MoreTab
 import eu.kanade.tachiyomi.ui.screens.PrivacyDashboardScreen
 import eu.kanade.tachiyomi.ui.screens.SourceHealthAndRepoScreen
+import eu.kanade.tachiyomi.ui.screens.UniversalMangaCatalogScreen
 import eu.kanade.tachiyomi.ui.screens.WorkspaceAndTerminalScreen
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -109,6 +110,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object RouteEcosystemManager
 
 @Serializable data object RouteRuntimeManager
+
+@Serializable data object RouteUniversalCatalog
 
 @Serializable data class RouteSourceCatalog(val extensionId: String, val mediaTypeName: String)
 
@@ -194,6 +197,7 @@ class MainActivity : AppCompatActivity() {
                 themePreset = settings.themePreset,
                 themeMode = settings.themeMode,
                 isAmoled = settings.isAmoled,
+                einkVisualMode = settings.einkVisualMode,
             ) {
                 if (!unlocked) {
                     BiometricLockGate(
@@ -272,6 +276,11 @@ private fun AkariRootShell(
         graph.extensionRuntimeManager.seedRequiredRuntimes()
     }
 
+    LaunchedEffect(settings.diskCacheMaxMb) {
+        graph.mangaDiskCacheManager.setMaxBudgetMb(settings.diskCacheMaxMb)
+        graph.mangaDiskCacheManager.trimToBudget()
+    }
+
     val isPrimaryDestination = PrimaryTab.entries.any { currentRoute.startsWith(it.routeClassName) }
     val isImmersiveReader = currentRoute.contains("RouteMangaReader") ||
         currentRoute.contains("RouteNovelReader") ||
@@ -326,6 +335,7 @@ private fun AkariRootShell(
                         onOpenEcosystemManager = { navController.navigate(RouteEcosystemManager) },
                         onOpenExtensionManager = { navController.navigate(RouteExtensionBuilder(initialTab = 1)) },
                         onOpenRuntimeManager = { navController.navigate(RouteRuntimeManager) },
+                        onOpenUniversalCatalog = { navController.navigate(RouteUniversalCatalog) },
                     )
                 }
                 composable<RouteNovels> {
@@ -374,6 +384,7 @@ private fun AkariRootShell(
                         onOpenPrivacyDashboard = { navController.navigate(RoutePrivacy) },
                         onOpenHistoryBookmarks = { navController.navigate(RouteHistoryBookmarks) },
                         onOpenDiagnostics = { navController.navigate(RouteDiagnostics) },
+                        onOpenUniversalCatalog = { navController.navigate(RouteUniversalCatalog) },
                     )
                 }
                 composable<RouteAIWorkspace> {
@@ -402,6 +413,8 @@ private fun AkariRootShell(
                         extensionRepository = graph.extensionRepository,
                         webAnalyzer = graph.webIntelligenceAnalyzer,
                         runtimeManager = graph.extensionRuntimeManager,
+                        websiteToExtensionEngine = graph.websiteToExtensionEngine,
+                        websiteAnalysisRepository = graph.websiteAnalysisRepository,
                         initialUrl = args.initialUrl,
                         initialSelectors = args.selectors,
                         initialEcosystemId = args.ecosystemId,
@@ -426,6 +439,14 @@ private fun AkariRootShell(
                     RuntimeManagerScreen(
                         runtimeManager = graph.extensionRuntimeManager,
                         onNavigateBack = { navController.popBackStack() },
+                    )
+                }
+                composable<RouteUniversalCatalog> {
+                    UniversalMangaCatalogScreen(
+                        catalogRepository = graph.universalMangaCatalogRepository,
+                        onNavigateBack = { navController.popBackStack() },
+                        onOpenReader = ::openMediaViewer,
+                        onOpenExtensionBuilder = { navController.navigate(RouteExtensionBuilder(initialTab = 2)) },
                     )
                 }
                 composable<RouteSourceCatalog> { entry ->
@@ -549,6 +570,11 @@ private fun AkariRootShell(
                         glossaryRepository = graph.glossaryRepository,
                         initialDirection = settings.defaultMangaDirection,
                         safLibraryTreeUri = settings.safLibraryTreeUri,
+                        remotePageResolver = graph.remoteChapterResolver,
+                        diskCacheManager = graph.mangaDiskCacheManager,
+                        completenessEngine = graph.mangaChapterCompletenessEngine,
+                        mangaPageManifestRepository = graph.mangaPageManifestRepository,
+                        settingsRepository = graph.settingsRepository,
                         onNavigateBack = { navController.popBackStack() },
                     )
                 }
@@ -650,6 +676,7 @@ private fun AkariRootShell(
                     HubDestinationId.TERMINAL -> navController.navigate(RouteWorkspaceTerminal(startTerminal = true))
                     HubDestinationId.RUNTIME_MANAGER -> navController.navigate(RouteRuntimeManager)
 
+                    HubDestinationId.UNIVERSAL_CATALOG -> navController.navigate(RouteUniversalCatalog)
                     HubDestinationId.ECOSYSTEM_MANAGER,
                     HubDestinationId.EXTENSION_REPOSITORY,
                     -> navController.navigate(RouteEcosystemManager)

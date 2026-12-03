@@ -184,13 +184,22 @@ object ExtensionSecurityValidator {
 
         val runtimeDesc = ExtensionRuntimeRegistry.findById(manifest.runtimeId)
         val eco = EcosystemRegistry.findById(manifest.ecosystem)
-        val runtimeOk = runtimeDesc != null &&
-            eco != null &&
-            eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR &&
-            eco.runtimeKind != RuntimeKind.WASM_SANDBOX_BRIDGE &&
-            eco.compatibilityLevel != EcosystemCompatibilityLevel.UNSUPPORTED &&
-            runtimeDesc.capabilityLevel != RuntimeCapabilityLevel.VALIDATION_ONLY &&
-            runtimeDesc.capabilityLevel != RuntimeCapabilityLevel.UNSUPPORTED
+        val runtimeMatchesEco = eco != null &&
+            runtimeDesc != null &&
+            ExtensionCompatibilityResolver.isRuntimeAllowedForEcosystem(eco, runtimeDesc)
+        val runtimeCapabilityOk = runtimeDesc != null &&
+            (runtimeDesc.capabilityLevel == RuntimeCapabilityLevel.FULL_EXECUTION ||
+                runtimeDesc.capabilityLevel == RuntimeCapabilityLevel.LIMITED_BRIDGE)
+        val ecoEligible = eco != null &&
+            eco.extensionFormat != akari.core.media.ExtensionFormat.APK_MODULE &&
+            eco.extensionFormat != akari.core.media.ExtensionFormat.WASM_MODULE &&
+            eco.compatibilityLevel in setOf(
+                EcosystemCompatibilityLevel.RUNTIME_AVAILABLE,
+                EcosystemCompatibilityLevel.INSTALLABLE,
+                EcosystemCompatibilityLevel.EXECUTION_VERIFIED,
+                EcosystemCompatibilityLevel.FULLY_COMPATIBLE,
+            )
+        val runtimeOk = runtimeMatchesEco && runtimeCapabilityOk && ecoEligible
         stages += BuildStageStatus(
             stageName = "2. Runtime Compatibility",
             passed = runtimeOk,
@@ -198,8 +207,14 @@ object ExtensionSecurityValidator {
                 runtimeOk -> "Bound to ${runtimeDesc!!.name} (${runtimeDesc.memoryLimitMb}MB cap)"
                 runtimeDesc?.capabilityLevel == RuntimeCapabilityLevel.VALIDATION_ONLY ->
                     "Runtime '${runtimeDesc.name}' is validation-only and cannot execute generated extensions."
+                runtimeDesc?.capabilityLevel == RuntimeCapabilityLevel.CATALOG_ONLY ->
+                    "Runtime '${runtimeDesc.name}' is catalog-only and cannot execute extensions."
                 eco?.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR ->
                     "APK DEX execution is disabled; use AKARI_JS, AKARI_DOM, or Suwayomi."
+                eco != null && runtimeDesc != null && !runtimeMatchesEco ->
+                    "Runtime '${runtimeDesc.id}' does not match ecosystem '${eco.name}' mapping '${eco.runtimeId}'."
+                eco != null && !ecoEligible ->
+                    "Ecosystem '${eco.name}' (${eco.compatibilityLevel.name}) requires AKARI_JS/AKARI_DOM adaptation."
                 else -> "Incompatible or unmapped runtime '${manifest.runtimeId}'."
             },
         )

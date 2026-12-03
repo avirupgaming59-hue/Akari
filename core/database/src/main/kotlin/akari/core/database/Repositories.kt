@@ -357,6 +357,8 @@ class RuntimeStateRepository(private val db: AkariDatabase) {
 class CatalogCacheRepository(private val db: AkariDatabase) {
     private val dao = db.catalogCacheDao()
     fun observeForExtension(extensionId: String) = dao.observeForExtension(extensionId)
+    fun observeByMediaType(mediaType: MediaType): Flow<List<CachedCatalogItemEntity>> = dao.observeByMediaType(mediaType.name)
+    suspend fun getByMediaTypeSnapshot(mediaType: MediaType): List<CachedCatalogItemEntity> = dao.getByMediaTypeSnapshot(mediaType.name)
     suspend fun getForEcosystem(ecosystemId: String) = dao.getForEcosystem(ecosystemId)
     suspend fun saveItems(items: List<CachedCatalogItemEntity>) = dao.upsertAll(items)
 }

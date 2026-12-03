@@ -7,8 +7,10 @@ import akari.core.database.AkariDatabase
 import akari.core.database.CatalogCacheRepository
 import akari.core.database.ExtensionRepository
 import akari.core.database.LibraryRepository
+import akari.core.database.ReadingProgressRepository
 import akari.core.database.RuntimeStateRepository
 import akari.core.media.CatalogMediaItem
+import akari.core.media.ChapterOrEpisode
 import akari.core.media.EcosystemCompatibilityLevel
 import akari.core.media.ExtensionManifest
 import akari.core.media.LibraryEntry
@@ -42,6 +44,7 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -61,6 +64,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import java.net.InetAddress
+import java.net.UnknownHostException
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -84,6 +90,16 @@ class ExtensionRuntimeAuditRobolectricTest {
 
     private fun buildMockClient(handler: (Request) -> Response): OkHttpClient =
         OkHttpClient.Builder()
+            .dns(
+                object : Dns {
+                    override fun lookup(hostname: String): List<InetAddress> =
+                        if (NetworkSecurityUtils.isPrivateOrLoopbackHost(hostname)) {
+                            listOf(InetAddress.getByAddress(hostname, byteArrayOf(192.toByte(), 168.toByte(), 1, 50)))
+                        } else {
+                            listOf(InetAddress.getByAddress(hostname, byteArrayOf(93, 184.toByte(), 216.toByte(), 34)))
+                        }
+                },
+            )
             .addInterceptor(Interceptor { chain -> handler(chain.request()) })
             .build()
 
@@ -401,7 +417,13 @@ class ExtensionRuntimeAuditRobolectricTest {
                 )
             }
         }
-        val vault = KeystoreCryptoVault(context)
+        val vault = object : KeystoreCryptoVault(context) {
+            private val mem = mutableMapOf<String, String>()
+            override fun storeSecret(secretId: String, plaintext: String) {
+                mem[secretId] = plaintext
+            }
+            override fun readSecret(secretId: String): String? = mem[secretId]
+        }
         vault.storeSecret("companion_token_suwa_1", "my-secret-token")
 
         val manager = ExtensionRuntimeManager(
@@ -901,11 +923,353 @@ class ExtensionRuntimeAuditRobolectricTest {
         val bombRes = ExtensionPackageImporter.inspectRawBytes(context, "bomb.akari", bombZip)
         assertFalse(bombRes.isValidForPreview)
 
-        // Valid .wasm inspection is non-executable in-app
+        // Standalone .wasm requires a .akari/.zip bundle with manifest.json -> rejected cleanly
         val wasmBytes = byteArrayOf(0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00)
         val wasmRes = ExtensionPackageImporter.inspectRawBytes(context, "source.wasm", wasmBytes)
-        assertTrue(wasmRes.isValidForPreview)
+        assertFalse(wasmRes.isValidForPreview)
         assertFalse(wasmRes.isExecutableInAkari)
+    }
+
+    @Test
+    fun `strict compatibility resolver blocks catalog-only mismatched unknown validation-only and isolated extensions`() = runTest {
+        val manager = ExtensionRuntimeManager(
+            context,
+            ExtensionRepository(db),
+            RuntimeStateRepository(db),
+            CatalogCacheRepository(db),
+        )
+        manager.seedRequiredRuntimes()
+        assertTrue(manager.installOrInitializeRuntime("opds_atom_parser").isSuccess)
+        assertTrue(manager.installOrInitializeRuntime("companion_server_bridge").isSuccess)
+
+        fun manifestFor(
+            eco: String,
+            runtimeId: String,
+            health: String = "UNVERIFIED",
+            approved: Boolean = true,
+            perms: List<String> = listOf(
+                ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS,
+                ExtensionPermissionManager.PERM_DOM_EXTRACT,
+            ),
+        ) = ExtensionManifest(
+            id = "strict_${eco.lowercase()}_$runtimeId",
+            name = eco,
+            version = "1.0.0",
+            ecosystem = eco,
+            mediaTypes = listOf(MediaType.MANGA),
+            baseUrl = "https://example.org",
+            permissions = perms,
+            scriptBody = "const akariSource = { listSelector: 'article', titleSelector: 'h1', chapterSelector: 'a' };",
+            runtimeId = runtimeId,
+            isApprovedByUser = approved,
+            isEnabled = true,
+            healthStatus = health,
+        )
+
+        // 1. CATALOG_AVAILABLE ecosystems cannot qualify for direct execution
+        for (catalogEco in listOf(
+            "PAPERBACK_JS" to "quickjs_sandbox",
+            "LNREADER_PLUGIN" to "quickjs_sandbox",
+            "SORA_MODULE" to "quickjs_sandbox",
+            "KOTATSU_PARSERS" to "repo_json_adapter",
+        )) {
+            val res = manager.compatibilityResolver.resolve(manifestFor(catalogEco.first, catalogEco.second))
+            assertFalse("${catalogEco.first} must not be runnable", res.isRunnable)
+            val stage2 = ExtensionSecurityValidator.runFourStageValidation(
+                manifestFor(catalogEco.first, catalogEco.second),
+                "<html><article><h1>T</h1><a href='/c'>C</a></article></html>",
+            )
+            assertFalse("${catalogEco.first} must fail Stage 2 runtime compatibility", stage2.allPassed)
+        }
+
+        // 2. REGISTERED, UNSUPPORTED, VALIDATION_ONLY, and APK_MODULE never runnable
+        assertFalse(manager.compatibilityResolver.resolve(manifestFor("FUSHI_SOURCE", "repo_json_adapter")).isRunnable)
+        assertFalse(manager.compatibilityResolver.resolve(manifestFor("USAGI_TSUKI", "quickjs_sandbox")).isRunnable)
+        assertFalse(manager.compatibilityResolver.resolve(manifestFor("CIMOC_SOURCE", "apk_metadata_inspector")).isRunnable)
+        assertFalse(manager.compatibilityResolver.resolve(manifestFor("AIDOKU_WASM", "wasm_sandbox_bridge")).isRunnable)
+        assertFalse(manager.compatibilityResolver.resolve(manifestFor("MIHON_APK", "apk_metadata_inspector")).isRunnable)
+
+        // 3. Mismatched, blank, or unknown runtimeId rejected (no silent fallback to eco.runtimeId)
+        assertFalse(manager.compatibilityResolver.resolve(manifestFor("LEGADO_BOOKSOURCE", "quickjs_sandbox")).isRunnable)
+        assertFalse(manager.compatibilityResolver.resolve(manifestFor("OPDS_ATOM", "declarative_jsoup")).isRunnable)
+        assertFalse(manager.compatibilityResolver.resolve(manifestFor("AKARI_DOM", "")).isRunnable)
+        assertFalse(manager.compatibilityResolver.resolve(manifestFor("AKARI_DOM", "nonexistent_runtime")).isRunnable)
+
+        // 4. Documented runtime override works cleanly when approved + permitted
+        assertTrue(manager.compatibilityResolver.resolve(manifestFor("AKARI_JS", "isolated_webview")).isRunnable)
+
+        // 5. Missing required permissions, unapproved, or ISOLATED_DISABLED blocked
+        assertFalse(manager.compatibilityResolver.resolve(manifestFor("AKARI_DOM", "declarative_jsoup", perms = emptyList())).isRunnable)
+        assertFalse(manager.compatibilityResolver.resolve(manifestFor("AKARI_DOM", "declarative_jsoup", approved = false)).isRunnable)
+        assertFalse(manager.compatibilityResolver.resolve(manifestFor("AKARI_DOM", "declarative_jsoup", health = "ISOLATED_DISABLED")).isRunnable)
+    }
+
+    @Test
+    fun `production ssrfSafeDns blocks mixed private ips cgnat ipv4-mapped ipv6 and second-lookup dns rebinding`() = runTest {
+        val blockedSamples = listOf(
+            "mixed.example.org" to listOf("93.184.216.34", "10.0.0.5"),
+            "loopback4.example.org" to listOf("127.0.0.1"),
+            "loopback6.example.org" to listOf("::1"),
+            "meta.example.org" to listOf("169.254.169.254"),
+            "link6.example.org" to listOf("fe80::1"),
+            "cgnat.example.org" to listOf("100.64.1.1"),
+            "mcast.example.org" to listOf("224.0.0.1"),
+            "v4mapped.example.org" to listOf("::ffff:127.0.0.1"),
+        )
+        for ((host, ipStrings) in blockedSamples) {
+            val delegate = object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> =
+                    ipStrings.map { InetAddress.getByName(it) }
+            }
+            val safeDns = NetworkSecurityUtils.ssrfSafeDns(allowPrivateLanForSelfHosted = false, delegateDns = delegate)
+            val result = runCatching { safeDns.lookup(host) }
+            assertTrue("Expected Blocked DNS exception for $host -> $ipStrings", result.isFailure)
+            assertTrue(result.exceptionOrNull() is UnknownHostException)
+            assertTrue(result.exceptionOrNull()?.message?.contains("Blocked DNS") == true)
+        }
+
+        // Verify production OkHttpClient disables auto-redirects and enforces second-lookup DNS rebinding
+        val lookupCounter = AtomicInteger(0)
+        val rebindingDns = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
+                return if (lookupCounter.incrementAndGet() == 1) {
+                    listOf(InetAddress.getByAddress(hostname, byteArrayOf(93, 184.toByte(), 216.toByte(), 34)))
+                } else {
+                    listOf(InetAddress.getByAddress(hostname, byteArrayOf(127, 0, 0, 1)))
+                }
+            }
+        }
+        val prodClient = NetworkSecurityUtils.createOkHttpClient(
+            allowPrivateLanForSelfHosted = false,
+            delegateDns = rebindingDns,
+        )
+        assertFalse(prodClient.followRedirects)
+        assertFalse(prodClient.followSslRedirects)
+
+        // Lookup #1 resolves public IP cleanly
+        val firstLookup = prodClient.dns.lookup("rebind.example.org")
+        assertEquals(1, firstLookup.size)
+
+        // Lookup #2 rebinds to 127.0.0.1 -> blocked inside ExtensionSandbox.fetchBoundedText before connection
+        val manager = ExtensionRuntimeManager(
+            context,
+            ExtensionRepository(db),
+            RuntimeStateRepository(db),
+            CatalogCacheRepository(db),
+            okHttpClient = prodClient,
+        )
+        val probe = ExtensionManifest(
+            id = "rebind_probe",
+            name = "Rebind Probe",
+            ecosystem = "AKARI_DOM",
+            baseUrl = "https://rebind.example.org",
+            permissions = listOf(ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS),
+            isApprovedByUser = true,
+            isEnabled = true,
+        )
+        val reboundAttempt = runCatching {
+            manager.sandbox.fetchBoundedText(probe, "https://rebind.example.org/feed", retries = 0)
+        }
+        assertTrue(reboundAttempt.isFailure)
+        assertTrue(reboundAttempt.exceptionOrNull() is SecurityException)
+
+        // LAN opt-in permits private IP lookup only when allowPrivateLanForSelfHosted = true
+        val lanDns = NetworkSecurityUtils.ssrfSafeDns(
+            allowPrivateLanForSelfHosted = true,
+            delegateDns = object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> =
+                    listOf(InetAddress.getByAddress(hostname, byteArrayOf(192.toByte(), 168.toByte(), 1, 50)))
+            },
+        )
+        assertEquals(1, lanDns.lookup("lan.local").size)
+    }
+
+    @Test
+    fun `format-specific catalog adapters parse fixtures safely and never fabricate execution`() = runTest {
+        val manager = ExtensionRuntimeManager(
+            context,
+            ExtensionRepository(db),
+            RuntimeStateRepository(db),
+            CatalogCacheRepository(db),
+        )
+        manager.seedRequiredRuntimes()
+        val repoAdapter = manager.runtimeFactory.getAdapter("repo_json_adapter") as RepoJsonRuntimeAdapter
+
+        // 1. Mihon / Aniyomi index.min.json metadata-only (chapters = emptyList)
+        val mihonIndex = """[{"name":"Mihon Extension Demo","pkg":"eu.kanade.tachiyomi.extension.en.demo","lang":"en","version":"1.4.2","sources":[{"name":"Demo","url":"https://manga.example.org"}]}]"""
+        val mihonItems = repoAdapter.parseJsonCatalogStrict(
+            ExtensionManifest(id = "mihon_cat", name = "Mihon Catalog", ecosystem = "MIHON_APK", baseUrl = "https://repo.example.org/index.min.json"),
+            mihonIndex,
+            "",
+            MediaType.MANGA,
+        )
+        assertEquals(1, mihonItems.size)
+        assertEquals("Mihon Extension Demo", mihonItems.first().title)
+        val mihonDetail = repoAdapter.fetchDetails(
+            ExtensionManifest(id = "mihon_cat", name = "Mihon Catalog", ecosystem = "MIHON_APK", baseUrl = "https://repo.example.org/index.min.json"),
+            mihonItems.first(),
+        )
+        assertTrue(mihonDetail.chapters.isEmpty())
+
+        // 2. CloudStream repo.json & TVBox sites[] safely strip SSRF URLs
+        val tvBoxJson = """{"sites":[{"id":"tv1","name":"Public Anime VOD","url":"https://vod.example.org"},{"id":"tv_ssrf","name":"Local Admin","url":"http://10.0.0.2/admin"}]}"""
+        val tvItems = repoAdapter.parseJsonCatalogStrict(
+            ExtensionManifest(id = "tvbox_cat", name = "TVBox", ecosystem = "TVBOX_JSON", baseUrl = "https://tv.example.org/config.json"),
+            tvBoxJson,
+            "",
+            MediaType.ANIME,
+        )
+        assertEquals(2, tvItems.size)
+        assertEquals("https://vod.example.org", tvItems[0].detailUrl)
+        assertEquals("https://tv.example.org/config.json", tvItems[1].detailUrl)
+
+        // 3. Aidoku .aix (.zip with manifest.json + main.wasm) inspects cleanly but is non-executable
+        val validWasm = byteArrayOf(0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00)
+        val aidokuManifestJson = """{"id":"aidoku_demo","name":"Aidoku Source","ecosystem":"AIDOKU_WASM","mediaTypes":["MANGA"],"baseUrl":"https://aidoku.example.org","permissions":["NETWORK_PUBLIC_HTTPS"],"runtimeId":"wasm_sandbox_bridge"}"""
+        val aixZip = buildZipBytes(
+            "manifest.json" to aidokuManifestJson.toByteArray(),
+            "Payload/main.wasm" to validWasm,
+        )
+        val aixInspection = ExtensionPackageImporter.inspectRawBytes(context, "aidoku_source.zip", aixZip)
+        assertTrue(aixInspection.isValidForPreview)
+        assertFalse(aixInspection.isExecutableInAkari)
+
+        // 4. Legado @js: warning detection
+        val legadoWithJs = org.json.JSONObject("""{"bookSourceName":"JS Legado","bookSourceUrl":"https://novel.example.org","ruleContent":{"content":"@js:decrypt(result)"}}""")
+        val (mapped, warn) = DeclarativeJsoupRuntimeAdapter.mapLegadoBookSource(legadoWithJs)
+        assertNotNull(mapped)
+        assertTrue(warn?.contains("@js:", ignoreCase = true) == true)
+    }
+
+    @Test
+    fun `manga novel and anime end-to-end extraction hands off cleanly to library and reading progress persistence`() = runTest {
+        val mockClient = buildMockClient { req ->
+            when {
+                req.url.encodedPath == "/manga" -> okResponse(
+                    req,
+                    "<html><body><article><h2>Crimson Horizon</h2><img src='/cover.jpg'/><a href='/manga/crimson'>Open</a></article></body></html>",
+                )
+                req.url.encodedPath == "/manga/crimson" -> okResponse(
+                    req,
+                    "<html><body><p>High-seas action manga.</p><a class='ch' href='/manga/crimson/1'>Chapter 1</a></body></html>",
+                )
+                req.url.encodedPath == "/manga/crimson/1" -> okResponse(
+                    req,
+                    "<html><body><img src='/p1.jpg'/><img data-src='https://cdn.example.org/p2.jpg'/><img src='http://insecure.example.org/bad.jpg'/></body></html>",
+                )
+                req.url.encodedPath == "/novel" -> okResponse(
+                    req,
+                    "<html><body><article><h2>পদ্মা উপাখ্যান</h2><a href='/novel/padma'>Open</a></article></body></html>",
+                )
+                req.url.encodedPath == "/novel/padma" -> okResponse(
+                    req,
+                    "<html><body><p>বাংলার গল্প।</p><a class='ch' href='/novel/padma/1'>অধ্যায় ১</a></body></html>",
+                )
+                req.url.encodedPath == "/novel/padma/1" -> okResponse(
+                    req,
+                    "\uFEFF<html><body><article><p>হ্যাঁ।</p><p>নদীর তীরে শান্ত বিকেল নেমে এল।</p></article></body></html>",
+                )
+                req.url.encodedPath == "/anime" -> okResponse(
+                    req,
+                    "<html><body><article><h2>Mecha Dawn</h2><a href='/anime/mecha'>Watch</a></article></body></html>",
+                )
+                req.url.encodedPath == "/anime/mecha" -> okResponse(
+                    req,
+                    "<html><body><p>Original sci-fi series.</p><a class='ep' href='/anime/mecha/ep1'>Episode 1</a></body></html>",
+                )
+                req.url.encodedPath == "/anime/mecha/ep1" -> okResponse(
+                    req,
+                    "<html><body><video><source src='https://stream.example.org/mecha/master.m3u8' type='application/x-mpegURL'/></video></body></html>",
+                )
+                else -> okResponse(req, "<html></html>")
+            }
+        }
+
+        val libRepo = LibraryRepository(db)
+        val progressRepo = ReadingProgressRepository(db)
+        val manager = ExtensionRuntimeManager(
+            context,
+            ExtensionRepository(db),
+            RuntimeStateRepository(db),
+            CatalogCacheRepository(db),
+            okHttpClient = mockClient,
+        )
+        manager.seedRequiredRuntimes()
+
+        // 1. Manga flow -> LibraryEntry + pageIndex persistence
+        val mangaExt = ExtensionManifest(
+            id = "e2e_manga",
+            name = "Manga E2E",
+            ecosystem = "AKARI_DOM",
+            mediaTypes = listOf(MediaType.MANGA),
+            baseUrl = "https://example.org/manga",
+            permissions = listOf(ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS, ExtensionPermissionManager.PERM_DOM_EXTRACT),
+            runtimeId = "declarative_jsoup",
+            searchSelector = "https://example.org/manga?q={query}",
+            listSelector = "article",
+            titleSelector = "h2",
+            coverSelector = "img",
+            detailSelector = "p",
+            chapterSelector = "a.ch",
+            contentSelector = "img",
+            isApprovedByUser = true,
+            isEnabled = true,
+        )
+        val mangaResults = manager.executionEngine.searchCatalog(mangaExt, "Crimson", MediaType.MANGA).getOrThrow()
+        val mangaDetail = manager.executionEngine.loadDetails(mangaExt, mangaResults.first()).getOrThrow()
+        val mangaPages = manager.executionEngine.loadContentPreview(mangaExt, mangaDetail.chapters.first().url).getOrThrow()
+        assertEquals(listOf("https://example.org/p1.jpg", "https://cdn.example.org/p2.jpg"), mangaPages)
+
+        val savedManga = libRepo.upsertDeduped(
+            LibraryEntry(id = "lib_manga_1", mediaType = MediaType.MANGA, title = mangaResults.first().title, sourceId = mangaExt.id, sourceUrl = mangaResults.first().detailUrl),
+            listOf(ChapterOrEpisode(id = "ch_manga_1", libraryEntryId = "lib_manga_1", title = mangaDetail.chapters.first().title, number = 1f, url = mangaDetail.chapters.first().url, totalPages = mangaPages.size)),
+        )
+        progressRepo.saveProgressAndRecordHistory(savedManga, "ch_manga_1", "Chapter 1", pageIndex = 1, isRead = false)
+        assertEquals(1, progressRepo.getChapter("ch_manga_1")!!.lastPageIndex)
+
+        // 2. Novel flow -> BOM stripped + Bengali preserved + scrollOffsetPx persisted
+        val novelExt = mangaExt.copy(
+            id = "e2e_novel",
+            name = "Novel E2E",
+            mediaTypes = listOf(MediaType.NOVEL),
+            baseUrl = "https://example.org/novel",
+            searchSelector = "https://example.org/novel?q={query}",
+            contentSelector = "article p",
+        )
+        val novelResults = manager.executionEngine.searchCatalog(novelExt, "পদ্মা", MediaType.NOVEL).getOrThrow()
+        val novelDetail = manager.executionEngine.loadDetails(novelExt, novelResults.first()).getOrThrow()
+        val novelParagraphs = manager.executionEngine.loadContentPreview(novelExt, novelDetail.chapters.first().url).getOrThrow()
+        assertEquals(listOf("হ্যাঁ।", "নদীর তীরে শান্ত বিকেল নেমে এল।"), novelParagraphs)
+
+        val savedNovel = libRepo.upsertDeduped(
+            LibraryEntry(id = "lib_novel_1", mediaType = MediaType.NOVEL, title = novelResults.first().title, sourceId = novelExt.id, sourceUrl = novelResults.first().detailUrl),
+            listOf(ChapterOrEpisode(id = "ch_novel_1", libraryEntryId = "lib_novel_1", title = novelDetail.chapters.first().title, number = 1f, url = novelDetail.chapters.first().url)),
+        )
+        progressRepo.saveProgressAndRecordHistory(savedNovel, "ch_novel_1", "অধ্যায় ১", scrollOffsetPx = 420, isRead = false)
+        assertEquals(420, progressRepo.getChapter("ch_novel_1")!!.scrollOffsetPx)
+
+        // 3. Anime flow -> HTTPS .m3u8 validated + playbackPositionMs persisted
+        val animeExt = mangaExt.copy(
+            id = "e2e_anime",
+            name = "Anime E2E",
+            mediaTypes = listOf(MediaType.ANIME),
+            baseUrl = "https://example.org/anime",
+            searchSelector = "https://example.org/anime?q={query}",
+            chapterSelector = "a.ep",
+            contentSelector = "video source[src]",
+        )
+        val animeResults = manager.executionEngine.searchCatalog(animeExt, "Mecha", MediaType.ANIME).getOrThrow()
+        val animeDetail = manager.executionEngine.loadDetails(animeExt, animeResults.first()).getOrThrow()
+        val streamUrls = manager.executionEngine.loadContentPreview(animeExt, animeDetail.chapters.first().url).getOrThrow()
+        assertEquals(listOf("https://stream.example.org/mecha/master.m3u8"), streamUrls)
+        assertTrue(NetworkSecurityUtils.validatePublicHttpsUrl(streamUrls.first()) is UrlValidationResult.Valid)
+
+        val savedAnime = libRepo.upsertDeduped(
+            LibraryEntry(id = "lib_anime_1", mediaType = MediaType.ANIME, title = animeResults.first().title, sourceId = animeExt.id, sourceUrl = animeResults.first().detailUrl),
+            listOf(ChapterOrEpisode(id = "ep_anime_1", libraryEntryId = "lib_anime_1", title = animeDetail.chapters.first().title, number = 1f, url = streamUrls.first())),
+        )
+        progressRepo.saveProgressAndRecordHistory(savedAnime, "ep_anime_1", "Episode 1", playbackPosMs = 95_000L, isRead = false)
+        assertEquals(95_000L, progressRepo.getChapter("ep_anime_1")!!.playbackPositionMs)
     }
 
     private fun buildZipBytes(vararg entries: Pair<String, ByteArray>): ByteArray {
