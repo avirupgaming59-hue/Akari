@@ -1,6 +1,6 @@
 {
   "name": "AKARI",
-  "description": "Android manga, comic, and light novel reader with library management, chapter updates, reading history, universal extension repository metadata, and customizable Mihon-style themes.",
+  "description": "Manga, comic, and novel reader with library management, customizable viewer, universal extension repositories, and AI translation workspace.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
