@@ -130,17 +130,21 @@ class AkariAppGraph(context: Context) {
         MangaChapterCompletenessEngine(mangaDiskCacheManager, mangaPageManifestRepository)
     }
     val remoteChapterResolver: AkariRemoteChapterResolver by lazy {
-        AkariRemoteChapterResolver(extensionRuntimeManager, extensionRepository, webViewCompatibilityEngine)
+        AkariRemoteChapterResolver(
+            extensionRepository = extensionRepository,
+            runtimeManager = extensionRuntimeManager,
+            analyzer = webIntelligenceAnalyzer,
+            webViewEngine = webViewCompatibilityEngine,
+        )
     }
     val websiteToExtensionEngine: WebsiteToExtensionEngine by lazy {
         WebsiteToExtensionEngine(
-            appContext = appContext,
+            runtimeManager = extensionRuntimeManager,
             webAnalyzer = webIntelligenceAnalyzer,
             webViewEngine = webViewCompatibilityEngine,
-            runtimeManager = extensionRuntimeManager,
             aiEngine = aiExecutionEngine,
-            analysisRepository = websiteAnalysisRepository,
-            versionRepository = extensionVersionRepository,
+            websiteAnalysisRepository = websiteAnalysisRepository,
+            extensionVersionRepository = extensionVersionRepository,
         )
     }
     val universalMangaCatalogRepository: UniversalMangaCatalogRepository by lazy {

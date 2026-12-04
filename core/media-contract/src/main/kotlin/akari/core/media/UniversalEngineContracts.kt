@@ -21,13 +21,13 @@ enum class MangaPageFetchStatus {
 }
 
 @Serializable
-enum class MangaChapterCompletenessStatus {
-    LOADING,
-    VERIFYING,
-    COMPLETE,
-    PARTIALLY_AVAILABLE,
-    RETRY_REQUIRED,
-    FAILED,
+enum class MangaChapterCompletenessStatus(val label: String) {
+    LOADING("Loading"),
+    VERIFYING("Verifying"),
+    COMPLETE("Complete"),
+    PARTIALLY_AVAILABLE("Partial"),
+    RETRY_REQUIRED("Retry Required"),
+    FAILED("Failed"),
 }
 
 @Serializable
@@ -122,20 +122,23 @@ data class UniversalMangaSourceOccurrence(
     val detailUrl: String,
     val language: String = "en",
     val isPrimary: Boolean = false,
+    val isCached: Boolean = false,
+    val isInLibrary: Boolean = false,
 )
 
 @Serializable
 data class UniversalMangaEntry(
     val canonicalId: String,
-    val libraryEntryId: String?,
+    val libraryEntryId: String? = null,
     val title: String,
-    val normalizedTitleKey: String,
+    val normalizedTitleKey: String = "",
     val author: String = "",
     val description: String = "",
-    val coverUri: String? = null,
+    val coverUrl: String? = null,
     val primarySourceId: String = "local",
     val primaryEcosystemId: String = "LOCAL",
     val language: String = "en",
+    val popularityScore: Int = 0,
     val tags: List<String> = emptyList(),
     val inLibrary: Boolean = false,
     val isFavorite: Boolean = false,
@@ -144,31 +147,32 @@ data class UniversalMangaEntry(
     val chapterCount: Int = 0,
     val unreadCount: Int = 0,
     val latestChapterTitle: String? = null,
-    val lastUpdatedAt: Long = 0L,
+    val latestChapterNumber: Float? = null,
+    val updatedAt: Long = 0L,
     val linkedSources: List<UniversalMangaSourceOccurrence> = emptyList(),
 )
 
 @Serializable
 enum class UnifiedCatalogFilter(val label: String) {
     ALL("All"),
-    IN_LIBRARY("In Library"),
+    DOWNLOADED("Downloaded"),
+    IN_PROGRESS("In Progress"),
     UNREAD("Unread"),
-    READING_IN_PROGRESS("Reading"),
     COMPLETED("Completed"),
-    DOWNLOADED_OFFLINE("Downloaded"),
-    BOOKMARKED("Bookmarked"),
-    LOCAL_OFFLINE("Local / SAF"),
-    ONLINE_CACHED("Online Catalog"),
-    MULTI_SOURCE("Multi-Source"),
     FAVORITES("Favorites"),
+    RECENTLY_UPDATED("Recently Updated"),
+    POPULAR("Popular"),
+    HAS_BOOKMARKS("Bookmarked"),
+    LOCAL_OFFLINE("Local / SAF"),
+    MULTI_SOURCE("Multi-Source"),
 }
 
 @Serializable
 enum class UniversalCatalogSort(val label: String) {
     RECENT("Recent"),
-    TITLE_ASC("Title A-Z"),
-    UNREAD_DESC("Most Unread"),
-    SOURCES_DESC("Most Sources"),
+    TITLE("Title A-Z"),
+    POPULARITY("Popular"),
+    UNREAD("Most Unread"),
 }
 
 @Serializable

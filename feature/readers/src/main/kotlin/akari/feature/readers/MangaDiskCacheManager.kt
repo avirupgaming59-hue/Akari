@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -26,7 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class MangaDiskCacheManager(
     private val appContext: Context,
-    private val indexRepository: ImageDiskCacheIndexRepository,
+    private val indexRepository: ImageDiskCacheIndexRepository? = null,
     private val okHttpClient: OkHttpClient = NetworkSecurityUtils.createOkHttpClient(
         connectTimeoutSec = 15L,
         readTimeoutSec = 30L,
@@ -45,6 +46,7 @@ class MangaDiskCacheManager(
     }
     private val budgetMb = AtomicInteger(256)
     private val diskMutex = Mutex()
+    private val memoryIndexFallback = ConcurrentHashMap<String, MangaDiskCacheEntry>()
 
     fun setMaxBudgetMb(mb: Int) {
         budgetMb.set(mb.coerceIn(64, 2048))
@@ -52,12 +54,16 @@ class MangaDiskCacheManager(
 
     fun getMaxBudgetMb(): Int = budgetMb.get()
 
-    fun observeUsageBytes(): Flow<Long> = indexRepository.observeTotalBytes()
+    fun currentBudgetBytes(): Long = budgetMb.get().toLong() * 1024L * 1024L
 
-    suspend fun currentUsageBytes(): Long = indexRepository.getTotalBytes()
+    fun observeUsageBytes(): Flow<Long> =
+        indexRepository?.observeTotalBytes() ?: kotlinx.coroutines.flow.flowOf(0L)
+
+    suspend fun currentUsageBytes(): Long =
+        indexRepository?.getTotalBytes() ?: memoryIndexFallback.values.sumOf { it.byteSize }
 
     suspend fun getCachedFile(cacheKey: String): File? = withContext(Dispatchers.IO) {
-        val entry = indexRepository.getByKey(cacheKey) ?: return@withContext null
+        val entry = indexRepository?.getByKey(cacheKey) ?: memoryIndexFallback[cacheKey] ?: return@withContext null
         val file = File(entry.filePath)
         if (file.exists() && file.length() > 0L) file else null
     }
@@ -67,14 +73,17 @@ class MangaDiskCacheManager(
         allowPrivateLan: Boolean = false,
     ): Result<MangaDiskCacheEntry> = withContext(Dispatchers.IO) {
         val cacheKey = buildCacheKey(page.chapterId, page.imageUrl)
-        val existing = indexRepository.getByKey(cacheKey)
+        val existing = indexRepository?.getByKey(cacheKey) ?: memoryIndexFallback[cacheKey]
         if (existing != null) {
             val file = File(existing.filePath)
             if (file.exists() && file.length() > 0L) {
-                indexRepository.touch(cacheKey)
+                indexRepository?.touch(cacheKey) ?: run {
+                    memoryIndexFallback[cacheKey] = existing.copy(lastAccessedAt = System.currentTimeMillis())
+                }
                 return@withContext Result.success(existing)
             } else {
-                indexRepository.deleteByKey(cacheKey)
+                indexRepository?.deleteByKey(cacheKey)
+                memoryIndexFallback.remove(cacheKey)
             }
         }
 
@@ -129,7 +138,11 @@ class MangaDiskCacheManager(
                 lastAccessedAt = now,
                 createdAt = now,
             )
-            indexRepository.upsert(created)
+            if (indexRepository != null) {
+                indexRepository.upsert(created)
+            } else {
+                memoryIndexFallback[cacheKey] = created
+            }
             evictToBudgetLocked()
             created
         }
@@ -139,11 +152,14 @@ class MangaDiskCacheManager(
     suspend fun prefetchPages(
         pages: List<MangaChapterPageSpec>,
         allowPrivateLan: Boolean = false,
+        maxPages: Int = pages.size,
     ) {
-        pages.forEach { page ->
+        pages.take(maxPages.coerceAtLeast(0)).forEach { page ->
             runCatching { getOrFetchPage(page, allowPrivateLan = allowPrivateLan) }
         }
     }
+
+    suspend fun trimToBudget() = evictToBudget()
 
     suspend fun evictToBudget() = withContext(Dispatchers.IO) {
         diskMutex.withLock {
@@ -153,30 +169,35 @@ class MangaDiskCacheManager(
 
     suspend fun clearChapter(chapterId: String) = withContext(Dispatchers.IO) {
         diskMutex.withLock {
-            val entries = indexRepository.getForChapter(chapterId)
+            val entries = indexRepository?.getForChapter(chapterId)
+                ?: memoryIndexFallback.values.filter { it.chapterId == chapterId }
             entries.forEach { entry ->
                 runCatching { File(entry.filePath).delete() }
+                memoryIndexFallback.remove(entry.cacheKey)
             }
-            indexRepository.deleteForChapter(chapterId)
+            indexRepository?.deleteForChapter(chapterId)
         }
     }
 
     suspend fun clearAll() = withContext(Dispatchers.IO) {
         diskMutex.withLock {
             cacheRootDir.listFiles()?.forEach { runCatching { it.delete() } }
-            indexRepository.clearAll()
+            memoryIndexFallback.clear()
+            indexRepository?.clearAll()
         }
     }
 
     private suspend fun evictToBudgetLocked() {
-        val budgetBytes = budgetMb.get().toLong() * 1024L * 1024L
-        var total = indexRepository.getTotalBytes()
+        val budgetBytes = currentBudgetBytes()
+        var total = indexRepository?.getTotalBytes() ?: memoryIndexFallback.values.sumOf { it.byteSize }
         if (total <= budgetBytes) return
-        val oldest = indexRepository.getOldestFirst()
+        val oldest = indexRepository?.getOldestFirst()
+            ?: memoryIndexFallback.values.sortedBy { it.lastAccessedAt }
         for (entry in oldest) {
             if (total <= budgetBytes) break
             runCatching { File(entry.filePath).delete() }
-            indexRepository.deleteByKey(entry.cacheKey)
+            indexRepository?.deleteByKey(entry.cacheKey)
+            memoryIndexFallback.remove(entry.cacheKey)
             total = (total - entry.byteSize).coerceAtLeast(0L)
         }
     }
@@ -272,6 +293,7 @@ class MangaDiskCacheManager(
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     companion object {
+        const val DEFAULT_MAX_BYTES = 256L * 1024L * 1024L
         private const val MAX_REDIRECTS = 3
         private const val MAX_IMAGE_BYTES = 20 * 1024 * 1024
         private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)

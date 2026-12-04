@@ -105,11 +105,6 @@ class ExtensionExecutionEngine(
                             summary = it.summary,
                             mediaType = it.mediaType.name,
                             language = it.language,
-                            popularityScore = it.popularityScore,
-                            latestChapterTitle = it.latestChapterTitle,
-                            latestChapterNumber = it.latestChapterNumber,
-                            updatedAt = it.updatedAt,
-                            paginationNextUrl = it.paginationNextUrl,
                         )
                     },
                 )
@@ -156,11 +151,6 @@ class ExtensionExecutionEngine(
                             summary = it.summary,
                             mediaType = it.mediaType.name,
                             language = it.language,
-                            popularityScore = it.popularityScore,
-                            latestChapterTitle = it.latestChapterTitle,
-                            latestChapterNumber = it.latestChapterNumber,
-                            updatedAt = it.updatedAt,
-                            paginationNextUrl = it.paginationNextUrl,
                         )
                     },
                 )

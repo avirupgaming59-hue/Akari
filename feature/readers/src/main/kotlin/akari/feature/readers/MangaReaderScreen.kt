@@ -154,7 +154,7 @@ fun MangaReaderScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val activeDiskCache = remember(diskCacheManager) { diskCacheManager ?: MangaDiskCacheManager(context.applicationContext) }
     val activeCompleteness = remember(completenessEngine, activeDiskCache, mangaPageManifestRepository) {
-        completenessEngine ?: MangaChapterCompletenessEngine(activeDiskCache, mangaPageManifestRepository)
+        completenessEngine ?: mangaPageManifestRepository?.let { MangaChapterCompletenessEngine(activeDiskCache, it) }
     }
 
     val scopedState by mangaSettingsRepository.observeEffectiveSettings(entryId)
@@ -305,21 +305,19 @@ fun MangaReaderScreen(
                             )
                             res.fold(
                                 onSuccess = { resolved ->
-                                    val report = activeCompleteness.verifyAndPrepareChapter(
-                                        chapterId = ch.id,
+                                    val report = activeCompleteness?.verifyAndPrepareChapter(
+                                        resolution = resolved,
                                         libraryEntryId = loadedEntry.id,
-                                        sourceId = resolved.sourceId,
-                                        rawSpecs = resolved.pages,
-                                        usedWebViewFallback = resolved.usedWebViewFallback,
                                     )
-                                    newReports[ch.id] = report
-                                    val validSpecs = report.pages.filter {
+                                    if (report != null) {
+                                        newReports[ch.id] = report
+                                    }
+                                    val validSpecs = (report?.pages ?: resolved.pages).filter {
                                         it.status != MangaPageFetchStatus.DUPLICATE_HASH_SKIPPED
                                     }
                                     if (validSpecs.isEmpty() && sliceIndex == 0) {
-                                        activeChapterError = report.statusMessage.ifBlank {
-                                            "No valid pages could be loaded for '${ch.title}'."
-                                        }
+                                        activeChapterError = report?.statusMessage?.ifBlank { null }
+                                            ?: "No valid pages could be loaded for '${ch.title}'."
                                     }
                                     validSpecs.map { MangaPageSource.RemotePage(it) }
                                 },
@@ -373,7 +371,7 @@ fun MangaReaderScreen(
         scope.launch {
             isRetryingChapter = true
             val existingReport = chapterCompletenessReports[targetChapterId]
-            val updated = if (existingReport != null) {
+            val updated = if (existingReport != null && activeCompleteness != null) {
                 activeCompleteness.retryFailedOrMissingPages(
                     chapterId = targetChapterId,
                 )

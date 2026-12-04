@@ -136,8 +136,10 @@ internal suspend fun loadProcessedBitmapsForPage(
             }
             is MangaPageSource.RemotePage -> {
                 val activeDisk = diskCacheManager ?: MangaDiskCacheManager(context.applicationContext)
-                val cachedFile = activeDisk.getCachedFile(source.spec.imageUrl) ?: run {
-                    activeDisk.fetchAndCachePage(source.spec).getOrNull()?.let { java.io.File(it.filePath) }
+                val cacheKey = source.spec.localCacheKey
+                    ?: activeDisk.buildCacheKey(source.spec.chapterId, source.spec.imageUrl)
+                val cachedFile = activeDisk.getCachedFile(cacheKey) ?: run {
+                    activeDisk.getOrFetchPage(source.spec).getOrNull()?.let { java.io.File(it.filePath) }
                 }
                 val bytes = cachedFile?.takeIf { it.exists() }?.runCatching { readBytes() }?.getOrNull()
                 if (bytes != null) MangaImagePipeline.decodeSampledBytes(bytes, policy) else null

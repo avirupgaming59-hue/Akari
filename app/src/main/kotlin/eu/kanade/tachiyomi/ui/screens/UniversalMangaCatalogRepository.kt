@@ -103,12 +103,13 @@ class UniversalMangaCatalogRepository(
                     ?: extensions.firstOrNull { it.id == resolvedPrimarySourceId }?.ecosystem
                     ?: if (isLocal) "LOCAL" else "CUSTOM"
 
-                occurrences["$resolvedPrimarySourceId|${lib.sourceUrl}"] = UniversalMangaSourceOccurrence(
+                val libSourceUrl = lib.sourceUrl.orEmpty()
+                occurrences["$resolvedPrimarySourceId|$libSourceUrl"] = UniversalMangaSourceOccurrence(
                     sourceId = resolvedPrimarySourceId,
                     ecosystemId = resolvedPrimaryEcosystem,
                     sourceName = extNames[resolvedPrimarySourceId]
                         ?: if (resolvedPrimarySourceId == "local") "Local Shelf" else resolvedPrimarySourceId,
-                    detailUrl = primaryLink?.sourceUrl?.ifBlank { lib.sourceUrl } ?: lib.sourceUrl,
+                    detailUrl = primaryLink?.sourceUrl?.ifBlank { libSourceUrl } ?: libSourceUrl,
                     language = primaryLink?.language ?: "en",
                     isPrimary = true,
                     isCached = false,
@@ -182,14 +183,12 @@ class UniversalMangaCatalogRepository(
                         entry = existing.entry.copy(
                             coverUrl = existing.entry.coverUrl ?: cached.coverUrl,
                             description = existing.entry.description.ifBlank { cached.summary },
-                            popularityScore = maxOf(existing.entry.popularityScore, cached.popularityScore),
-                            latestChapterTitle = existing.entry.latestChapterTitle ?: cached.latestChapterTitle,
-                            latestChapterNumber = existing.entry.latestChapterNumber ?: cached.latestChapterNumber,
-                            updatedAt = maxOf(existing.entry.updatedAt, cached.updatedAt, cached.cachedAt),
+                            updatedAt = maxOf(existing.entry.updatedAt, cached.cachedAt),
                             linkedSources = mergedSources,
                         ),
                     )
                 } else {
+                    val parsedTags = cached.tagsCsv.split(",").map { it.trim() }.filter { it.isNotBlank() }
                     val unified = UniversalMangaEntry(
                         canonicalId = "cat_$key",
                         title = cached.title,
@@ -199,10 +198,10 @@ class UniversalMangaCatalogRepository(
                         primarySourceId = cached.extensionId,
                         primaryEcosystemId = cached.ecosystemId,
                         language = cached.language,
-                        popularityScore = cached.popularityScore,
-                        latestChapterTitle = cached.latestChapterTitle,
-                        latestChapterNumber = cached.latestChapterNumber,
-                        updatedAt = maxOf(cached.updatedAt, cached.cachedAt),
+                        popularityScore = 0,
+                        latestChapterTitle = null,
+                        latestChapterNumber = null,
+                        updatedAt = cached.cachedAt,
                         chapterCount = 0,
                         unreadCount = 0,
                         isFavorite = false,
@@ -211,7 +210,7 @@ class UniversalMangaCatalogRepository(
                         inLibrary = false,
                         libraryEntryId = null,
                         linkedSources = listOf(cachedOcc.copy(isPrimary = true)),
-                        tags = listOf(cached.ecosystemId),
+                        tags = if (parsedTags.isNotEmpty()) parsedTags else listOf(cached.ecosystemId),
                     )
                     computedByKey[key] = ComputedCatalogEntry(
                         entry = unified,
