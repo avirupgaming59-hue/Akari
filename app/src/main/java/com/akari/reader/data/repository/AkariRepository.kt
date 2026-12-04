@@ -38,13 +38,17 @@ import com.akari.reader.data.network.RepoFetchResult
 import com.akari.reader.data.network.UniversalRepositoryClient
 import com.akari.reader.data.preferences.AkariPreferences
 import com.akari.reader.data.preferences.AkariSettingsSnapshot
+import com.akari.reader.ecosystem.AkariUniversalEcosystemManager
+import com.akari.reader.ecosystem.EcosystemContentUnit
+import com.akari.reader.ecosystem.EcosystemMediaItem
+import com.akari.reader.ecosystem.EcosystemPage
+import com.akari.reader.ecosystem.EcosystemVideoStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -65,9 +69,22 @@ class AkariRepository(
         encodeDefaults = true
     }
 
+    @Volatile
+    var lastResolvedAnimeStreams: List<EcosystemVideoStream> = emptyList()
+
+    val ecosystemManager: AkariUniversalEcosystemManager = AkariUniversalEcosystemManager(
+        repoHttpClient = repoClient,
+        onPersistConfig = { eco, config ->
+            prefs.saveEcosystemConfig(eco.stableId, config)
+        },
+    )
+
     init {
         scope.launch {
             DatabaseSeeder.seedIfEmpty(db, prefs)
+            val snap = prefs.settingsFlow.first()
+            ecosystemManager.loadSavedConfigs(snap.ecosystemConfigs)
+            ecosystemManager.syncRepositoriesSnapshot(snap.universalRepositories)
         }
     }
 
@@ -654,6 +671,7 @@ class AkariRepository(
             when (val res = repoClient.fetchCatalogue(url, target.manifest.signingKeyFingerprint)) {
                 is RepoFetchResult.Failure -> Result.failure(IllegalStateException(res.reason))
                 is RepoFetchResult.Success -> {
+                    ecosystemManager.repositoryManager.cacheManifests(repoId, res.data)
                     updateRepo(repoId) {
                         it.copy(
                             trust = if (res.signatureVerified) RepositoryTrust.SIGNATURE_VERIFIED else it.trust,
@@ -661,6 +679,7 @@ class AkariRepository(
                             extensions = res.data,
                         )
                     }
+                    ecosystemManager.syncRepositoriesSnapshot(prefs.settingsFlow.first().universalRepositories)
                     Result.success("Synced ${res.data.size} extension manifests")
                 }
             }
@@ -674,6 +693,7 @@ class AkariRepository(
                             lastSyncedEpochMillis = System.currentTimeMillis(),
                         )
                     }
+                    ecosystemManager.syncRepositoriesSnapshot(prefs.settingsFlow.first().universalRepositories)
                     Result.success("Index verified (${res.data.size} entries)")
                 }
             }
@@ -681,20 +701,151 @@ class AkariRepository(
     }
 
     suspend fun toggleExtensionInstalled(repoId: String, extensionId: String) {
-        updateRepo(repoId) { repo ->
-            if (!repo.isTrustedAndEnabled()) repo
-            else repo.copy(
-                extensions = repo.extensions.map { ext ->
+        val currentRepos = prefs.settingsFlow.first().universalRepositories
+        val repo = currentRepos.firstOrNull { it.id == repoId } ?: return
+        if (!repo.isTrustedAndEnabled()) return
+        val targetExt = repo.extensions.firstOrNull { it.id == extensionId } ?: return
+        if (targetExt.installed) {
+            ecosystemManager.uninstallExtension(targetExt.ecosystem, extensionId)
+        } else {
+            ecosystemManager.installExtension(targetExt, repoId)
+        }
+        updateRepo(repoId) { r ->
+            r.copy(
+                extensions = r.extensions.map { ext ->
                     if (ext.id == extensionId) ext.copy(installed = !ext.installed) else ext
                 },
             )
         }
+        ecosystemManager.syncRepositoriesSnapshot(prefs.settingsFlow.first().universalRepositories)
     }
 
     private suspend fun updateRepo(repoId: String, transform: (UniversalRepository) -> UniversalRepository) {
         val current = prefs.settingsFlow.first().universalRepositories
         prefs.saveUniversalRepositories(
             current.map { if (it.id == repoId) transform(it) else it },
+        )
+        ecosystemManager.syncRepositoriesSnapshot(prefs.settingsFlow.first().universalRepositories)
+    }
+
+    // --- Universal Ecosystem Reader & Player Bridges ---
+
+    suspend fun openEcosystemMangaOrNovelUnitInAkari(
+        ecosystem: ExtensionEcosystem,
+        media: EcosystemMediaItem,
+        unit: EcosystemContentUnit,
+        isNovel: Boolean,
+    ): Result<Pair<Long, Long>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val sourceId = 2000L + ecosystem.ordinal
+            val existingManga = db.mangaDao().getAll().firstOrNull { it.url == media.url }
+            val mangaId = existingManga?.id ?: db.mangaDao().insert(
+                MangaEntity(
+                    sourceId = sourceId,
+                    sourceName = ecosystem.label,
+                    url = media.url,
+                    title = media.title,
+                    author = media.author.ifBlank { ecosystem.label },
+                    description = media.description.ifBlank { "Loaded via ${ecosystem.label} adapter" },
+                    genresCsv = media.genres.joinToString(", ").ifBlank { media.contentType.label },
+                    status = MangaStatus.ONGOING,
+                    coverKey = media.coverUrl ?: if (isNovel) "slice" else "cyber",
+                    inLibrary = false,
+                    readingMode = if (isNovel) ReadingMode.NOVEL_TEXT else ReadingMode.RIGHT_TO_LEFT,
+                    contentFormat = if (isNovel) ContentFormat.NOVEL else ContentFormat.MANGA,
+                ),
+            )
+
+            val existingChapter = db.chapterDao().getForMangaAscending(mangaId).firstOrNull { it.url == unit.url }
+            val chapterId = if (isNovel) {
+                val novelChapter = ecosystemManager.resolveNovelText(ecosystem, unit).getOrThrow()
+                if (existingChapter != null) {
+                    existingChapter.id
+                } else {
+                    db.chapterDao().insert(
+                        ChapterEntity(
+                            mangaId = mangaId,
+                            url = unit.url,
+                            name = unit.title,
+                            chapterNumber = unit.number,
+                            scanlator = ecosystem.label,
+                            totalPages = 1,
+                            downloaded = true,
+                            textContent = novelChapter.plainText,
+                        ),
+                    )
+                }
+            } else {
+                val pages: List<EcosystemPage> = ecosystemManager.resolveMangaPages(ecosystem, unit).getOrThrow()
+                val cacheDir = File(context.filesDir, "ecosystem_pages").apply { mkdirs() }
+                val safeName = unit.id.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(80)
+                val pageFile = File(cacheDir, "${ecosystem.stableId}_$safeName.json")
+                pageFile.writeText(json.encodeToString(pages.map { it.imageUrl }))
+                if (existingChapter != null) {
+                    existingChapter.id
+                } else {
+                    db.chapterDao().insert(
+                        ChapterEntity(
+                            mangaId = mangaId,
+                            url = unit.url,
+                            name = unit.title,
+                            chapterNumber = unit.number,
+                            scanlator = ecosystem.label,
+                            totalPages = pages.size.coerceAtLeast(1),
+                            downloaded = false,
+                            localArchivePath = pageFile.absolutePath,
+                            artworkStyle = "cyber",
+                        ),
+                    )
+                }
+            }
+            mangaId to chapterId
+        }
+    }
+
+    suspend fun recordAnimeWatchProgress(
+        ecosystem: ExtensionEcosystem,
+        media: EcosystemMediaItem,
+        unit: EcosystemContentUnit,
+        elapsedMs: Long,
+        completed: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        val sourceId = 2000L + ecosystem.ordinal
+        val existingManga = db.mangaDao().getAll().firstOrNull { it.url == media.url }
+        val mangaId = existingManga?.id ?: db.mangaDao().insert(
+            MangaEntity(
+                sourceId = sourceId,
+                sourceName = ecosystem.label,
+                url = media.url,
+                title = media.title,
+                author = media.author.ifBlank { ecosystem.label },
+                description = media.description.ifBlank { "Streamed via ${ecosystem.label} adapter" },
+                genresCsv = "Anime, ${ecosystem.label}",
+                status = MangaStatus.ONGOING,
+                coverKey = media.coverUrl ?: "banner",
+                inLibrary = false,
+                readingMode = ReadingMode.DEFAULT,
+                contentFormat = ContentFormat.MANGA,
+            ),
+        )
+        val existingChapter = db.chapterDao().getForMangaAscending(mangaId).firstOrNull { it.url == unit.url }
+        val chapterId = existingChapter?.id ?: db.chapterDao().insert(
+            ChapterEntity(
+                mangaId = mangaId,
+                url = unit.url,
+                name = unit.title,
+                chapterNumber = unit.number,
+                scanlator = ecosystem.label,
+                totalPages = 1,
+                read = completed,
+            ),
+        )
+        recordReadingProgress(
+            mangaId = mangaId,
+            chapterId = chapterId,
+            pageIndex = if (completed) 1 else 0,
+            markRead = completed,
+            elapsedMs = elapsedMs,
         )
     }
 

@@ -95,6 +95,7 @@ import com.akari.reader.data.model.ColorFilterBlendMode
 import com.akari.reader.data.model.ReaderFilterConfig
 import com.akari.reader.data.model.ReadingMode
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import java.io.File
 import kotlin.math.abs
 
@@ -119,22 +120,28 @@ fun ReaderScreen(
     var showFilterSheet by remember { mutableStateOf(false) }
     var showTranslateSheet by remember { mutableStateOf(false) }
 
-    val extractedFiles = remember(chapter?.localArchivePath) {
-        val dirPath = chapter?.localArchivePath ?: return@remember emptyList<File>()
-        val dir = File(dirPath)
-        if (dir.exists() && dir.isDirectory) {
-            dir.listFiles()?.sortedBy { it.name }?.filter {
-                it.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp")
-            }.orEmpty()
-        } else {
-            emptyList()
+    val pageModels: List<Any> = remember(chapter?.localArchivePath) {
+        val path = chapter?.localArchivePath ?: return@remember emptyList()
+        val target = File(path)
+        when {
+            target.exists() && target.isFile && target.extension.equals("json", ignoreCase = true) -> {
+                runCatching {
+                    Json.decodeFromString<List<String>>(target.readText())
+                }.getOrDefault(emptyList())
+            }
+            target.exists() && target.isDirectory -> {
+                target.listFiles()?.sortedBy { it.name }?.filter {
+                    it.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp")
+                }.orEmpty()
+            }
+            else -> emptyList()
         }
     }
 
     val totalPages = when {
         chapter == null -> 1
         chapter.textContent != null -> 1
-        extractedFiles.isNotEmpty() -> extractedFiles.size
+        pageModels.isNotEmpty() -> pageModels.size
         else -> chapter.totalPages.coerceAtLeast(1)
     }
 
@@ -163,7 +170,7 @@ fun ReaderScreen(
                     LongStripViewer(
                         chapter = chapter,
                         totalPages = totalPages,
-                        extractedFiles = extractedFiles,
+                        pageModels = pageModels,
                         filterConfig = state.filterConfig,
                         onPageVisible = viewModel::setPage,
                         onToggleControls = { showControls = !showControls },
@@ -189,7 +196,7 @@ fun ReaderScreen(
                             chapter = chapter,
                             pageIndex = pageIndex,
                             totalPages = totalPages,
-                            extractedFile = extractedFiles.getOrNull(pageIndex),
+                            pageModel = pageModels.getOrNull(pageIndex),
                             filterConfig = state.filterConfig,
                             onTapCenter = { showControls = !showControls },
                             onTapLeft = { /* unused in vertical */ },
@@ -223,7 +230,7 @@ fun ReaderScreen(
                             chapter = chapter,
                             pageIndex = pageIndex,
                             totalPages = totalPages,
-                            extractedFile = extractedFiles.getOrNull(pageIndex),
+                            pageModel = pageModels.getOrNull(pageIndex),
                             filterConfig = state.filterConfig,
                             onTapCenter = { showControls = !showControls },
                             onTapLeft = {
@@ -597,7 +604,7 @@ private fun ZoomableMangaPage(
     chapter: ChapterEntity,
     pageIndex: Int,
     totalPages: Int,
-    extractedFile: File?,
+    pageModel: Any?,
     filterConfig: ReaderFilterConfig,
     onTapCenter: () -> Unit,
     onTapLeft: () -> Unit,
@@ -661,9 +668,9 @@ private fun ZoomableMangaPage(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            if (extractedFile != null) {
+            if (pageModel != null) {
                 AsyncImage(
-                    model = extractedFile,
+                    model = pageModel,
                     contentDescription = "${chapter.name} page ${pageIndex + 1}",
                     contentScale = ContentScale.Fit,
                     colorFilter = colorFilter,
@@ -688,7 +695,7 @@ private fun ZoomableMangaPage(
 private fun LongStripViewer(
     chapter: ChapterEntity,
     totalPages: Int,
-    extractedFiles: List<File>,
+    pageModels: List<Any>,
     filterConfig: ReaderFilterConfig,
     onPageVisible: (Int) -> Unit,
     onToggleControls: () -> Unit,
@@ -709,10 +716,10 @@ private fun LongStripViewer(
     ) {
         itemsIndexed(List(totalPages) { it }) { idx, _ ->
             LaunchedEffect(idx) { onPageVisible(idx) }
-            val file = extractedFiles.getOrNull(idx)
-            if (file != null) {
+            val model = pageModels.getOrNull(idx)
+            if (model != null) {
                 AsyncImage(
-                    model = file,
+                    model = model,
                     contentDescription = "${chapter.name} strip ${idx + 1}",
                     contentScale = ContentScale.FillWidth,
                     colorFilter = colorFilter,

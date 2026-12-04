@@ -16,6 +16,7 @@ import com.akari.reader.data.model.LibrarySortMode
 import com.akari.reader.data.model.ReadingMode
 import com.akari.reader.data.model.ThemeMode
 import com.akari.reader.data.model.UniversalRepository
+import com.akari.reader.ecosystem.EcosystemRuntimeConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -46,6 +47,7 @@ data class AkariSettingsSnapshot(
     val aiConfig: AiWorkspaceConfig = AiWorkspaceConfig(),
     val aiApiKeyConfigured: Boolean = false,
     val universalRepositories: List<UniversalRepository> = emptyList(),
+    val ecosystemConfigs: Map<String, EcosystemRuntimeConfig> = emptyMap(),
 )
 
 class AkariPreferences(private val context: Context) {
@@ -79,6 +81,7 @@ class AkariPreferences(private val context: Context) {
         val AI_CONFIG_JSON = stringPreferencesKey("ai_config_json")
         val AI_API_KEY = stringPreferencesKey("ai_api_key")
         val UNIVERSAL_REPOS_JSON = stringPreferencesKey("universal_repos_json")
+        val ECOSYSTEM_CONFIGS_JSON = stringPreferencesKey("ecosystem_configs_json")
     }
 
     val settingsFlow: Flow<AkariSettingsSnapshot> = context.dataStore.data.map { prefs ->
@@ -89,6 +92,10 @@ class AkariPreferences(private val context: Context) {
         val repos = prefs[Keys.UNIVERSAL_REPOS_JSON]?.let {
             runCatching { json.decodeFromString<List<UniversalRepository>>(it) }.getOrNull()
         } ?: emptyList()
+
+        val ecoConfigs = prefs[Keys.ECOSYSTEM_CONFIGS_JSON]?.let {
+            runCatching { json.decodeFromString<Map<String, EcosystemRuntimeConfig>>(it) }.getOrNull()
+        } ?: emptyMap()
 
         val pinnedSources = prefs[Keys.PINNED_SOURCES]?.split(",")
             ?.mapNotNull { it.toLongOrNull() }
@@ -119,6 +126,7 @@ class AkariPreferences(private val context: Context) {
             aiConfig = aiConfig,
             aiApiKeyConfigured = !prefs[Keys.AI_API_KEY].isNullOrBlank(),
             universalRepositories = repos,
+            ecosystemConfigs = ecoConfigs,
         )
     }
 
@@ -172,6 +180,14 @@ class AkariPreferences(private val context: Context) {
 
     suspend fun saveUniversalRepositories(repos: List<UniversalRepository>) = context.dataStore.edit { prefs ->
         prefs[Keys.UNIVERSAL_REPOS_JSON] = json.encodeToString(repos)
+    }
+
+    suspend fun saveEcosystemConfig(stableId: String, config: EcosystemRuntimeConfig) = context.dataStore.edit { prefs ->
+        val current = prefs[Keys.ECOSYSTEM_CONFIGS_JSON]?.let {
+            runCatching { json.decodeFromString<Map<String, EcosystemRuntimeConfig>>(it) }.getOrNull()
+        }.orEmpty().toMutableMap()
+        current[stableId] = config
+        prefs[Keys.ECOSYSTEM_CONFIGS_JSON] = json.encodeToString(current)
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(raw: String?, default: T): T {

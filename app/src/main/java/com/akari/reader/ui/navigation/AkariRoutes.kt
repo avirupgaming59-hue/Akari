@@ -51,6 +51,19 @@ data class SettingsDetailRoute(val category: String)
 data object UniversalExtensionsRoute
 
 @Serializable
+data class EcosystemBrowserRoute(val ecosystemId: String)
+
+@Serializable
+data class AnimePlayerRoute(
+    val ecosystemId: String,
+    val title: String,
+    val episodeTitle: String,
+    val streamUrl: String,
+    val mimeType: String = "application/x-mpegURL",
+    val subtitleUrl: String? = null,
+)
+
+@Serializable
 data object AkariAiWorkspaceRoute
 
 @Serializable

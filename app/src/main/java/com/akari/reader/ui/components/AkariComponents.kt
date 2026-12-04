@@ -76,6 +76,13 @@ fun MangaCoverImage(
             modifier = modifier,
             contentScale = ContentScale.Crop,
         )
+    } else if (coverKey.startsWith("https://", ignoreCase = true) || coverKey.startsWith("http://", ignoreCase = true)) {
+        AsyncImage(
+            model = coverKey,
+            contentDescription = contentDescription,
+            modifier = modifier,
+            contentScale = ContentScale.Crop,
+        )
     } else {
         val dir = remember(coverKey) { File(coverKey) }
         val firstFile = remember(dir) {

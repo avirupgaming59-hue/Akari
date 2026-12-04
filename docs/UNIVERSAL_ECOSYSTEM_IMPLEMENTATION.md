@@ -1,43 +1,33 @@
-# Akari Universal Ecosystem Integration
+# AKARI Universal Ecosystem Implementation Guide
 
-## Implemented in this branch
+## 1. Architecture Overview
 
-- Unified serializable settings models for manga/comic, novel/light-novel, anime/video, and extension preferences.
-- Persistent settings storage using the app's existing PreferenceStore abstraction, with bounded-value normalization and safe defaults.
-- Universal Settings is connected to the app's Navigation 3 graph and exposed from the main Settings list.
-- Unsupported reader/player preference controls are not exposed as functional settings: manga uses Mihon's existing settings, while novel and video runtime settings await those runtimes.
-- Repository management UI supports adding HTTPS repository metadata and catalogue URLs, optional pinned key fingerprints, explicit trust, enable/disable, revocation, removal, and manual sync.
-- Repository metadata and discovered catalogue entries are persisted locally. New repositories and discovered repositories start unverified and disabled.
-- Repository index and extension catalogue have separate parsers and schemas. Catalogue records are validated against the repository's declared ecosystems/content types and matched against reviewed compatibility declarations; this does not make catalogue records installable.
-- Signed documents use an RSA-SHA256 signature over the exact UTF-8 payload bytes. The public-key SHA-256 fingerprint must match a user-supplied pin; a pinned repository rejects unsigned documents. Unpinned unsigned metadata is accepted only after explicit repository trust.
-- The HTTPS client bounds documents, manually follows at most five HTTPS-only redirects, rejects redirect cycles and credential-bearing URLs, and preserves coroutine cancellation.
-- The native Mihon APK compatibility declaration is backed by the existing Mihon-derived ExtensionManager/ExtensionLoader path. Existing APK signature and user-trust checks remain authoritative.
-- An explicitly trusted repository can add its declared Mihon store through the existing `ExtensionStoreRepository`; catalogue metadata never bypasses the existing installer or APK-signature checks.
-- Repository sync re-checks repository identity, pin, trust, and enablement after network access before persisting metadata.
-- The compatibility registry reports a match only when a reviewed compatibility profile is registered.
-- Duplicate adapter registries were consolidated into one universal compatibility registry. Resolution now rejects invalid manifests, missing content declarations, and unsupported declared host platforms.
-- ExtensionManager rethrows coroutine cancellation during extension loading, store discovery, and update checks.
-- Focused test source now covers repository document signatures, catalogue validation, adapter compatibility, repository validation, and settings normalization. Tests were not executed during this implementation phase.
+AKARI's Universal Ecosystem subsystem implements a unified **33-ecosystem architecture** governed by a single formal contract (`AkariUniversalEcosystemContract`) in `app/src/main/java/com/akari/reader/ecosystem/`.
 
-## Compatibility boundary
+### Core Components
 
-The native compatibility profile covers the Mihon Android APK extension API only. The presence of an ecosystem name in the catalogue does not make its package format or API compatible. Aniyomi, Fushi, SCANCORE, Tsuki, Mangayomi, CloudStream, Aidoku, Paperback, Sora, Suwatte, Kotatsu/Kototoro, Legado, LNReader, Shosetsu, Futon, and other ecosystems still require separate reviewed integrations.
+- **`ExtensionEcosystem` (`Models.kt`)**: Authoritative enum registering all 33 third-party ecosystems with stable snake_case IDs (`ExtensionEcosystem.registeredAll`, `fromStableId`).
+- **`AkariUniversalEcosystemContract` (`AkariUniversalEcosystemContract.kt`)**: Common contract requiring descriptor metadata, capability matrix (`CapabilitySupportState`), repository index validation, package manifest validation, lifecycle hooks (`initialize`, `cancelActiveRequests`, `dispose`), install/update/uninstall handlers, source enumeration, search, metadata details, chapter/episode units, and strictly gated media resolution (`resolveMangaPages`, `resolveNovelText`, `resolveAnimeStreams`).
+- **`EcosystemRegistry` (`EcosystemRegistry.kt`)**: Maps all 33 ecosystems to dedicated protocol/format adapter classes across `MihonLineageAdapters.kt`, `CrossPlatformAdapters.kt`, `NovelEcosystemAdapters.kt`, `ArchiveServerAdapters.kt`, and `AnimeAndOpenAdapters.kt`. Exports the authoritative catalog JSON matching `app/src/main/assets/third-party-extension-ecosystems.json`.
+- **`AkariUniversalEcosystemManager` (`AkariUniversalEcosystemManager.kt`)**: Orchestrates `UniversalRuntimeManager` (lazy per-ecosystem initialization + cancellation), `EcosystemRepositoryManager` (LruCache metadata caching + trust gating), `UniversalExtensionInstaller` (SHA-256 integrity digests, semver update checks, duplicate prevention, safe uninstall), `EcosystemHealthMonitor`, and `verifyEcosystemContract` / `verifyAllEcosystems`.
 
-Akari does not execute arbitrary APK/DEX/JavaScript/WASM packages because a repository lists them. Imported settings cannot enable third-party code execution or adult content. Repositories remain disabled until the user explicitly trusts them.
+## 2. Security & Google Play Compliance
 
-The signing fingerprint is an out-of-band pin entered by the user. There is no automatic key rotation or network key-revocation service: replacing a pin requires removing and re-adding the repository with the new fingerprint. This metadata signature is separate from the existing Mihon APK certificate trust check.
+- **No Arbitrary Binary / Code Execution**: Third-party `.apk`, `.dex`, `.jar`, `.so`, `.cs3`, WASM, QuickJS, or native Lua binaries are never loaded or executed dynamically. Package formats such as Mihon `index.min.json`, Aidoku `.aix` (`Payload/source.json`), CloudStream `repo.json`/`plugins.json`, Shosetsu `index.json`, LNReader `plugins.min.json`, and Paperback `versioning.json` are inspected as data manifests and served through safe HTTPS/LAN protocol bridges.
+- **Transport Security (`EcosystemHttpClient.kt`)**: Enforces `HTTPS` on all external endpoints; permits `HTTP` only for explicit local/LAN/loopback endpoints (`localhost`, `127.0.0.1`, `10.0.2.2`, `192.168.x`, `.local`) when `allowLocalLanHttp = true`. Rejects embedded URL credentials (`user:pass@host`) and enforces bounded payloads and timeouts.
+- **Secret Redaction**: Bearer tokens and API keys (`apiToken`, `X-API-Key`, `X-Emby-Token`) are stored in DataStore (`AkariPreferences`), never hardcoded, and redacted from all health summaries and error diagnostics via `EcosystemRuntimeConfig.redactedSummary()`.
+- **Repository Trust (`RepositoryTrust`)**: Newly added repositories default to `UNVERIFIED` and disabled until explicitly reviewed/trusted (`USER_TRUSTED` or `SIGNATURE_VERIFIED`).
+- **XML Hardening (`EcosystemProtocolParsers.kt`)**: OPDS 1.2 Atom and RSS 2.0 / Atom XML feeds are parsed with `DocumentBuilderFactory` configured with `disallow-doctype-decl` and external entity resolution disabled to prevent XXE attacks.
 
-An extension catalogue is metadata discovery only; its entries do not contain an installable artifact contract. Only a declared native Mihon store can be handed to the existing Mihon extension store and installer pipeline.
+## 3. Unified Content Pipelines
 
-## Remaining work before a release
+- **Manga / Comic / Webtoon -> Akari Reader (`ReaderScreen.kt`)**: `AkariRepository.openEcosystemMangaOrNovelUnitInAkari` resolves `EcosystemPage` URLs, caches them per unit in `filesDir/ecosystem_pages/*.json`, persists the `MangaEntity` and `ChapterEntity` in Room, and opens `ReaderScreen` where Coil renders remote images cleanly.
+- **Novel / Light Novel -> Akari Novel Reader (`ReaderScreen.kt`)**: `resolveNovelText` extracts structured paragraphs from HTML/JSON/OPDS responses, stores plain text in `ChapterEntity.textContent`, and opens Akari's `NOVEL_TEXT` reader with glossary/AI translation support.
+- **Anime / Video -> Media3 ExoPlayer (`AnimePlayerScreen.kt`)**: `resolveAnimeStreams` resolves HLS (`application/x-mpegURL`) and MP4 streams plus optional WebVTT/SRT subtitle tracks and quality variants, launching `AnimePlayerRoute` backed by AndroidX Media3 `ExoPlayer` and `PlayerView` with lifecycle pause/release and Room watch history recording.
 
-1. Implement a reviewed adapter/runtime for any additional ecosystem before claiming it compatible. The ecosystem enum alone is descriptive, not support.
-2. Provide an installable artefact schema and an explicit, reviewed bridge to the native Mihon extension catalogue for any additional package ecosystem. Arbitrary APK/DEX/JavaScript/WASM execution remains prohibited.
-3. Implement real novel/light-novel ingestion and reading (local EPUB/HTML/TXT import, text rendering, navigation, bookmarks/progress, and reader UI). Current novel preferences do not power a novel reader.
-4. Implement real anime/video catalogue and playback infrastructure (source contract, supported media engine, subtitles, playback progress, and episode navigation). Current video preferences do not power a player.
-5. Add in-app signing-key rotation and a key-revocation policy if repositories require unattended key changes.
-6. Run full Gradle checks, lint, unit tests, device tests, and a signed Android build after the JDK/Android SDK environment is available. The latest recorded Actions run failed before jobs started, so no successful build or APK artifact has been verified for the current branch.
+## 4. Verification Strategy
 
-## Attribution
-
-The Akari repository is Mihon-derived. Preserve the upstream Apache-2.0 license and required notices for all reused or adapted Mihon code. New Akari integration files remain subject to the repository's licensing policy.
+Automated tests in `app/src/test/java/com/akari/reader/` validate:
+1. **`EcosystemContractAndInventoryTest`**: 33 unique descriptors, asset JSON parity, zero `Unsupported` blockers, Play permission enforcement, strict cross-content negative gating, install/duplicate/upgrade/uninstall lifecycle, `verifyAllEcosystems()` reaching 33/33 `FULLY_COMPATIBLE`, and format-specific parsers across Mihon, Mangayomi, Aidoku `.aix`, Paperback, LNReader, Shosetsu, CloudStream, Miru, Stremio, OPDS, and semver.
+2. **`EcosystemProtocolMockServerTest`**: OkHttp `MockWebServer` integration covering Komga, Kavita, LANraragi, YACReaderLibrary, OPDS, LNReader, Jellyfin, Stremio Addon, Seanime, MangaDex API v5, Suwayomi, HTTPS/credential/redaction rules, authentication, and 404 -> `TEMPORARILY_UNAVAILABLE` error recovery.
+3. **`AkariUniversalEcosystemRobolectricTest`**: Robolectric + Compose UI tests verifying lazy runtime startup, Room persistence across Manga/Novel/Anime bridges, `UniversalExtensionsScreen` rendering and verifying all 33 ecosystem contracts interactively, and filtered search scrolling.

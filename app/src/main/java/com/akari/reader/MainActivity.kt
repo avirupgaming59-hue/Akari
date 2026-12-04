@@ -54,16 +54,19 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.akari.reader.data.model.ExtensionEcosystem
 import com.akari.reader.ui.AkariViewModelFactory
 import com.akari.reader.ui.components.ActiveModeBanners
 import com.akari.reader.ui.components.DraggableAiLauncher
 import com.akari.reader.ui.navigation.AboutRoute
 import com.akari.reader.ui.navigation.AkariAiWorkspaceRoute
+import com.akari.reader.ui.navigation.AnimePlayerRoute
 import com.akari.reader.ui.navigation.BrowseRoute
 import com.akari.reader.ui.navigation.BrowseSourceRoute
 import com.akari.reader.ui.navigation.CategoriesRoute
 import com.akari.reader.ui.navigation.DataStorageRoute
 import com.akari.reader.ui.navigation.DownloadsRoute
+import com.akari.reader.ui.navigation.EcosystemBrowserRoute
 import com.akari.reader.ui.navigation.GlobalSearchRoute
 import com.akari.reader.ui.navigation.HistoryRoute
 import com.akari.reader.ui.navigation.LibraryRoute
@@ -75,9 +78,11 @@ import com.akari.reader.ui.navigation.SettingsRoute
 import com.akari.reader.ui.navigation.StatsRoute
 import com.akari.reader.ui.navigation.UniversalExtensionsRoute
 import com.akari.reader.ui.navigation.UpdatesRoute
+import com.akari.reader.ui.screens.anime.AnimePlayerScreen
 import com.akari.reader.ui.screens.browse.BrowseScreen
 import com.akari.reader.ui.screens.browse.BrowseSourceScreen
 import com.akari.reader.ui.screens.browse.BrowseViewModel
+import com.akari.reader.ui.screens.browse.EcosystemBrowserScreen
 import com.akari.reader.ui.screens.browse.UniversalExtensionsScreen
 import com.akari.reader.ui.screens.history.HistoryScreen
 import com.akari.reader.ui.screens.library.LibraryScreen
@@ -126,6 +131,7 @@ class MainActivity : FragmentActivity() {
                     )
                 } else {
                     AkariRootShell(
+                        app = app,
                         factory = factory,
                         downloadedOnly = settings.downloadedOnly,
                         incognitoMode = settings.incognitoMode,
@@ -203,6 +209,7 @@ private data class TopLevelDestination(
 
 @Composable
 private fun AkariRootShell(
+    app: AkariApp,
     factory: AkariViewModelFactory,
     downloadedOnly: Boolean,
     incognitoMode: Boolean,
@@ -231,7 +238,8 @@ private fun AkariRootShell(
             dest.hasRoute(MoreRoute::class)
     } ?: true
 
-    val isInReader = currentDest?.hasRoute(ReaderRoute::class) == true
+    val isInReader = currentDest?.hasRoute(ReaderRoute::class) == true ||
+        currentDest?.hasRoute(AnimePlayerRoute::class) == true
     val useRail = LocalConfiguration.current.screenWidthDp >= 600
 
     val navigateTopLevel: (Any) -> Unit = { route ->
@@ -413,6 +421,39 @@ private fun AkariRootShell(
                             val vm: BrowseViewModel = viewModel(factory = factory)
                             UniversalExtensionsScreen(
                                 viewModel = vm,
+                                onBack = { navController.popBackStack() },
+                                onOpenEcosystemBrowser = { eco ->
+                                    navController.navigate(EcosystemBrowserRoute(eco.stableId))
+                                },
+                            )
+                        }
+
+                        composable<EcosystemBrowserRoute> { entry ->
+                            val route = entry.toRoute<EcosystemBrowserRoute>()
+                            val ecosystem = ExtensionEcosystem.fromStableId(route.ecosystemId)
+                                ?: ExtensionEcosystem.MIHON
+                            val vm: BrowseViewModel = viewModel(factory = factory)
+                            EcosystemBrowserScreen(
+                                ecosystem = ecosystem,
+                                viewModel = vm,
+                                onBack = { navController.popBackStack() },
+                                onOpenReader = { mId, cId -> navController.navigate(ReaderRoute(mId, cId)) },
+                                onOpenAnimePlayer = { playerRoute -> navController.navigate(playerRoute) },
+                            )
+                        }
+
+                        composable<AnimePlayerRoute> { entry ->
+                            val route = entry.toRoute<AnimePlayerRoute>()
+                            val ecoLabel = ExtensionEcosystem.fromStableId(route.ecosystemId)?.label
+                                ?: route.ecosystemId
+                            AnimePlayerScreen(
+                                ecosystemLabel = ecoLabel,
+                                seriesTitle = route.title,
+                                episodeTitle = route.episodeTitle,
+                                primaryStreamUrl = route.streamUrl,
+                                primaryMimeType = route.mimeType,
+                                subtitleUrl = route.subtitleUrl,
+                                availableStreams = app.repository.lastResolvedAnimeStreams,
                                 onBack = { navController.popBackStack() },
                             )
                         }

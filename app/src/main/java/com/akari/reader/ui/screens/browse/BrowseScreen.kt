@@ -293,14 +293,15 @@ private fun ExtensionsTabContent(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "Universal Extension Repositories",
+                            "Universal Ecosystems & Repositories",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
                     Spacer(Modifier.height(6.dp))
+                    val verifiedCount = state.ecosystems.count { it.isVerifiedFullyCompatible }
                     Text(
-                        "${state.repositories.size} repository(ies) • Untrusted repositories require explicit review before syncing.",
+                        "${state.ecosystems.size} registered ecosystems ($verifiedCount verified) • ${state.repositories.size} repository(ies).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                     )
@@ -309,7 +310,7 @@ private fun ExtensionsTabContent(
                         onClick = onOpenUniversalExtensions,
                         modifier = Modifier.testTag("manage_universal_repos_button"),
                     ) {
-                        Text("Manage Repositories & Security")
+                        Text("Open Universal Ecosystems Hub")
                     }
                 }
             }

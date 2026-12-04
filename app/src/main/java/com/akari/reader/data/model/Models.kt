@@ -140,16 +140,61 @@ enum class DownloadStatus(val label: String) {
 // --- Universal Extension Ecosystem (ported from Akari universal-ecosystem-integration) ---
 
 @Serializable
-enum class ExtensionEcosystem(val label: String) {
-    MIHON("Mihon"),
-    MANGAYOMI("Mangayomi"),
-    AIDOKU("Aidoku"),
-    LNREADER("LNReader"),
-    KOTATSU("Kotatsu"),
-    IREADER("IReader"),
-    CLOUDSTREAM("CloudStream"),
-    WEB_API("Web API"),
-    UNKNOWN("Unknown"),
+enum class ExtensionEcosystem(val label: String, val stableId: String) {
+    // Group A — Reference & Mihon-lineage Manga/Comic ecosystems
+    MIHON("Mihon", "mihon"),
+    LNREADER("LNReader", "lnreader"),
+    TACHIYOMI_SY("TachiyomiSY", "tachiyomi_sy"),
+    TACHIYOMI_J2K("TachiyomiJ2K", "tachiyomi_j2k"),
+    YOKAI("Yokāi", "yokai"),
+    KOMIKKU("Komikku", "komikku"),
+    KOTATSU("Kotatsu", "kotatsu"),
+
+    // Group B — Cross-platform & Multi-format Extension ecosystems
+    MANGAYOMI("Mangayomi", "mangayomi"),
+    AIDOKU("Aidoku", "aidoku"),
+    PAPERBACK("Paperback", "paperback"),
+    TACHIMANGA("Tachimanga", "tachimanga"),
+    SUWAYOMI("Suwayomi", "suwayomi"),
+    HAKUNEKO("HakuNeko", "hakuneko"),
+    FMD2("FMD2", "fmd2"),
+
+    // Group C — Light Novel & Publication ecosystems
+    IREADER("IReader", "ireader"),
+    SHOSETSU("Shosetsu", "shosetsu"),
+    QUICKNOVEL("QuickNovel", "quicknovel"),
+    RANOBE("Ranobe", "ranobe"),
+    OPDS("OPDS", "opds"),
+    CALIBRE("Calibre Server", "calibre"),
+
+    // Group D — Self-hosted Comic & Archive Servers
+    KOMGA("Komga", "komga"),
+    KAVITA("Kavita", "kavita"),
+    LANRARAGI("LANraragi", "lanraragi"),
+    YACREADER("YACReaderLibrary", "yacreader"),
+
+    // Group E — Anime, Video & Hybrid Streaming ecosystems
+    ANIYOMI("Aniyomi", "aniyomi"),
+    CLOUDSTREAM("CloudStream", "cloudstream"),
+    MIRU("Miru", "miru"),
+    DANTOTSU("Dantotsu", "dantotsu"),
+    SEANIME("Seanime", "seanime"),
+    STREMIO_ADDON("Stremio Addon", "stremio_addon"),
+
+    // Group F — Media Servers, Catalog APIs & Open Web Feeds
+    JELLYFIN("Jellyfin", "jellyfin"),
+    MANGADEX_API("MangaDex API", "mangadex_api"),
+    WEB_API("Web API / RSS & Atom", "web_api"),
+
+    UNKNOWN("Unknown", "unknown");
+
+    companion object {
+        val registeredAll: List<ExtensionEcosystem>
+            get() = entries.filter { it != UNKNOWN }
+
+        fun fromStableId(id: String): ExtensionEcosystem? =
+            registeredAll.firstOrNull { it.stableId.equals(id, ignoreCase = true) || it.name.equals(id, ignoreCase = true) }
+    }
 }
 
 @Serializable
@@ -167,12 +212,14 @@ enum class ExtensionCapability(val label: String) {
     CATALOGUE("Catalogue"),
     SEARCH("Search"),
     METADATA("Metadata"),
-    CHAPTER_LIST("Chapter List"),
+    CHAPTER_LIST("Chapter / Episode List"),
     PAGE_RESOLUTION("Page Resolution"),
     FILTERS("Filters"),
     DOWNLOAD("Download"),
     READER_HANDOFF("Reader Handoff"),
     NOVEL_CONTENT("Novel Content"),
+    STREAM_RESOLUTION("Stream Resolution"),
+    ANIME_PLAYBACK("Anime Playback"),
 }
 
 @Serializable
