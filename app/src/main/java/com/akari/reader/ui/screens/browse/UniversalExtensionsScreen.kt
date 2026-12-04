@@ -174,15 +174,24 @@ fun UniversalExtensionsScreen(
     }
 
     activeInspected?.let { summary ->
+        val eco = summary.descriptor.ecosystem
         EcosystemDetailAndConfigSheet(
             summary = summary,
             onDismiss = { inspectedEcosystem = null },
-            onSaveConfig = { cfg -> viewModel.saveEcosystemConfig(summary.descriptor.ecosystem, cfg) },
-            onVerify = { viewModel.verifyEcosystem(summary.descriptor.ecosystem) },
-            onDisableRuntime = { viewModel.disableEcosystemRuntime(summary.descriptor.ecosystem) },
+            onSaveConfig = { cfg -> viewModel.saveEcosystemConfig(eco, cfg) },
+            onVerify = { viewModel.verifyEcosystem(eco) },
+            onDisableRuntime = { viewModel.disableEcosystemRuntime(eco) },
+            onToggleExtensionEnabled = { extId, enabled ->
+                if (enabled) {
+                    viewModel.enableEcosystemExtension(eco, extId)
+                } else {
+                    viewModel.disableEcosystemExtension(eco, extId)
+                }
+            },
+            onUninstallExtension = { extId -> viewModel.uninstallEcosystemExtension(eco, extId) },
             onBrowse = {
                 inspectedEcosystem = null
-                onOpenEcosystemBrowser(summary.descriptor.ecosystem)
+                onOpenEcosystemBrowser(eco)
             },
         )
     }
@@ -238,6 +247,9 @@ private fun EcosystemsDirectoryTab(
     onBrowse: (ExtensionEcosystem) -> Unit,
 ) {
     val verifiedCount = state.ecosystems.count { it.isVerifiedFullyCompatible }
+    val configReqCount = state.ecosystems.count { it.stage == EcosystemCompatibilityStage.CONFIGURATION_REQUIRED }
+    val partialCount = state.ecosystems.count { it.stage == EcosystemCompatibilityStage.PARTIAL }
+    val offlineCount = state.ecosystems.count { it.stage == EcosystemCompatibilityStage.NETWORK_UNAVAILABLE }
     val filtered = state.filteredEcosystems
 
     LazyColumn(
@@ -264,13 +276,13 @@ private fun EcosystemsDirectoryTab(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "$verifiedCount / ${state.ecosystems.size} Verified Fully Compatible",
+                                text = "$verifiedCount / ${state.ecosystems.size} Full Compatible",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.testTag("ecosystem_summary_counter"),
                             )
                             Text(
-                                text = "Manga, Webtoon, Comic, Light Novel, OPDS & Media3 Anime bridges. Zero arbitrary binary execution.",
+                                text = "Config Req: $configReqCount • Partial: $partialCount • Offline: $offlineCount • Zero arbitrary binary execution.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                             )
@@ -345,9 +357,12 @@ private fun EcosystemsDirectoryTab(
             ) {
                 listOf(
                     null to "All Stages",
-                    EcosystemCompatibilityStage.FULLY_COMPATIBLE to "Fully Compatible",
-                    EcosystemCompatibilityStage.REGISTERED to "Registered",
-                    EcosystemCompatibilityStage.TEMPORARILY_UNAVAILABLE to "Unavailable",
+                    EcosystemCompatibilityStage.NATIVE_FULL to "Native Full",
+                    EcosystemCompatibilityStage.BRIDGED_FULL to "Bridged Full",
+                    EcosystemCompatibilityStage.CONFIGURATION_REQUIRED to "Config Required",
+                    EcosystemCompatibilityStage.PARTIAL to "Partial",
+                    EcosystemCompatibilityStage.NETWORK_UNAVAILABLE to "Network Unavailable",
+                    EcosystemCompatibilityStage.BLOCKED to "Blocked",
                 ).forEach { (stage, label) ->
                     FilterChip(
                         selected = state.selectedStageFilter == stage,
@@ -405,9 +420,14 @@ private fun EcosystemsDirectoryTab(
                             leadingIcon = {
                                 Icon(
                                     imageVector = when (summary.stage) {
-                                        EcosystemCompatibilityStage.FULLY_COMPATIBLE -> Icons.Rounded.VerifiedUser
-                                        EcosystemCompatibilityStage.TEMPORARILY_UNAVAILABLE -> Icons.Rounded.Warning
-                                        EcosystemCompatibilityStage.UNSUPPORTED -> Icons.Rounded.Block
+                                        EcosystemCompatibilityStage.NATIVE_FULL,
+                                        EcosystemCompatibilityStage.BRIDGED_FULL,
+                                        -> Icons.Rounded.VerifiedUser
+                                        EcosystemCompatibilityStage.CONFIGURATION_REQUIRED -> Icons.Rounded.Settings
+                                        EcosystemCompatibilityStage.NETWORK_UNAVAILABLE -> Icons.Rounded.Warning
+                                        EcosystemCompatibilityStage.BLOCKED,
+                                        EcosystemCompatibilityStage.UNSUPPORTED,
+                                        -> Icons.Rounded.Block
                                         else -> Icons.Rounded.Extension
                                     },
                                     contentDescription = null,
@@ -429,6 +449,20 @@ private fun EcosystemsDirectoryTab(
                     ) {
                         desc.supportedContentTypes.forEach { ct ->
                             AssistChip(onClick = {}, label = { Text(ct.label) })
+                        }
+                        AssistChip(
+                            onClick = { onInspect(summary) },
+                            label = { Text(if (summary.health.configured) "Configured" else "Setup Req.") },
+                        )
+                        AssistChip(
+                            onClick = { onInspect(summary) },
+                            label = { Text(if (summary.health.connected) "Connected" else "Offline") },
+                        )
+                        if (summary.installedExtensions.isNotEmpty()) {
+                            AssistChip(
+                                onClick = { onInspect(summary) },
+                                label = { Text("${summary.health.enabledCount}/${summary.installedExtensions.size} Ext") },
+                            )
                         }
                         if (summary.health.lastLatencyMs != null) {
                             AssistChip(onClick = {}, label = { Text("${summary.health.lastLatencyMs} ms") })
@@ -489,6 +523,8 @@ private fun EcosystemDetailAndConfigSheet(
     onSaveConfig: (EcosystemRuntimeConfig) -> Unit,
     onVerify: () -> Unit,
     onDisableRuntime: () -> Unit,
+    onToggleExtensionEnabled: (String, Boolean) -> Unit,
+    onUninstallExtension: (String) -> Unit,
     onBrowse: () -> Unit,
 ) {
     val desc = summary.descriptor
@@ -510,7 +546,7 @@ private fun EcosystemDetailAndConfigSheet(
                 style = MaterialTheme.typography.titleLarge,
             )
             Text(
-                text = "Status: ${summary.stage.label} • Runtime: ${desc.runtimeType.label}",
+                text = "Stage: ${summary.stage.label} • Runtime: ${desc.runtimeType.label}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -524,6 +560,13 @@ private fun EcosystemDetailAndConfigSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (desc.requiredConfiguration.isNotEmpty()) {
+                Text(
+                    text = "Required Setup: ${desc.requiredConfiguration.joinToString(", ")}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
 
             HorizontalDivider()
             Text("Runtime & Endpoint Configuration", style = MaterialTheme.typography.titleSmall)
@@ -531,7 +574,7 @@ private fun EcosystemDetailAndConfigSheet(
                 value = baseUrl,
                 onValueChange = { baseUrl = it },
                 label = { Text("Server / Endpoint URL (HTTPS or LAN)") },
-                placeholder = { Text(desc.defaultRepoIndexUrl) },
+                placeholder = { Text(desc.officialApiBaseUrl ?: "https://your-host:port") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -582,12 +625,80 @@ private fun EcosystemDetailAndConfigSheet(
                 }
             }
 
+            summary.health.verificationEvidence?.let { ev ->
+                HorizontalDivider()
+                Text("Verification Evidence", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = "${ev.verificationType.label} • Adapter v${ev.adapterVersion} (Protocol ${ev.protocolVersion})",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = ev.evidenceSummary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (ev.passedChecks.isNotEmpty()) {
+                    Text(
+                        text = "Passed: ${ev.passedChecks.joinToString(" | ")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (ev.skippedChecks.isNotEmpty()) {
+                    Text(
+                        text = "Skipped: ${ev.skippedChecks.joinToString(" | ")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (ev.failedChecks.isNotEmpty()) {
+                    Text(
+                        text = "Failed: ${ev.failedChecks.joinToString(" | ")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+
+            if (summary.installedExtensions.isNotEmpty()) {
+                HorizontalDivider()
+                Text("Installed Extensions (${summary.installedExtensions.size})", style = MaterialTheme.typography.titleSmall)
+                summary.installedExtensions.forEach { ext ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${ext.manifest.name} (v${ext.manifest.version})",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = if (ext.enabled) "Enabled" else "Disabled",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = ext.enabled,
+                            onCheckedChange = { onToggleExtensionEnabled(ext.manifest.id, it) },
+                        )
+                        IconButton(onClick = { onUninstallExtension(ext.manifest.id) }) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Uninstall ${ext.manifest.name}")
+                        }
+                    }
+                }
+            }
+
             HorizontalDivider()
             Text("Capability Matrix", style = MaterialTheme.typography.titleSmall)
             summary.capabilityMatrix.entries.forEach { (cap, capState) ->
                 val badge = when (capState) {
-                    is CapabilitySupportState.SupportedVerified -> "Verified: ${capState.detail}"
-                    is CapabilitySupportState.BridgedVerified -> "Bridged: ${capState.mechanism}"
+                    is CapabilitySupportState.Native -> "Native: ${capState.detail}"
+                    is CapabilitySupportState.Bridged -> "Bridged: ${capState.mechanism}"
+                    is CapabilitySupportState.Partial -> "Partial: ${capState.supported} (${capState.limitation})"
+                    is CapabilitySupportState.ConfigurationRequired -> "Config Required: ${capState.requiredConfig}"
+                    is CapabilitySupportState.Blocked -> "Blocked: ${capState.boundaryReason}"
                     is CapabilitySupportState.NotApplicable -> "Not Applicable: ${capState.reason}"
                     is CapabilitySupportState.Unsupported -> "Unsupported: ${capState.blocker}"
                 }

@@ -241,3 +241,39 @@ interface GlossaryDao {
     @Query("DELETE FROM glossary WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
+
+@Dao
+interface InstalledExtensionDao {
+    @Query("SELECT * FROM installed_extensions ORDER BY ecosystemStableId ASC, name COLLATE NOCASE ASC")
+    fun observeAll(): Flow<List<InstalledExtensionEntity>>
+
+    @Query("SELECT * FROM installed_extensions")
+    suspend fun getAll(): List<InstalledExtensionEntity>
+
+    @Query("SELECT * FROM installed_extensions WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): InstalledExtensionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: InstalledExtensionEntity)
+
+    @Query("UPDATE installed_extensions SET enabled = :enabled, updatedAtEpochMillis = :updatedAt WHERE id = :id")
+    suspend fun setEnabled(id: String, enabled: Boolean, updatedAt: Long)
+
+    @Query("DELETE FROM installed_extensions WHERE id = :id")
+    suspend fun deleteById(id: String)
+}
+
+@Dao
+interface EcosystemVerificationDao {
+    @Query("SELECT * FROM ecosystem_verifications")
+    fun observeAll(): Flow<List<EcosystemVerificationEntity>>
+
+    @Query("SELECT * FROM ecosystem_verifications")
+    suspend fun getAll(): List<EcosystemVerificationEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: EcosystemVerificationEntity)
+
+    @Query("DELETE FROM ecosystem_verifications WHERE ecosystemStableId = :stableId")
+    suspend fun deleteByEcosystem(stableId: String)
+}

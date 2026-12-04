@@ -5,8 +5,10 @@ import com.akari.reader.data.model.ExtensionCapability
 import com.akari.reader.data.model.ExtensionContentType
 import com.akari.reader.data.model.ExtensionEcosystem
 import com.akari.reader.data.model.UniversalExtensionManifest
+import com.akari.reader.ecosystem.AuthSession
 import com.akari.reader.ecosystem.EcosystemAuthMode
 import com.akari.reader.ecosystem.EcosystemContentUnit
+import com.akari.reader.ecosystem.EcosystemCredentials
 import com.akari.reader.ecosystem.EcosystemDescriptor
 import com.akari.reader.ecosystem.EcosystemHttpClient
 import com.akari.reader.ecosystem.EcosystemMediaDetails
@@ -27,7 +29,7 @@ import java.net.URLEncoder
 /**
  * Shared Mihon-lineage protocol bridge (Suwayomi REST / Safe HTTP Source Bridge).
  * Parses real `index.min.json` repositories and refuses unsafe foreign APK/DEX execution,
- * routing source calls cleanly through HTTPS REST or Suwayomi bridge endpoints.
+ * propagating real HTTP/network errors when configured endpoints fail.
  */
 abstract class BaseMihonLineageAdapter(
     http: EcosystemHttpClient,
@@ -54,26 +56,62 @@ abstract class BaseMihonLineageAdapter(
         )
     }
 
+    protected fun mihonBridgeHeaders(config: EcosystemRuntimeConfig): Map<String, String> = when {
+        config.apiToken.isNotBlank() && config.username.isBlank() -> mapOf("Authorization" to "Bearer ${config.apiToken.trim()}")
+        config.username.isNotBlank() && config.apiToken.isNotBlank() -> basicAuthHeader(config.username, config.apiToken)
+        else -> emptyMap()
+    }
+
     override suspend fun enumerateSources(config: EcosystemRuntimeConfig): Result<List<EcosystemSource>> = runCatching {
         if (config.baseUrl.isNotBlank()) {
             val clean = config.baseUrl.trimEnd('/')
-            val body = http.getString(descriptor.ecosystem, "$clean/api/v1/source/list", config).getOrNull()
-            if (body != null) {
-                val arr = EcosystemProtocolParsers.json.parseToJsonElement(body).jsonArray
-                val remote = arr.mapNotNull { el ->
-                    val o = el as? JsonObject ?: return@mapNotNull null
-                    val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                    val name = o["name"]?.jsonPrimitive?.contentOrNull ?: id
+            val body = http.getString(
+                ecosystem = descriptor.ecosystem,
+                url = "$clean/api/v1/source/list",
+                config = config,
+                headers = mihonBridgeHeaders(config),
+            ).getOrThrow()
+            val arr = EcosystemProtocolParsers.json.parseToJsonElement(body).jsonArray
+            val remote = arr.mapNotNull { el ->
+                val o = el as? JsonObject ?: return@mapNotNull null
+                val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val name = o["name"]?.jsonPrimitive?.contentOrNull ?: id
+                EcosystemSource(
+                    id = id,
+                    ecosystem = descriptor.ecosystem,
+                    name = "$name ($lineageTitlePrefix)",
+                    language = o["lang"]?.jsonPrimitive?.contentOrNull ?: "en",
+                    baseUrl = clean,
+                    contentTypes = descriptor.supportedContentTypes,
+                )
+            }
+            if (remote.isNotEmpty()) return@runCatching remote
+            return@runCatching listOf(
+                EcosystemSource(
+                    id = "${descriptor.stableId}.bridge",
+                    ecosystem = descriptor.ecosystem,
+                    name = "${descriptor.displayName} Bridge",
+                    language = config.languageFilter,
+                    baseUrl = clean,
+                    contentTypes = descriptor.supportedContentTypes,
+                ),
+            )
+        }
+        if (config.repositoryIndexUrl.isNotBlank()) {
+            val raw = http.getString(descriptor.ecosystem, config.repositoryIndexUrl.trim(), config).getOrThrow()
+            val parsed = validateRepositoryIndex(raw).getOrThrow()
+            if (parsed.isNotEmpty()) {
+                return@runCatching parsed.map { ext ->
                     EcosystemSource(
-                        id = id,
+                        id = ext.id,
                         ecosystem = descriptor.ecosystem,
-                        name = "$name ($lineageTitlePrefix)",
-                        language = o["lang"]?.jsonPrimitive?.contentOrNull ?: "en",
-                        baseUrl = clean,
-                        contentTypes = descriptor.supportedContentTypes,
+                        name = ext.name,
+                        language = ext.language,
+                        baseUrl = "",
+                        contentTypes = ext.contentTypes,
+                        requiresServerConfig = true,
                     )
                 }
-                if (remote.isNotEmpty()) return@runCatching remote
             }
         }
         val fromInstalled = installedAsSources()
@@ -84,9 +122,9 @@ abstract class BaseMihonLineageAdapter(
                 ecosystem = descriptor.ecosystem,
                 name = "${descriptor.displayName} Bridge",
                 language = "en",
-                baseUrl = config.baseUrl,
+                baseUrl = "",
                 contentTypes = descriptor.supportedContentTypes,
-                requiresServerConfig = config.baseUrl.isBlank(),
+                requiresServerConfig = true,
             ),
         )
     }
@@ -95,14 +133,15 @@ abstract class BaseMihonLineageAdapter(
         sourceId: String,
         query: String,
         config: EcosystemRuntimeConfig,
+        page: Int,
     ): Result<List<EcosystemMediaItem>> = runCatching {
         val clean = config.baseUrl.trimEnd('/')
         require(clean.isNotBlank()) {
             "Configure a Suwayomi/Mihon bridge HTTPS URL for ${descriptor.displayName} before searching live sources"
         }
         val enc = URLEncoder.encode(query, "UTF-8")
-        val url = "$clean/api/v1/source/$sourceId/search?searchTerm=$enc&pageNum=1"
-        val raw = http.getString(descriptor.ecosystem, url, config).getOrThrow()
+        val url = "$clean/api/v1/source/$sourceId/search?searchTerm=$enc&pageNum=${page.coerceAtLeast(1)}"
+        val raw = http.getString(descriptor.ecosystem, url, config, mihonBridgeHeaders(config)).getOrThrow()
         EcosystemProtocolParsers.parseSuwayomiMangaList(raw, clean, sourceId).map {
             it.copy(ecosystem = descriptor.ecosystem)
         }
@@ -114,7 +153,7 @@ abstract class BaseMihonLineageAdapter(
     ): Result<EcosystemMediaDetails> = runCatching {
         val clean = config.baseUrl.trimEnd('/')
         if (clean.isNotBlank() && item.url.startsWith("http")) {
-            val raw = http.getString(descriptor.ecosystem, item.url, config).getOrThrow()
+            val raw = http.getString(descriptor.ecosystem, item.url, config, mihonBridgeHeaders(config)).getOrThrow()
             val obj = EcosystemProtocolParsers.json.parseToJsonElement(raw).jsonObject
             val updated = item.copy(
                 description = obj["description"]?.jsonPrimitive?.contentOrNull ?: item.description,
@@ -137,7 +176,12 @@ abstract class BaseMihonLineageAdapter(
         require(clean.isNotBlank()) {
             "Configure a ${descriptor.displayName} bridge URL to load chapters"
         }
-        val raw = http.getString(descriptor.ecosystem, "$clean/api/v1/manga/${item.id}/chapters", config).getOrThrow()
+        val raw = http.getString(
+            ecosystem = descriptor.ecosystem,
+            url = "$clean/api/v1/manga/${item.id}/chapters",
+            config = config,
+            headers = mihonBridgeHeaders(config),
+        ).getOrThrow()
         val arr = EcosystemProtocolParsers.json.parseToJsonElement(raw).jsonArray
         arr.mapIndexedNotNull { idx, el ->
             val o = el as? JsonObject ?: return@mapIndexedNotNull null
@@ -160,6 +204,19 @@ abstract class BaseMihonLineageAdapter(
             )
         }
     }
+
+    override suspend fun authenticate(credentials: EcosystemCredentials): Result<AuthSession> = runCatching {
+        val clean = credentials.baseUrl.trimEnd('/')
+        require(clean.isNotBlank()) { "Bridge URL is required" }
+        val cfg = EcosystemRuntimeConfig(
+            baseUrl = clean,
+            username = credentials.username,
+            apiToken = credentials.secretOrToken,
+            allowLocalLanHttp = credentials.allowLocalLanHttp,
+        )
+        http.getString(descriptor.ecosystem, "$clean/api/v1/source/list", cfg, mihonBridgeHeaders(cfg)).getOrThrow()
+        AuthSession(true, "${descriptor.displayName} bridge authenticated")
+    }
 }
 
 class MihonAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(http, "Mihon") {
@@ -167,7 +224,8 @@ class MihonAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(http, "M
         ecosystem = ExtensionEcosystem.MIHON,
         stableId = "mihon",
         displayName = "Mihon",
-        adapterVersion = "2.0.0",
+        adapterVersion = "2.1.0",
+        protocolVersion = "index.min.json + Suwayomi v1",
         originalPlatform = "Android (Kotlin)",
         packageFormat = "index.min.json + APK metadata (bridged via Suwayomi/HTTPS)",
         runtimeType = EcosystemRuntimeType.MIHON_INDEX_AND_BRIDGE,
@@ -180,7 +238,8 @@ class MihonAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(http, "M
         licenseId = "Apache-2.0",
         redistributionNotes = "Mihon source repo manifests only; third-party APKs are never sideloaded or executed dynamically.",
         executionBoundaryNote = "Native Android reader + Suwayomi/HTTPS protocol bridge; blocks foreign DEX execution",
-        defaultRepoIndexUrl = "https://extensions.akari.local/mihon/index.min.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("HTTPS Bridge / Suwayomi URL or Mihon Repository Index URL"),
         isReferenceImplementation = true,
     )
 }
@@ -190,7 +249,8 @@ class TachiyomiSyAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(ht
         ecosystem = ExtensionEcosystem.TACHIYOMI_SY,
         stableId = "tachiyomi_sy",
         displayName = "TachiyomiSY",
-        adapterVersion = "1.4.0",
+        adapterVersion = "1.5.0",
+        protocolVersion = "index.min.json + SY",
         originalPlatform = "Android (Kotlin, Mihon fork)",
         packageFormat = "index.min.json + SY metadata tags",
         runtimeType = EcosystemRuntimeType.MIHON_INDEX_AND_BRIDGE,
@@ -203,7 +263,8 @@ class TachiyomiSyAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(ht
         licenseId = "Apache-2.0",
         redistributionNotes = "Apache-2.0 upstream fork; metadata-only extension registry.",
         executionBoundaryNote = "Bridged via Mihon index schema & Suwayomi REST; preserves SY metadata tags without DEX execution",
-        defaultRepoIndexUrl = "https://extensions.akari.local/tachiyomisy/index.min.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("HTTPS Bridge / Suwayomi URL or SY Repository Index URL"),
     )
 }
 
@@ -212,7 +273,8 @@ class TachiyomiJ2kAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(h
         ecosystem = ExtensionEcosystem.TACHIYOMI_J2K,
         stableId = "tachiyomi_j2k",
         displayName = "TachiyomiJ2K",
-        adapterVersion = "1.4.0",
+        adapterVersion = "1.5.0",
+        protocolVersion = "index.min.json + J2K",
         originalPlatform = "Android (Kotlin, Mihon fork)",
         packageFormat = "index.min.json + J2K metadata",
         runtimeType = EcosystemRuntimeType.MIHON_INDEX_AND_BRIDGE,
@@ -225,7 +287,8 @@ class TachiyomiJ2kAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(h
         licenseId = "Apache-2.0",
         redistributionNotes = "Apache-2.0 upstream; manifest validation only.",
         executionBoundaryNote = "Bridged via Mihon index schema & Suwayomi REST without foreign APK DEX execution",
-        defaultRepoIndexUrl = "https://extensions.akari.local/j2k/index.min.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("HTTPS Bridge / Suwayomi URL or Repository Index URL"),
     )
 }
 
@@ -234,7 +297,8 @@ class YokaiAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(http, "Y
         ecosystem = ExtensionEcosystem.YOKAI,
         stableId = "yokai",
         displayName = "Yokāi",
-        adapterVersion = "1.4.0",
+        adapterVersion = "1.5.0",
+        protocolVersion = "index.min.json + Yokai",
         originalPlatform = "Android (Kotlin, J2K successor)",
         packageFormat = "index.min.json",
         runtimeType = EcosystemRuntimeType.MIHON_INDEX_AND_BRIDGE,
@@ -247,7 +311,8 @@ class YokaiAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(http, "Y
         licenseId = "Apache-2.0",
         redistributionNotes = "Apache-2.0 upstream; blocks arbitrary DEX loading.",
         executionBoundaryNote = "Bridged via Mihon index schema & Suwayomi REST protocol",
-        defaultRepoIndexUrl = "https://extensions.akari.local/yokai/index.min.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("HTTPS Bridge / Suwayomi URL or Repository Index URL"),
     )
 }
 
@@ -256,7 +321,8 @@ class KomikkuAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(http, 
         ecosystem = ExtensionEcosystem.KOMIKKU,
         stableId = "komikku",
         displayName = "Komikku",
-        adapterVersion = "1.4.0",
+        adapterVersion = "1.5.0",
+        protocolVersion = "index.min.json + Komikku",
         originalPlatform = "Android (Kotlin, SY fork)",
         packageFormat = "index.min.json + Komikku recommendations metadata",
         runtimeType = EcosystemRuntimeType.MIHON_INDEX_AND_BRIDGE,
@@ -269,7 +335,8 @@ class KomikkuAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(http, 
         licenseId = "Apache-2.0",
         redistributionNotes = "Apache-2.0 upstream; manifest validation only.",
         executionBoundaryNote = "Bridged via Mihon index & Suwayomi REST protocol",
-        defaultRepoIndexUrl = "https://extensions.akari.local/komikku/index.min.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("HTTPS Bridge / Suwayomi URL or Repository Index URL"),
     )
 }
 
@@ -278,7 +345,8 @@ class TachimangaAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(htt
         ecosystem = ExtensionEcosystem.TACHIMANGA,
         stableId = "tachimanga",
         displayName = "Tachimanga",
-        adapterVersion = "1.3.0",
+        adapterVersion = "1.4.0",
+        protocolVersion = "index.min.json",
         originalPlatform = "iOS / iPadOS (Mihon-compatible repo format)",
         packageFormat = "index.min.json",
         runtimeType = EcosystemRuntimeType.MIHON_INDEX_AND_BRIDGE,
@@ -291,7 +359,8 @@ class TachimangaAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(htt
         licenseId = "Proprietary Client / Open Repo Schema",
         redistributionNotes = "Uses only public index.min.json repository schema; no iOS binary code redistributed.",
         executionBoundaryNote = "Schema-compatible repository index parser + HTTPS bridge",
-        defaultRepoIndexUrl = "https://extensions.akari.local/tachimanga/index.min.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("HTTPS Bridge URL or Repository Index URL"),
     )
 }
 
@@ -304,7 +373,8 @@ class KotatsuAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         ecosystem = ExtensionEcosystem.KOTATSU,
         stableId = "kotatsu",
         displayName = "Kotatsu",
-        adapterVersion = "1.5.0",
+        adapterVersion = "1.6.0",
+        protocolVersion = "descriptor-v1",
         originalPlatform = "Android (Kotlin)",
         packageFormat = "Kotatsu JSON source descriptor",
         runtimeType = EcosystemRuntimeType.DESCRIPTOR_SCRAPER_ENGINE,
@@ -317,7 +387,8 @@ class KotatsuAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         licenseId = "GPL-3.0 (Clean-room protocol bridge — zero GPL code copied)",
         redistributionNotes = "Clean-room protocol & descriptor implementation using Akari's own HTTP parser.",
         executionBoundaryNote = "Declarative JSON source descriptor & HTTPS parser; no GPL binary/source inclusion",
-        defaultRepoIndexUrl = "https://extensions.akari.local/kotatsu/parsers.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("Kotatsu Descriptor HTTPS Bridge URL"),
     )
 
     override val declaredCapabilities: Set<ExtensionCapability> = setOf(
@@ -340,30 +411,19 @@ class KotatsuAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
     }
 
     override suspend fun enumerateSources(config: EcosystemRuntimeConfig): Result<List<EcosystemSource>> = runCatching {
-        installedAsSources().ifEmpty {
-            listOf(
-                EcosystemSource(
-                    id = "kotatsu.descriptor.default",
-                    ecosystem = ExtensionEcosystem.KOTATSU,
-                    name = "Kotatsu Descriptor Bridge",
-                    language = config.languageFilter,
-                    baseUrl = config.baseUrl,
-                    contentTypes = descriptor.supportedContentTypes,
-                    requiresServerConfig = config.baseUrl.isBlank(),
-                ),
-            )
-        }
+        probeBridgeOrIndexSources(config, "kotatsu.descriptor.default", "Kotatsu Descriptor Bridge", "/search?q=a")
     }
 
     override suspend fun search(
         sourceId: String,
         query: String,
         config: EcosystemRuntimeConfig,
+        page: Int,
     ): Result<List<EcosystemMediaItem>> = runCatching {
         val clean = config.baseUrl.trimEnd('/')
         require(clean.isNotBlank()) { "Configure Kotatsu descriptor HTTPS endpoint URL to search titles" }
         val enc = URLEncoder.encode(query, "UTF-8")
-        val raw = http.getString(descriptor.ecosystem, "$clean/search?q=$enc", config).getOrThrow()
+        val raw = http.getString(descriptor.ecosystem, "$clean/search?q=$enc&page=${page.coerceAtLeast(1)}", config).getOrThrow()
         val obj = EcosystemProtocolParsers.json.parseToJsonElement(raw)
         val arr = if (obj is JsonArray) obj else (obj as JsonObject)["results"]?.jsonArray ?: JsonArray(emptyList())
         arr.mapNotNull { el ->

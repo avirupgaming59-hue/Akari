@@ -34,7 +34,8 @@ class MangayomiAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         ecosystem = ExtensionEcosystem.MANGAYOMI,
         stableId = "mangayomi",
         displayName = "Mangayomi",
-        adapterVersion = "1.5.0",
+        adapterVersion = "1.6.0",
+        protocolVersion = "index.json-v1",
         originalPlatform = "Flutter / Dart + QuickJS",
         packageFormat = "index.json (itemType 0=Manga, 1=Anime, 2=Novel)",
         runtimeType = EcosystemRuntimeType.DESCRIPTOR_SCRAPER_ENGINE,
@@ -52,7 +53,8 @@ class MangayomiAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         licenseId = "Apache-2.0",
         redistributionNotes = "Apache-2.0 upstream; consumes declarative JSON index metadata.",
         executionBoundaryNote = "Safe HTTPS JSON/HTML protocol bridge without arbitrary QuickJS evaluation",
-        defaultRepoIndexUrl = "https://extensions.akari.local/mangayomi/index.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("Mangayomi HTTPS Bridge URL or index.json URL"),
     )
 
     override val declaredCapabilities: Set<ExtensionCapability> = setOf(
@@ -72,26 +74,19 @@ class MangayomiAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
     }
 
     override suspend fun enumerateSources(config: EcosystemRuntimeConfig): Result<List<EcosystemSource>> = runCatching {
-        installedAsSources().ifEmpty {
-            listOf(
-                EcosystemSource(
-                    id = "mangayomi.bridge",
-                    ecosystem = ExtensionEcosystem.MANGAYOMI,
-                    name = "Mangayomi Descriptor Bridge",
-                    language = config.languageFilter,
-                    baseUrl = config.baseUrl,
-                    contentTypes = descriptor.supportedContentTypes,
-                    requiresServerConfig = config.baseUrl.isBlank(),
-                ),
-            )
-        }
+        probeBridgeOrIndexSources(config, "mangayomi.bridge", "Mangayomi Descriptor Bridge", "/search?query=a")
     }
 
-    override suspend fun search(sourceId: String, query: String, config: EcosystemRuntimeConfig): Result<List<EcosystemMediaItem>> = runCatching {
+    override suspend fun search(
+        sourceId: String,
+        query: String,
+        config: EcosystemRuntimeConfig,
+        page: Int,
+    ): Result<List<EcosystemMediaItem>> = runCatching {
         val clean = config.baseUrl.trimEnd('/')
         require(clean.isNotBlank()) { "Configure Mangayomi bridge HTTPS URL to search" }
         val enc = URLEncoder.encode(query, "UTF-8")
-        val raw = http.getString(descriptor.ecosystem, "$clean/search?query=$enc", config).getOrThrow()
+        val raw = http.getString(descriptor.ecosystem, "$clean/search?query=$enc&page=${page.coerceAtLeast(1)}", config).getOrThrow()
         val arr = EcosystemProtocolParsers.json.parseToJsonElement(raw).let {
             if (it is JsonArray) it else it.jsonObject["list"]?.jsonArray ?: JsonArray(emptyList())
         }
@@ -150,7 +145,8 @@ class AidokuAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         ecosystem = ExtensionEcosystem.AIDOKU,
         stableId = "aidoku",
         displayName = "Aidoku",
-        adapterVersion = "1.3.0",
+        adapterVersion = "1.4.0",
+        protocolVersion = "index.min.json + .aix",
         originalPlatform = "iOS / macOS (Swift + WASM .aix)",
         packageFormat = "index.min.json + .aix ZIP (Payload/source.json)",
         runtimeType = EcosystemRuntimeType.DESCRIPTOR_SCRAPER_ENGINE,
@@ -163,7 +159,8 @@ class AidokuAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         licenseId = "MIT",
         redistributionNotes = "MIT upstream; .aix WASM binaries are inspected for metadata only and never executed directly.",
         executionBoundaryNote = "Parses Aidoku index.min.json & .aix Payload/source.json safely; delegates source calls to HTTPS bridge",
-        defaultRepoIndexUrl = "https://extensions.akari.local/aidoku/index.min.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("Aidoku HTTPS Bridge URL or index.min.json URL"),
     )
 
     override val declaredCapabilities: Set<ExtensionCapability> = setOf(
@@ -193,26 +190,19 @@ class AidokuAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
     }
 
     override suspend fun enumerateSources(config: EcosystemRuntimeConfig): Result<List<EcosystemSource>> = runCatching {
-        installedAsSources().ifEmpty {
-            listOf(
-                EcosystemSource(
-                    id = "aidoku.bridge",
-                    ecosystem = ExtensionEcosystem.AIDOKU,
-                    name = "Aidoku (.aix) Bridge",
-                    language = config.languageFilter,
-                    baseUrl = config.baseUrl,
-                    contentTypes = descriptor.supportedContentTypes,
-                    requiresServerConfig = config.baseUrl.isBlank(),
-                ),
-            )
-        }
+        probeBridgeOrIndexSources(config, "aidoku.bridge", "Aidoku (.aix) Bridge", "/search?query=a")
     }
 
-    override suspend fun search(sourceId: String, query: String, config: EcosystemRuntimeConfig): Result<List<EcosystemMediaItem>> = runCatching {
+    override suspend fun search(
+        sourceId: String,
+        query: String,
+        config: EcosystemRuntimeConfig,
+        page: Int,
+    ): Result<List<EcosystemMediaItem>> = runCatching {
         val clean = config.baseUrl.trimEnd('/')
         require(clean.isNotBlank()) { "Configure Aidoku HTTPS bridge URL to search titles" }
         val enc = URLEncoder.encode(query, "UTF-8")
-        val raw = http.getString(descriptor.ecosystem, "$clean/search?query=$enc", config).getOrThrow()
+        val raw = http.getString(descriptor.ecosystem, "$clean/search?query=$enc&page=${page.coerceAtLeast(1)}", config).getOrThrow()
         val arr = EcosystemProtocolParsers.json.parseToJsonElement(raw).jsonObject["manga"]?.jsonArray ?: JsonArray(emptyList())
         arr.mapNotNull { el ->
             val o = el as? JsonObject ?: return@mapNotNull null
@@ -260,7 +250,8 @@ class PaperbackAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         ecosystem = ExtensionEcosystem.PAPERBACK,
         stableId = "paperback",
         displayName = "Paperback",
-        adapterVersion = "1.2.0",
+        adapterVersion = "1.3.0",
+        protocolVersion = "versioning.json",
         originalPlatform = "iOS (TypeScript)",
         packageFormat = "versioning.json source repository",
         runtimeType = EcosystemRuntimeType.DESCRIPTOR_SCRAPER_ENGINE,
@@ -273,7 +264,8 @@ class PaperbackAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         licenseId = "GPL-3.0 (Clean-room versioning.json schema parser)",
         redistributionNotes = "Clean-room JSON schema client; no iOS Paperback JS bundles executed.",
         executionBoundaryNote = "Parses Paperback versioning.json natively and resolves titles over HTTPS bridge",
-        defaultRepoIndexUrl = "https://extensions.akari.local/paperback/versioning.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("Paperback HTTPS Bridge URL or versioning.json URL"),
     )
 
     override val declaredCapabilities: Set<ExtensionCapability> = setOf(
@@ -290,26 +282,19 @@ class PaperbackAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
     }
 
     override suspend fun enumerateSources(config: EcosystemRuntimeConfig): Result<List<EcosystemSource>> = runCatching {
-        installedAsSources().ifEmpty {
-            listOf(
-                EcosystemSource(
-                    id = "paperback.bridge",
-                    ecosystem = ExtensionEcosystem.PAPERBACK,
-                    name = "Paperback Versioning Bridge",
-                    language = "en",
-                    baseUrl = config.baseUrl,
-                    contentTypes = descriptor.supportedContentTypes,
-                    requiresServerConfig = config.baseUrl.isBlank(),
-                ),
-            )
-        }
+        probeBridgeOrIndexSources(config, "paperback.bridge", "Paperback Versioning Bridge", "/search?title=a")
     }
 
-    override suspend fun search(sourceId: String, query: String, config: EcosystemRuntimeConfig): Result<List<EcosystemMediaItem>> = runCatching {
+    override suspend fun search(
+        sourceId: String,
+        query: String,
+        config: EcosystemRuntimeConfig,
+        page: Int,
+    ): Result<List<EcosystemMediaItem>> = runCatching {
         val clean = config.baseUrl.trimEnd('/')
         require(clean.isNotBlank()) { "Configure Paperback HTTPS bridge URL to search" }
         val enc = URLEncoder.encode(query, "UTF-8")
-        val raw = http.getString(descriptor.ecosystem, "$clean/search?title=$enc", config).getOrThrow()
+        val raw = http.getString(descriptor.ecosystem, "$clean/search?title=$enc&page=${page.coerceAtLeast(1)}", config).getOrThrow()
         val arr = EcosystemProtocolParsers.json.parseToJsonElement(raw).jsonObject["results"]?.jsonArray ?: JsonArray(emptyList())
         arr.mapNotNull { el ->
             val o = el as? JsonObject ?: return@mapNotNull null
@@ -356,7 +341,8 @@ class SuwayomiAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(http,
         ecosystem = ExtensionEcosystem.SUWAYOMI,
         stableId = "suwayomi",
         displayName = "Suwayomi",
-        adapterVersion = "1.6.0",
+        adapterVersion = "1.7.0",
+        protocolVersion = "REST v1",
         originalPlatform = "Self-hosted Desktop / Docker Server (JVM)",
         packageFormat = "Live Suwayomi Server REST v1 & GraphQL API",
         runtimeType = EcosystemRuntimeType.SERVER_API_CLIENT,
@@ -369,7 +355,8 @@ class SuwayomiAdapter(http: EcosystemHttpClient) : BaseMihonLineageAdapter(http,
         licenseId = "MPL-2.0",
         redistributionNotes = "MPL-2.0 upstream server; Akari acts as a clean REST client.",
         executionBoundaryNote = "Live HTTPS/LAN REST client communicating with user's Suwayomi server",
-        defaultRepoIndexUrl = "https://extensions.akari.local/suwayomi/index.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("Suwayomi Server HTTPS/LAN URL", "Optional Username / Token"),
     )
 
     override fun validateRepositoryIndex(rawPayload: String): Result<List<UniversalExtensionManifest>> = runCatching {
@@ -387,7 +374,8 @@ class HakunekoAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         ecosystem = ExtensionEcosystem.HAKUNEKO,
         stableId = "hakuneko",
         displayName = "HakuNeko",
-        adapterVersion = "1.2.0",
+        adapterVersion = "1.3.0",
+        protocolVersion = "connector-v1",
         originalPlatform = "Desktop (Electron / TypeScript connectors)",
         packageFormat = "Connector registry JSON + HTTP/HTML connector bridge",
         runtimeType = EcosystemRuntimeType.DESCRIPTOR_SCRAPER_ENGINE,
@@ -405,7 +393,8 @@ class HakunekoAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         licenseId = "Unlicense / MIT",
         redistributionNotes = "Uses connector JSON metadata only; no Electron/Node.js runtime bundled.",
         executionBoundaryNote = "Declarative connector metadata & HTTPS bridge into Manga, Novel, and Video players",
-        defaultRepoIndexUrl = "https://extensions.akari.local/hakuneko/connectors.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("HakuNeko Connector HTTPS Bridge URL"),
     )
 
     override val declaredCapabilities: Set<ExtensionCapability> = setOf(
@@ -430,26 +419,19 @@ class HakunekoAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
     }
 
     override suspend fun enumerateSources(config: EcosystemRuntimeConfig): Result<List<EcosystemSource>> = runCatching {
-        installedAsSources().ifEmpty {
-            listOf(
-                EcosystemSource(
-                    id = "hakuneko.bridge",
-                    ecosystem = ExtensionEcosystem.HAKUNEKO,
-                    name = "HakuNeko Connector Bridge",
-                    language = "en",
-                    baseUrl = config.baseUrl,
-                    contentTypes = descriptor.supportedContentTypes,
-                    requiresServerConfig = config.baseUrl.isBlank(),
-                ),
-            )
-        }
+        probeBridgeOrIndexSources(config, "hakuneko.bridge", "HakuNeko Connector Bridge", "/connectors/default/search?q=a")
     }
 
-    override suspend fun search(sourceId: String, query: String, config: EcosystemRuntimeConfig): Result<List<EcosystemMediaItem>> = runCatching {
+    override suspend fun search(
+        sourceId: String,
+        query: String,
+        config: EcosystemRuntimeConfig,
+        page: Int,
+    ): Result<List<EcosystemMediaItem>> = runCatching {
         val clean = config.baseUrl.trimEnd('/')
         require(clean.isNotBlank()) { "Configure HakuNeko connector bridge HTTPS URL to search" }
         val enc = URLEncoder.encode(query, "UTF-8")
-        val raw = http.getString(descriptor.ecosystem, "$clean/connectors/$sourceId/search?q=$enc", config).getOrThrow()
+        val raw = http.getString(descriptor.ecosystem, "$clean/connectors/$sourceId/search?q=$enc&page=${page.coerceAtLeast(1)}", config).getOrThrow()
         val arr = EcosystemProtocolParsers.json.parseToJsonElement(raw).jsonArray
         arr.mapNotNull { el ->
             val o = el as? JsonObject ?: return@mapNotNull null
@@ -498,7 +480,8 @@ class Fmd2Adapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         ecosystem = ExtensionEcosystem.FMD2,
         stableId = "fmd2",
         displayName = "Free Manga Downloader 2",
-        adapterVersion = "1.1.0",
+        adapterVersion = "1.2.0",
+        protocolVersion = "module-v1",
         originalPlatform = "Windows Desktop (Pascal + Lua modules)",
         packageFormat = "FMD2 module registry JSON",
         runtimeType = EcosystemRuntimeType.DESCRIPTOR_SCRAPER_ENGINE,
@@ -511,7 +494,8 @@ class Fmd2Adapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         licenseId = "GPL-2.0 (Metadata & HTTPS bridge only — no Windows/Lua binary execution)",
         redistributionNotes = "No Windows Pascal/Lua binaries included; pure HTTPS JSON bridge.",
         executionBoundaryNote = "Safe module metadata parser & HTTPS REST bridge",
-        defaultRepoIndexUrl = "https://extensions.akari.local/fmd2/modules.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("FMD2 HTTPS Bridge URL"),
     )
 
     override val declaredCapabilities: Set<ExtensionCapability> = setOf(
@@ -534,26 +518,19 @@ class Fmd2Adapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
     }
 
     override suspend fun enumerateSources(config: EcosystemRuntimeConfig): Result<List<EcosystemSource>> = runCatching {
-        installedAsSources().ifEmpty {
-            listOf(
-                EcosystemSource(
-                    id = "fmd2.bridge",
-                    ecosystem = ExtensionEcosystem.FMD2,
-                    name = "FMD2 Module Bridge",
-                    language = "en",
-                    baseUrl = config.baseUrl,
-                    contentTypes = descriptor.supportedContentTypes,
-                    requiresServerConfig = config.baseUrl.isBlank(),
-                ),
-            )
-        }
+        probeBridgeOrIndexSources(config, "fmd2.bridge", "FMD2 Module Bridge", "/search?q=a")
     }
 
-    override suspend fun search(sourceId: String, query: String, config: EcosystemRuntimeConfig): Result<List<EcosystemMediaItem>> = runCatching {
+    override suspend fun search(
+        sourceId: String,
+        query: String,
+        config: EcosystemRuntimeConfig,
+        page: Int,
+    ): Result<List<EcosystemMediaItem>> = runCatching {
         val clean = config.baseUrl.trimEnd('/')
         require(clean.isNotBlank()) { "Configure FMD2 HTTPS bridge URL to search" }
         val enc = URLEncoder.encode(query, "UTF-8")
-        val raw = http.getString(descriptor.ecosystem, "$clean/search?q=$enc", config).getOrThrow()
+        val raw = http.getString(descriptor.ecosystem, "$clean/search?q=$enc&page=${page.coerceAtLeast(1)}", config).getOrThrow()
         val arr = EcosystemProtocolParsers.json.parseToJsonElement(raw).jsonArray
         arr.mapNotNull { el ->
             val o = el as? JsonObject ?: return@mapNotNull null

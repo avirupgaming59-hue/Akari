@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akari.reader.data.local.MangaWithDetails
+import com.akari.reader.data.model.ExtensionEcosystem
 import com.akari.reader.data.model.RepositoryTrust
 import com.akari.reader.ui.components.MangaCoverImage
 import kotlinx.coroutines.launch
@@ -71,6 +72,7 @@ fun BrowseScreen(
     onOpenSource: (Long, String) -> Unit,
     onOpenGlobalSearch: () -> Unit,
     onOpenUniversalExtensions: () -> Unit,
+    onOpenEcosystem: (ExtensionEcosystem) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -137,6 +139,7 @@ fun BrowseScreen(
                     0 -> SourcesTabContent(
                         state = state,
                         onOpenSource = onOpenSource,
+                        onOpenEcosystem = onOpenEcosystem,
                         onPinToggle = viewModel::togglePinSource,
                         onImportLocal = { importLauncher.launch(arrayOf("*/*")) },
                     )
@@ -197,6 +200,7 @@ fun BrowseScreen(
 private fun SourcesTabContent(
     state: BrowseUiState,
     onOpenSource: (Long, String) -> Unit,
+    onOpenEcosystem: (ExtensionEcosystem) -> Unit,
     onPinToggle: (Long) -> Unit,
     onImportLocal: () -> Unit,
 ) {
@@ -212,7 +216,14 @@ private fun SourcesTabContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable { onOpenSource(source.id, source.name) }
+                    .clickable {
+                        val eco = source.ecosystemStableId?.let { ExtensionEcosystem.fromStableId(it) }
+                        if (eco != null) {
+                            onOpenEcosystem(eco)
+                        } else {
+                            onOpenSource(source.id, source.name)
+                        }
+                    }
                     .testTag("source_item_${source.id}"),
             ) {
                 Row(
@@ -300,8 +311,9 @@ private fun ExtensionsTabContent(
                     }
                     Spacer(Modifier.height(6.dp))
                     val verifiedCount = state.ecosystems.count { it.isVerifiedFullyCompatible }
+                    val configuredCount = state.ecosystems.count { it.health.configured }
                     Text(
-                        "${state.ecosystems.size} registered ecosystems ($verifiedCount verified) • ${state.repositories.size} repository(ies).",
+                        "${state.ecosystems.size} registered ecosystems ($verifiedCount full compatible, $configuredCount configured) • ${state.repositories.size} repository(ies).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                     )

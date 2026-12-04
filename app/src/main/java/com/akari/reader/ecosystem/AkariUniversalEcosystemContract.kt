@@ -5,22 +5,30 @@ import com.akari.reader.data.model.ExtensionCapability
 import com.akari.reader.data.model.ExtensionContentType
 import com.akari.reader.data.model.ExtensionEcosystem
 import com.akari.reader.data.model.UniversalExtensionManifest
+import com.akari.reader.data.model.UniversalRepository
 import kotlinx.serialization.Serializable
 
 /**
- * Granular compatibility lifecycle states per TITAN-10 Part 6 & Part 9.
- * An ecosystem is never marked FULLY_COMPATIBLE merely by registry presence.
+ * Truthful granular compatibility lifecycle states per TITAN-10.
+ * Never promotes unconfigured, offline, or metadata-only ecosystems to NATIVE_FULL / BRIDGED_FULL.
  */
 @Serializable
 enum class EcosystemCompatibilityStage(val label: String) {
-    REGISTERED("Registered"),
+    REGISTERED_ONLY("Registered Only"),
     CATALOG_AVAILABLE("Catalog Available"),
     INSTALLABLE("Installable"),
     RUNTIME_AVAILABLE("Runtime Available"),
-    EXECUTION_VERIFIED("Execution Verified"),
-    FULLY_COMPATIBLE("Fully Compatible"),
-    TEMPORARILY_UNAVAILABLE("Temporarily Unavailable"),
+    CONFIGURATION_REQUIRED("Config Required"),
+    PARTIAL("Partial"),
+    NATIVE_FULL("Native Full"),
+    BRIDGED_FULL("Bridged Full"),
+    NETWORK_UNAVAILABLE("Network Unavailable"),
+    BLOCKED("Blocked"),
     UNSUPPORTED("Unsupported"),
+    NOT_APPLICABLE("Not Applicable");
+
+    val isFullyCompatible: Boolean
+        get() = this == NATIVE_FULL || this == BRIDGED_FULL
 }
 
 @Serializable
@@ -42,12 +50,53 @@ enum class EcosystemAuthMode(val label: String) {
 }
 
 @Serializable
+enum class VerificationLayer(val label: String) {
+    STATIC_CONTRACT("Static Contract"),
+    RUNTIME_LIFECYCLE("Runtime Lifecycle"),
+    PROTOCOL_PARSING("Protocol Parsing"),
+    LIVE_INTEGRATION("Live Integration"),
+    CONTENT_PIPELINE("Content Pipeline"),
+}
+
+@Serializable
+enum class VerificationType(val label: String) {
+    STATIC_AND_CONTRACT("Static & Contract Only"),
+    RUNTIME_AND_PROTOCOL("Runtime & Protocol Fixtures"),
+    LIVE_ENDPOINT("Live Endpoint Probe"),
+    FULL_PIPELINE("Full End-to-End Pipeline"),
+}
+
+@Serializable
+data class VerificationEvidence(
+    val ecosystemStableId: String,
+    val lastVerificationTime: Long,
+    val verificationType: VerificationType,
+    val passedChecks: List<String> = emptyList(),
+    val failedChecks: List<String> = emptyList(),
+    val skippedChecks: List<String> = emptyList(),
+    val requiredConfiguration: List<String> = emptyList(),
+    val lastError: String? = null,
+    val evidenceSummary: String,
+    val adapterVersion: String,
+    val protocolVersion: String,
+)
+
+@Serializable
 sealed interface CapabilitySupportState {
     @Serializable
-    data class SupportedVerified(val detail: String) : CapabilitySupportState
+    data class Native(val detail: String) : CapabilitySupportState
 
     @Serializable
-    data class BridgedVerified(val mechanism: String) : CapabilitySupportState
+    data class Bridged(val mechanism: String, val requiresBridgeConfig: Boolean = true) : CapabilitySupportState
+
+    @Serializable
+    data class Partial(val supported: String, val limitation: String) : CapabilitySupportState
+
+    @Serializable
+    data class ConfigurationRequired(val requiredConfig: String) : CapabilitySupportState
+
+    @Serializable
+    data class Blocked(val boundaryReason: String) : CapabilitySupportState
 
     @Serializable
     data class NotApplicable(val reason: String) : CapabilitySupportState
@@ -57,7 +106,8 @@ sealed interface CapabilitySupportState {
 }
 
 /**
- * Full 15-point authoritative inventory descriptor for each registered ecosystem.
+ * Full authoritative inventory descriptor for each registered ecosystem.
+ * Contains zero fabricated `.local` or `.invalid` URLs.
  */
 @Serializable
 data class EcosystemDescriptor(
@@ -65,6 +115,7 @@ data class EcosystemDescriptor(
     val stableId: String,
     val displayName: String,
     val adapterVersion: String,
+    val protocolVersion: String = "1.0",
     val originalPlatform: String,
     val packageFormat: String,
     val runtimeType: EcosystemRuntimeType,
@@ -77,7 +128,9 @@ data class EcosystemDescriptor(
     val licenseId: String,
     val redistributionNotes: String,
     val executionBoundaryNote: String,
-    val defaultRepoIndexUrl: String,
+    val officialApiBaseUrl: String? = null,
+    val requiresUserConfiguration: Boolean = true,
+    val requiredConfiguration: List<String> = emptyList(),
     val isReferenceImplementation: Boolean = false,
 )
 
@@ -91,11 +144,14 @@ data class EcosystemRuntimeConfig(
     val timeoutSeconds: Int = 15,
     val allowLocalLanHttp: Boolean = false,
 ) {
+    val hasConfiguredEndpoint: Boolean
+        get() = baseUrl.isNotBlank() || repositoryIndexUrl.isNotBlank()
+
     fun redactedSummary(): String = buildString {
         append("baseUrl=")
         append(baseUrl.ifBlank { "<unset>" })
         append(", repo=")
-        append(repositoryIndexUrl.ifBlank { "<default>" })
+        append(repositoryIndexUrl.ifBlank { "<unset>" })
         append(", auth=")
         append(if (apiToken.isNotBlank() || username.isNotBlank()) "<configured-redacted>" else "<none>")
     }
@@ -198,6 +254,7 @@ data class EcosystemCredentials(
     val baseUrl: String,
     val username: String = "",
     val secretOrToken: String = "",
+    val allowLocalLanHttp: Boolean = false,
 )
 
 data class AuthSession(
@@ -210,13 +267,17 @@ data class EcosystemHealthSnapshot(
     val ecosystem: ExtensionEcosystem,
     val stage: EcosystemCompatibilityStage,
     val initialized: Boolean = false,
+    val configured: Boolean = false,
+    val connected: Boolean = false,
     val installedCount: Int = 0,
+    val enabledCount: Int = 0,
     val catalogCount: Int = 0,
     val updateCount: Int = 0,
     val lastVerifiedEpochMillis: Long? = null,
     val lastLatencyMs: Long? = null,
     val lastError: String? = null,
     val recoveryGuidance: String? = null,
+    val verificationEvidence: VerificationEvidence? = null,
 )
 
 /**
@@ -234,11 +295,20 @@ interface AkariUniversalEcosystemContract {
 
     fun validatePackageManifest(manifest: UniversalExtensionManifest): List<String>
 
+    suspend fun enumerateRepositories(
+        config: EcosystemRuntimeConfig,
+        registeredRepos: List<UniversalRepository> = emptyList(),
+    ): Result<List<UniversalRepository>>
+
     suspend fun installExtension(
         manifest: UniversalExtensionManifest,
         repositoryId: String,
         packageBytes: ByteArray? = null,
     ): Result<InstalledExtensionState>
+
+    suspend fun enableExtension(extensionId: String): Result<InstalledExtensionState>
+
+    suspend fun disableExtension(extensionId: String): Result<InstalledExtensionState>
 
     fun checkForUpdate(
         installed: InstalledExtensionState,
@@ -253,6 +323,7 @@ interface AkariUniversalEcosystemContract {
         sourceId: String,
         query: String,
         config: EcosystemRuntimeConfig,
+        page: Int = 1,
     ): Result<List<EcosystemMediaItem>>
 
     suspend fun getDetails(
@@ -281,6 +352,17 @@ interface AkariUniversalEcosystemContract {
     ): Result<List<EcosystemVideoStream>>
 
     suspend fun authenticate(credentials: EcosystemCredentials): Result<AuthSession>
+
+    fun getHealth(
+        config: EcosystemRuntimeConfig,
+        initialized: Boolean,
+        catalogCount: Int,
+        updateCount: Int,
+        lastEvidence: VerificationEvidence?,
+        lastLatencyMs: Long?,
+        lastError: String?,
+        recoveryGuidance: String?,
+    ): EcosystemHealthSnapshot
 
     fun cancelActiveRequests()
 

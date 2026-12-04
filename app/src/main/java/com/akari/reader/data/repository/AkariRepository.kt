@@ -8,9 +8,11 @@ import com.akari.reader.data.local.CategoryEntity
 import com.akari.reader.data.local.ChapterEntity
 import com.akari.reader.data.local.DatabaseSeeder
 import com.akari.reader.data.local.DownloadEntity
+import com.akari.reader.data.local.EcosystemVerificationEntity
 import com.akari.reader.data.local.GlossaryEntity
 import com.akari.reader.data.local.HistoryEntity
 import com.akari.reader.data.local.HistoryWithManga
+import com.akari.reader.data.local.InstalledExtensionEntity
 import com.akari.reader.data.local.MangaCategoryCrossRef
 import com.akari.reader.data.local.MangaEntity
 import com.akari.reader.data.local.MangaWithDetails
@@ -18,8 +20,11 @@ import com.akari.reader.data.local.TrackEntity
 import com.akari.reader.data.local.UpdateItem
 import com.akari.reader.data.model.AiWorkspaceConfig
 import com.akari.reader.data.model.AppThemeId
+import com.akari.reader.data.model.CompatibilityLevel
 import com.akari.reader.data.model.ContentFormat
 import com.akari.reader.data.model.DownloadStatus
+import com.akari.reader.data.model.ExtensionCapability
+import com.akari.reader.data.model.ExtensionContentType
 import com.akari.reader.data.model.ExtensionEcosystem
 import com.akari.reader.data.model.LibraryDisplayMode
 import com.akari.reader.data.model.LibrarySortMode
@@ -30,19 +35,24 @@ import com.akari.reader.data.model.SourceInfo
 import com.akari.reader.data.model.ThemeMode
 import com.akari.reader.data.model.TrackReadingStatus
 import com.akari.reader.data.model.TrackerService
+import com.akari.reader.data.model.UniversalExtensionManifest
 import com.akari.reader.data.model.UniversalRepository
 import com.akari.reader.data.model.UniversalRepositoryManifest
 import com.akari.reader.data.network.AiCallResult
 import com.akari.reader.data.network.AiEndpointClient
-import com.akari.reader.data.network.RepoFetchResult
 import com.akari.reader.data.network.UniversalRepositoryClient
 import com.akari.reader.data.preferences.AkariPreferences
 import com.akari.reader.data.preferences.AkariSettingsSnapshot
 import com.akari.reader.ecosystem.AkariUniversalEcosystemManager
 import com.akari.reader.ecosystem.EcosystemContentUnit
+import com.akari.reader.ecosystem.EcosystemHealthSnapshot
 import com.akari.reader.ecosystem.EcosystemMediaItem
 import com.akari.reader.ecosystem.EcosystemPage
 import com.akari.reader.ecosystem.EcosystemVideoStream
+import com.akari.reader.ecosystem.InstalledExtensionState
+import com.akari.reader.ecosystem.PersistedVerificationRecord
+import com.akari.reader.ecosystem.VerificationEvidence
+import com.akari.reader.ecosystem.VerificationType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -77,15 +87,33 @@ class AkariRepository(
         onPersistConfig = { eco, config ->
             prefs.saveEcosystemConfig(eco.stableId, config)
         },
+        onPersistExtension = { state ->
+            db.installedExtensionDao().upsert(state.toEntity())
+        },
+        onDeleteExtension = { extensionId ->
+            db.installedExtensionDao().deleteById(extensionId)
+        },
+        onPersistVerification = { snapshot ->
+            snapshot.toVerificationEntity()?.let { db.ecosystemVerificationDao().upsert(it) }
+        },
     )
 
-    init {
-        scope.launch {
-            DatabaseSeeder.seedIfEmpty(db, prefs)
-            val snap = prefs.settingsFlow.first()
-            ecosystemManager.loadSavedConfigs(snap.ecosystemConfigs)
-            ecosystemManager.syncRepositoriesSnapshot(snap.universalRepositories)
-        }
+    private val initJob = scope.launch {
+        hydrateEcosystemState()
+    }
+
+    suspend fun awaitInitialized() {
+        initJob.join()
+    }
+
+    suspend fun hydrateEcosystemState() {
+        DatabaseSeeder.seedIfEmpty(db, prefs)
+        val snap = prefs.settingsFlow.first()
+        ecosystemManager.loadSavedConfigs(snap.ecosystemConfigs)
+        val savedExtensions = db.installedExtensionDao().getAll().mapNotNull { it.toDomainState() }
+        val savedVerifications = db.ecosystemVerificationDao().getAll().mapNotNull { it.toPersistedRecord() }
+        ecosystemManager.hydratePersistedState(savedExtensions, savedVerifications)
+        ecosystemManager.syncRepositoriesSnapshot(snap.universalRepositories)
     }
 
     val settingsFlow: Flow<AkariSettingsSnapshot> = prefs.settingsFlow
@@ -109,7 +137,8 @@ class AkariRepository(
         kotlinx.coroutines.flow.combine(
             db.mangaDao().observeAllMangasWithDetails(),
             prefs.settingsFlow,
-        ) { mangas, settings ->
+            ecosystemManager.ecosystemSummariesFlow,
+        ) { mangas, settings, ecosystemSummaries ->
             val pinned = settings.pinnedSourceIds
             val localCount = mangas.count { it.manga.sourceId == 0L }
             val showcaseCount = mangas.count { it.manga.sourceId == 1001L }
@@ -147,7 +176,44 @@ class AkariRepository(
                     titleCount = inkwellCount,
                 ),
             )
-            base.sortedByDescending { it.isPinned }
+
+            val ecosystemSources = ecosystemSummaries
+                .filter { summary ->
+                    summary.installedExtensions.any { it.enabled } ||
+                        summary.config.hasConfiguredEndpoint ||
+                        summary.stage.isFullyCompatible
+                }
+                .map { summary ->
+                    val eco = summary.descriptor.ecosystem
+                    val sid = 2000L + eco.ordinal
+                    val primaryFormat = when {
+                        ExtensionContentType.NOVEL in summary.descriptor.supportedContentTypes ||
+                            ExtensionContentType.LIGHT_NOVEL in summary.descriptor.supportedContentTypes -> ContentFormat.NOVEL
+                        ExtensionContentType.WEBTOON in summary.descriptor.supportedContentTypes -> ContentFormat.WEBTOON
+                        ExtensionContentType.COMIC in summary.descriptor.supportedContentTypes -> ContentFormat.COMIC
+                        else -> ContentFormat.MANGA
+                    }
+                    val enabledCount = summary.installedExtensions.count { it.enabled }
+                    val detailParts = buildList {
+                        add(summary.stage.label)
+                        if (enabledCount > 0) add("$enabledCount enabled ext")
+                        if (summary.config.hasConfiguredEndpoint) add("configured")
+                        add(summary.descriptor.sourceProtocol)
+                    }
+                    SourceInfo(
+                        id = sid,
+                        name = eco.label,
+                        lang = summary.config.languageFilter.ifBlank { "en" },
+                        description = detailParts.joinToString(" • "),
+                        contentFormat = primaryFormat,
+                        isLocal = false,
+                        isPinned = sid in pinned,
+                        titleCount = mangas.count { it.manga.sourceId == sid },
+                        ecosystemStableId = eco.stableId,
+                    )
+                }
+
+            (base + ecosystemSources).sortedByDescending { it.isPinned }
         }
 
     suspend fun toggleFavorite(mangaId: Long, inLibrary: Boolean) {
@@ -390,14 +456,31 @@ class AkariRepository(
                 mangaId
             } else {
                 var extractedImages = 0
+                var extractedBytes = 0L
+                val maxExtractedBytes = 50L * 1024L * 1024L
                 context.contentResolver.openInputStream(uri)?.use { stream ->
                     ZipInputStream(stream).use { zip ->
                         var entry = zip.nextEntry
                         while (entry != null) {
-                            val name = entry.name.lowercase()
+                            val rawName = entry.name
+                            if (rawName.contains("..") || rawName.startsWith("/") || rawName.startsWith("\\")) {
+                                throw SecurityException("Unsafe archive entry path: $rawName")
+                            }
+                            val name = rawName.lowercase()
                             if (!entry.isDirectory && (name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".png") || name.endsWith(".webp"))) {
                                 val outFile = File(targetDir, "page_${extractedImages.toString().padStart(4, '0')}.${name.substringAfterLast('.')}")
-                                outFile.outputStream().use { out -> zip.copyTo(out) }
+                                outFile.outputStream().use { out ->
+                                    val buffer = ByteArray(8192)
+                                    var read = zip.read(buffer)
+                                    while (read != -1) {
+                                        extractedBytes += read
+                                        if (extractedBytes > maxExtractedBytes) {
+                                            throw IllegalStateException("Local archive exceeds 50 MB extracted image limit")
+                                        }
+                                        out.write(buffer, 0, read)
+                                        read = zip.read(buffer)
+                                    }
+                                }
                                 extractedImages++
                             }
                             zip.closeEntry()
@@ -663,40 +746,12 @@ class AkariRepository(
         val current = prefs.settingsFlow.first().universalRepositories
         val target = current.firstOrNull { it.id == repoId }
             ?: return Result.failure(IllegalStateException("Repository not found"))
-        if (!target.isTrustedAndEnabled()) {
-            return Result.failure(IllegalStateException("Trust and enable this repository before syncing"))
+        val refreshed = ecosystemManager.repositoryManager.refreshRepository(target) { eco ->
+            ecosystemManager.runtimeManager.getOrCreateAdapter(eco)
         }
-        val url = target.manifest.extensionCatalogueUrl ?: target.manifest.indexUrl
-        return if (target.manifest.extensionCatalogueUrl != null) {
-            when (val res = repoClient.fetchCatalogue(url, target.manifest.signingKeyFingerprint)) {
-                is RepoFetchResult.Failure -> Result.failure(IllegalStateException(res.reason))
-                is RepoFetchResult.Success -> {
-                    ecosystemManager.repositoryManager.cacheManifests(repoId, res.data)
-                    updateRepo(repoId) {
-                        it.copy(
-                            trust = if (res.signatureVerified) RepositoryTrust.SIGNATURE_VERIFIED else it.trust,
-                            lastSyncedEpochMillis = System.currentTimeMillis(),
-                            extensions = res.data,
-                        )
-                    }
-                    ecosystemManager.syncRepositoriesSnapshot(prefs.settingsFlow.first().universalRepositories)
-                    Result.success("Synced ${res.data.size} extension manifests")
-                }
-            }
-        } else {
-            when (val res = repoClient.fetchIndex(url, target.manifest.signingKeyFingerprint)) {
-                is RepoFetchResult.Failure -> Result.failure(IllegalStateException(res.reason))
-                is RepoFetchResult.Success -> {
-                    updateRepo(repoId) {
-                        it.copy(
-                            trust = if (res.signatureVerified) RepositoryTrust.SIGNATURE_VERIFIED else it.trust,
-                            lastSyncedEpochMillis = System.currentTimeMillis(),
-                        )
-                    }
-                    ecosystemManager.syncRepositoriesSnapshot(prefs.settingsFlow.first().universalRepositories)
-                    Result.success("Index verified (${res.data.size} entries)")
-                }
-            }
+        return refreshed.map { updated ->
+            updateRepo(repoId) { updated }
+            "Synced ${updated.extensions.size} extension manifest(s)"
         }
     }
 
@@ -705,20 +760,27 @@ class AkariRepository(
         val repo = currentRepos.firstOrNull { it.id == repoId } ?: return
         if (!repo.isTrustedAndEnabled()) return
         val targetExt = repo.extensions.firstOrNull { it.id == extensionId } ?: return
-        if (targetExt.installed) {
-            ecosystemManager.uninstallExtension(targetExt.ecosystem, extensionId)
+        val res = if (targetExt.installed) {
+            ecosystemManager.uninstallExtension(targetExt.ecosystem, extensionId).map { }
         } else {
-            ecosystemManager.installExtension(targetExt, repoId)
+            ecosystemManager.installExtension(targetExt, repoId).map { }
         }
-        updateRepo(repoId) { r ->
-            r.copy(
-                extensions = r.extensions.map { ext ->
-                    if (ext.id == extensionId) ext.copy(installed = !ext.installed) else ext
-                },
-            )
+        if (res.isSuccess) {
+            updateRepo(repoId) { r ->
+                r.copy(
+                    extensions = r.extensions.map { ext ->
+                        if (ext.id == extensionId) ext.copy(installed = !ext.installed) else ext
+                    },
+                )
+            }
         }
-        ecosystemManager.syncRepositoriesSnapshot(prefs.settingsFlow.first().universalRepositories)
     }
+
+    suspend fun enableExtension(ecosystem: ExtensionEcosystem, extensionId: String): Result<InstalledExtensionState> =
+        ecosystemManager.enableExtension(ecosystem, extensionId)
+
+    suspend fun disableExtension(ecosystem: ExtensionEcosystem, extensionId: String): Result<InstalledExtensionState> =
+        ecosystemManager.disableExtension(ecosystem, extensionId)
 
     private suspend fun updateRepo(repoId: String, transform: (UniversalRepository) -> UniversalRepository) {
         val current = prefs.settingsFlow.first().universalRepositories
@@ -726,6 +788,108 @@ class AkariRepository(
             current.map { if (it.id == repoId) transform(it) else it },
         )
         ecosystemManager.syncRepositoriesSnapshot(prefs.settingsFlow.first().universalRepositories)
+    }
+
+    private fun InstalledExtensionState.toEntity(): InstalledExtensionEntity = InstalledExtensionEntity(
+        id = manifest.id,
+        ecosystemStableId = manifest.ecosystem.stableId,
+        repositoryId = repositoryId,
+        name = manifest.name,
+        version = manifest.version,
+        language = manifest.language,
+        contentTypesCsv = manifest.contentTypes.joinToString(",") { it.name },
+        capabilitiesCsv = manifest.capabilities.joinToString(",") { it.name },
+        permissionsCsv = manifest.permissions.joinToString(","),
+        compatibilityLevel = manifest.compatibility.name,
+        enabled = enabled,
+        installedAtEpochMillis = installedAtEpochMillis,
+        updatedAtEpochMillis = updatedAtEpochMillis,
+        sha256Digest = sha256Digest,
+        latestAvailableVersion = latestAvailableVersion,
+        lastError = lastError,
+    )
+
+    private fun InstalledExtensionEntity.toDomainState(): InstalledExtensionState? {
+        val eco = ExtensionEcosystem.fromStableId(ecosystemStableId) ?: return null
+        val cts = contentTypesCsv.split(',').mapNotNull { raw ->
+            runCatching { ExtensionContentType.valueOf(raw.trim()) }.getOrNull()
+        }.toSet()
+        val caps = capabilitiesCsv.split(',').mapNotNull { raw ->
+            runCatching { ExtensionCapability.valueOf(raw.trim()) }.getOrNull()
+        }.toSet()
+        val perms = permissionsCsv.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val compat = runCatching { CompatibilityLevel.valueOf(compatibilityLevel) }.getOrDefault(CompatibilityLevel.BRIDGED)
+        val manifest = UniversalExtensionManifest(
+            id = id,
+            name = name,
+            version = version,
+            ecosystem = eco,
+            contentTypes = cts,
+            capabilities = caps,
+            permissions = perms,
+            language = language,
+            compatibility = compat,
+            installed = true,
+        )
+        return InstalledExtensionState(
+            manifest = manifest,
+            repositoryId = repositoryId,
+            enabled = enabled,
+            installedAtEpochMillis = installedAtEpochMillis,
+            updatedAtEpochMillis = updatedAtEpochMillis,
+            sha256Digest = sha256Digest,
+            latestAvailableVersion = latestAvailableVersion,
+            lastError = lastError,
+        )
+    }
+
+    private fun EcosystemHealthSnapshot.toVerificationEntity(): EcosystemVerificationEntity? {
+        val ev = verificationEvidence ?: return null
+        return EcosystemVerificationEntity(
+            ecosystemStableId = ecosystem.stableId,
+            stageName = stage.name,
+            lastVerificationTime = ev.lastVerificationTime,
+            verificationType = ev.verificationType.name,
+            passedChecksJson = json.encodeToString(ev.passedChecks),
+            failedChecksJson = json.encodeToString(ev.failedChecks),
+            skippedChecksJson = json.encodeToString(ev.skippedChecks),
+            requiredConfigurationJson = json.encodeToString(ev.requiredConfiguration),
+            lastError = lastError ?: ev.lastError,
+            recoveryGuidance = recoveryGuidance,
+            lastLatencyMs = lastLatencyMs,
+            evidenceSummary = ev.evidenceSummary,
+            adapterVersion = ev.adapterVersion,
+            protocolVersion = ev.protocolVersion,
+        )
+    }
+
+    private fun EcosystemVerificationEntity.toPersistedRecord(): PersistedVerificationRecord? {
+        val eco = ExtensionEcosystem.fromStableId(ecosystemStableId) ?: return null
+        val type = runCatching { VerificationType.valueOf(verificationType) }
+            .getOrDefault(VerificationType.RUNTIME_AND_PROTOCOL)
+        val passed = runCatching { json.decodeFromString<List<String>>(passedChecksJson) }.getOrDefault(emptyList())
+        val failed = runCatching { json.decodeFromString<List<String>>(failedChecksJson) }.getOrDefault(emptyList())
+        val skipped = runCatching { json.decodeFromString<List<String>>(skippedChecksJson) }.getOrDefault(emptyList())
+        val reqCfg = runCatching { json.decodeFromString<List<String>>(requiredConfigurationJson) }.getOrDefault(emptyList())
+        return PersistedVerificationRecord(
+            ecosystem = eco,
+            evidence = VerificationEvidence(
+                ecosystemStableId = ecosystemStableId,
+                lastVerificationTime = lastVerificationTime,
+                verificationType = type,
+                passedChecks = passed,
+                failedChecks = failed,
+                skippedChecks = skipped,
+                requiredConfiguration = reqCfg,
+                lastError = lastError,
+                evidenceSummary = evidenceSummary,
+                adapterVersion = adapterVersion,
+                protocolVersion = protocolVersion,
+            ),
+            lastError = lastError,
+            recoveryGuidance = recoveryGuidance,
+            lastLatencyMs = lastLatencyMs,
+        )
     }
 
     // --- Universal Ecosystem Reader & Player Bridges ---

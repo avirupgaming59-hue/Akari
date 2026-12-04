@@ -168,3 +168,44 @@ data class GlossaryEntity(
     val note: String = "",
     val seriesTitle: String = "Global",
 )
+
+@Entity(
+    tableName = "installed_extensions",
+    indices = [Index("ecosystemStableId"), Index("repositoryId")],
+)
+data class InstalledExtensionEntity(
+    @PrimaryKey val id: String,
+    val ecosystemStableId: String,
+    val repositoryId: String,
+    val name: String,
+    val version: String,
+    val language: String,
+    val contentTypesCsv: String,
+    val capabilitiesCsv: String,
+    val permissionsCsv: String,
+    val compatibilityLevel: String,
+    val enabled: Boolean = true,
+    val installedAtEpochMillis: Long,
+    val updatedAtEpochMillis: Long,
+    val sha256Digest: String,
+    val latestAvailableVersion: String? = null,
+    val lastError: String? = null,
+)
+
+@Entity(tableName = "ecosystem_verifications")
+data class EcosystemVerificationEntity(
+    @PrimaryKey val ecosystemStableId: String,
+    val stageName: String,
+    val lastVerificationTime: Long,
+    val verificationType: String,
+    val passedChecksJson: String,
+    val failedChecksJson: String,
+    val skippedChecksJson: String,
+    val requiredConfigurationJson: String,
+    val lastError: String? = null,
+    val recoveryGuidance: String? = null,
+    val lastLatencyMs: Long? = null,
+    val evidenceSummary: String,
+    val adapterVersion: String,
+    val protocolVersion: String,
+)

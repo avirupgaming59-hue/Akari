@@ -353,6 +353,9 @@ private fun AkariRootShell(
                                 },
                                 onOpenGlobalSearch = { navController.navigate(GlobalSearchRoute()) },
                                 onOpenUniversalExtensions = { navController.navigate(UniversalExtensionsRoute) },
+                                onOpenEcosystem = { eco ->
+                                    navController.navigate(EcosystemBrowserRoute(eco.stableId))
+                                },
                             )
                         }
 

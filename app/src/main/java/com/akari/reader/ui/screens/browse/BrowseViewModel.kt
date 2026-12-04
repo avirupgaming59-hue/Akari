@@ -151,8 +151,11 @@ class BrowseViewModel(private val repository: AkariRepository) : ViewModel() {
         viewModelScope.launch {
             ecoFilter.update { it.copy(verifyingAll = true) }
             val results = repository.ecosystemManager.verifyAllEcosystems()
-            val verifiedCount = results.values.count { it.stage == EcosystemCompatibilityStage.FULLY_COMPATIBLE }
-            statusMessage.value = "Verified $verifiedCount/${results.size} ecosystems as Fully Compatible"
+            val verifiedCount = results.values.count { it.stage.isFullyCompatible }
+            val configRequiredCount = results.values.count {
+                it.stage == EcosystemCompatibilityStage.CONFIGURATION_REQUIRED
+            }
+            statusMessage.value = "Verified ${results.size} contracts: $verifiedCount Full Compatible, $configRequiredCount Config Required"
             ecoFilter.update { it.copy(verifyingAll = false) }
         }
     }
@@ -175,6 +178,22 @@ class BrowseViewModel(private val repository: AkariRepository) : ViewModel() {
             repository.ecosystemManager.installExtension(manifest, repositoryId)
                 .onSuccess { statusMessage.value = "Installed ${manifest.name} v${manifest.version}" }
                 .onFailure { statusMessage.value = it.message ?: "Installation failed" }
+        }
+    }
+
+    fun enableEcosystemExtension(ecosystem: ExtensionEcosystem, extensionId: String) {
+        viewModelScope.launch {
+            repository.enableExtension(ecosystem, extensionId)
+                .onSuccess { statusMessage.value = "Enabled ${it.manifest.name}" }
+                .onFailure { statusMessage.value = it.message ?: "Enable failed" }
+        }
+    }
+
+    fun disableEcosystemExtension(ecosystem: ExtensionEcosystem, extensionId: String) {
+        viewModelScope.launch {
+            repository.disableExtension(ecosystem, extensionId)
+                .onSuccess { statusMessage.value = "Disabled ${it.manifest.name}" }
+                .onFailure { statusMessage.value = it.message ?: "Disable failed" }
         }
     }
 

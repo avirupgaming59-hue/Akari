@@ -336,4 +336,5 @@ data class SourceInfo(
     val isLocal: Boolean = false,
     val isPinned: Boolean = false,
     val titleCount: Int = 0,
+    val ecosystemStableId: String? = null,
 )

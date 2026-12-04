@@ -13,8 +13,14 @@ import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.akari.reader.data.local.AkariDatabase
+import com.akari.reader.data.local.ChapterEntity
+import com.akari.reader.data.local.HistoryEntity
+import com.akari.reader.data.local.MangaEntity
+import com.akari.reader.data.model.CompatibilityLevel
+import com.akari.reader.data.model.ExtensionCapability
 import com.akari.reader.data.model.ExtensionContentType
 import com.akari.reader.data.model.ExtensionEcosystem
+import com.akari.reader.data.model.UniversalExtensionManifest
 import com.akari.reader.data.preferences.AkariPreferences
 import com.akari.reader.data.repository.AkariRepository
 import com.akari.reader.ecosystem.EcosystemCatalogExport
@@ -31,6 +37,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -68,17 +75,19 @@ class AkariUniversalEcosystemRobolectricTest {
     }
 
     @Test
-    fun lazyRuntimeInitializationAndFullVerificationAndReaderAnimeBridgesPersistInRoom() = runTest {
+    fun lazyRuntimeInitializationHonestVerificationAndReaderAnimeBridgesPersistInRoom() = runTest {
         val manager = repository.ecosystemManager
 
         // Lazy startup: zero heavy runtimes initialized until explicitly requested
         assertFalse(manager.runtimeManager.isInitialized(ExtensionEcosystem.MIHON))
         assertFalse(manager.runtimeManager.isInitialized(ExtensionEcosystem.STREMIO_ADDON))
 
-        // Verify all 33 ecosystems cleanly
-        val verified = manager.verifyAllEcosystems()
+        // Offline contract verification produces honest CONFIGURATION_REQUIRED / PARTIAL (zero false Full Compatible)
+        val verified = manager.verifyAllEcosystems(verifyLive = false)
         assertEquals(33, verified.size)
-        assertEquals(33, verified.values.count { it.stage == EcosystemCompatibilityStage.FULLY_COMPATIBLE })
+        assertEquals(0, verified.values.count { it.stage.isFullyCompatible })
+        assertEquals(31, verified.values.count { it.stage == EcosystemCompatibilityStage.CONFIGURATION_REQUIRED })
+        assertEquals(2, verified.values.count { it.stage == EcosystemCompatibilityStage.PARTIAL })
         assertTrue(manager.runtimeManager.isInitialized(ExtensionEcosystem.MIHON))
 
         // Disable runtime cleanly cancels & uninitializes
@@ -167,7 +176,94 @@ class AkariUniversalEcosystemRobolectricTest {
     }
 
     @Test
-    fun universalExtensionsScreenRendersAll33AndVerifiesAndFiltersInComposeUi() {
+    fun roomPersistenceSurvivesRestartAndUninstallPreservesLibrary() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dbName = "akari_restart_persist_test.db"
+        context.deleteDatabase(dbName)
+
+        val db1 = Room.databaseBuilder(context, AkariDatabase::class.java, dbName)
+            .addMigrations(AkariDatabase.MIGRATION_1_2)
+            .allowMainThreadQueries()
+            .build()
+        val repo1 = AkariRepository(context = context, db = db1, prefs = prefs)
+        repo1.awaitInitialized()
+
+        // Install extension, disable it, verify contract, and add user library data
+        val manifest = UniversalExtensionManifest(
+            id = "pkg.mihon.persist",
+            name = "Persist Demo",
+            version = "1.0.0",
+            ecosystem = ExtensionEcosystem.MIHON,
+            contentTypes = setOf(ExtensionContentType.MANGA),
+            capabilities = setOf(ExtensionCapability.CATALOGUE, ExtensionCapability.SEARCH),
+            permissions = setOf("network.https"),
+            compatibility = CompatibilityLevel.BRIDGED,
+        )
+        repo1.ecosystemManager.installExtension(manifest, "repo-persist").getOrThrow()
+        repo1.disableExtension(ExtensionEcosystem.MIHON, manifest.id).getOrThrow()
+        repo1.ecosystemManager.verifyEcosystemContract(ExtensionEcosystem.MIHON, verifyLive = false).getOrThrow()
+
+        val libraryMangaId = db1.mangaDao().insert(
+            MangaEntity(
+                sourceId = 2000L + ExtensionEcosystem.MIHON.ordinal,
+                sourceName = "Mihon",
+                url = "https://example.org/persist/series",
+                title = "Saved Library Series",
+                inLibrary = true,
+            ),
+        )
+        val libraryChapterId = db1.chapterDao().insert(
+            ChapterEntity(
+                mangaId = libraryMangaId,
+                url = "https://example.org/persist/ch1",
+                name = "Chapter 1",
+                chapterNumber = 1f,
+                read = true,
+            ),
+        )
+        db1.historyDao().upsert(
+            HistoryEntity(
+                mangaId = libraryMangaId,
+                chapterId = libraryChapterId,
+                readAt = 123_456L,
+                readDurationMs = 5_000L,
+            ),
+        )
+
+        repo1.ecosystemManager.runtimeManager.disposeAll()
+        db1.close()
+
+        // Simulate app restart with fresh DB & repository instance
+        val db2 = Room.databaseBuilder(context, AkariDatabase::class.java, dbName)
+            .addMigrations(AkariDatabase.MIGRATION_1_2)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo2 = AkariRepository(context = context, db = db2, prefs = prefs)
+            repo2.awaitInitialized()
+
+            val restored = repo2.ecosystemManager.installer.getInstalled(manifest.id)
+            assertNotNull("Installed extension must survive restart", restored)
+            assertFalse("Disabled state must survive restart", restored!!.enabled)
+            assertEquals("1.0.0", restored.manifest.version)
+
+            val restoredSnap = repo2.ecosystemManager.healthMonitor.snapshotsFlow.value[ExtensionEcosystem.MIHON]
+            assertNotNull("Verification evidence must survive restart", restoredSnap?.verificationEvidence)
+            assertEquals(EcosystemCompatibilityStage.CONFIGURATION_REQUIRED, restoredSnap?.stage)
+
+            // Uninstalling extension must NOT delete user library, chapters, or history
+            assertTrue(repo2.ecosystemManager.uninstallExtension(ExtensionEcosystem.MIHON, manifest.id).isSuccess)
+            assertNotNull(db2.mangaDao().getById(libraryMangaId))
+            assertNotNull(db2.chapterDao().getById(libraryChapterId))
+            assertTrue(db2.historyDao().getAll().any { it.chapterId == libraryChapterId })
+        } finally {
+            db2.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun universalExtensionsScreenRendersAll33AndVerifiesHonestlyInComposeUi() {
         val viewModel = BrowseViewModel(repository)
 
         composeRule.setContent {
@@ -183,19 +279,25 @@ class AkariUniversalEcosystemRobolectricTest {
             composeRule.onAllNodesWithTag("verify_all_ecosystems_button").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Summary initially shows 0 / 33 Verified Fully Compatible
         composeRule.onNodeWithTag("ecosystem_summary_counter").assertIsDisplayed()
-        composeRule.onNodeWithText("0 / 33 Verified Fully Compatible").assertIsDisplayed()
+        composeRule.onNodeWithText("0 / 33 Full Compatible").assertIsDisplayed()
 
-        // Verify All 33 button triggers real verification of all 33 contracts
+        // Trigger verification across all 33 contracts; unconfigured ecosystems must stay honest
         composeRule.onNodeWithTag("verify_all_ecosystems_button").performClick()
-        composeRule.waitUntil(timeoutMillis = 15_000) {
+        composeRule.waitUntil(timeoutMillis = 20_000) {
             ShadowLooper.idleMainLooper()
-            composeRule.onAllNodesWithText("33 / 33 Verified Fully Compatible").fetchSemanticsNodes().isNotEmpty()
+            !viewModel.uiState.value.isVerifyingAll &&
+                viewModel.uiState.value.ecosystems.all { it.health.verificationEvidence != null }
         }
-        composeRule.onNodeWithText("33 / 33 Verified Fully Compatible").assertIsDisplayed()
+        val fullCount = viewModel.uiState.value.ecosystems.count { it.isVerifiedFullyCompatible }
+        assertTrue("Only official public MangaDex API may auto-verify without config (got $fullCount)", fullCount <= 1)
+        assertEquals(
+            EcosystemCompatibilityStage.CONFIGURATION_REQUIRED,
+            viewModel.uiState.value.ecosystems.first { it.descriptor.ecosystem == ExtensionEcosystem.KOMGA }.stage,
+        )
+        composeRule.onNodeWithText("$fullCount / 33 Full Compatible").assertIsDisplayed()
 
-        // Search filter locates Komga cleanly
+        // Search filter locates Komga cleanly and displays Config Required status
         composeRule.onNodeWithTag("ecosystem_search_input").performTextInput("Komga")
         composeRule.waitUntil(timeoutMillis = 5_000) {
             ShadowLooper.idleMainLooper()
@@ -209,6 +311,7 @@ class AkariUniversalEcosystemRobolectricTest {
     fun bundledCatalogAssetJsonMatchesAll33RegistryDescriptors() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val raw = context.assets.open("third-party-extension-ecosystems.json").bufferedReader().use { it.readText() }
+        assertFalse(raw.contains("akari.local", ignoreCase = true))
         val parsed = EcosystemProtocolParsers.json.decodeFromString<EcosystemCatalogExport>(raw)
         val registryDescriptors = EcosystemRegistry().allDescriptors
         assertEquals(33, parsed.totalCount)

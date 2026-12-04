@@ -70,6 +70,27 @@ class UniversalRepositoryClient(
         }
     }
 
+    suspend fun fetchRawDocument(
+        documentUrl: String,
+        expectedFingerprint: String? = null,
+    ): RepoFetchResult<ByteArray> = withContext(Dispatchers.IO) {
+        fetchBoundedDocument(documentUrl, expectedFingerprint)
+    }
+
+    private fun isBlockedSsrfHost(rawHost: String): Boolean {
+        val clean = rawHost.lowercase().removePrefix("[").removeSuffix("]")
+        val parts = clean.split('.')
+        val isIpv4 = parts.size == 4 && parts.all { it.toIntOrNull() in 0..255 }
+        val o0 = if (isIpv4) parts[0].toInt() else -1
+        val o1 = if (isIpv4) parts[1].toInt() else -1
+        return clean == "0.0.0.0" ||
+            clean == "::" ||
+            clean == "0:0:0:0:0:0:0:0" ||
+            (isIpv4 && (o0 == 0 || (o0 == 169 && o1 == 254))) ||
+            clean.startsWith("fe80:") ||
+            clean.startsWith("fe80")
+    }
+
     private fun fetchBoundedDocument(
         url: String,
         expectedFingerprint: String?,
@@ -78,6 +99,9 @@ class UniversalRepositoryClient(
             ?: return RepoFetchResult.Failure("Repository URL is malformed")
         if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() || uri.userInfo != null) {
             return RepoFetchResult.Failure("Only valid HTTPS repository URLs are allowed")
+        }
+        if (isBlockedSsrfHost(uri.host)) {
+            return RepoFetchResult.Failure("Blocked link-local or unspecified repository host")
         }
 
         val visited = mutableSetOf<String>()

@@ -1,34 +1,40 @@
 package com.akari.reader.ecosystem.adapters
 
+import java.util.Base64
 import com.akari.reader.data.model.ExtensionCapability
 import com.akari.reader.data.model.ExtensionContentType
 import com.akari.reader.data.model.UniversalExtensionManifest
+import com.akari.reader.data.model.UniversalRepository
 import com.akari.reader.ecosystem.AkariUniversalEcosystemContract
 import com.akari.reader.ecosystem.AuthSession
 import com.akari.reader.ecosystem.CapabilitySupportState
 import com.akari.reader.ecosystem.EcosystemCompatibilityResolver
+import com.akari.reader.ecosystem.EcosystemCompatibilityStage
 import com.akari.reader.ecosystem.EcosystemContentUnit
 import com.akari.reader.ecosystem.EcosystemCredentials
+import com.akari.reader.ecosystem.EcosystemHealthSnapshot
 import com.akari.reader.ecosystem.EcosystemHttpClient
 import com.akari.reader.ecosystem.EcosystemMediaDetails
 import com.akari.reader.ecosystem.EcosystemMediaItem
 import com.akari.reader.ecosystem.EcosystemNovelChapter
 import com.akari.reader.ecosystem.EcosystemPage
+import com.akari.reader.ecosystem.EcosystemProtocolParsers
 import com.akari.reader.ecosystem.EcosystemRuntimeConfig
 import com.akari.reader.ecosystem.EcosystemSource
 import com.akari.reader.ecosystem.EcosystemVideoStream
 import com.akari.reader.ecosystem.InstalledExtensionState
 import com.akari.reader.ecosystem.UpdateCheckResult
+import com.akari.reader.ecosystem.VerificationEvidence
 import com.akari.reader.ecosystem.compareSemver
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Shared contract foundation providing lifecycle, strict content-type capability gating,
- * cancellation, and update comparison while delegating format & protocol logic to each adapter.
+ * Shared contract foundation providing lifecycle, enable/disable, strict content-type capability gating,
+ * cancellation, health projection, and update comparison while delegating format & protocol logic to each adapter.
  */
 abstract class BaseEcosystemAdapter(
     protected val http: EcosystemHttpClient,
-    resolver: EcosystemCompatibilityResolver = EcosystemCompatibilityResolver(),
+    protected val resolver: EcosystemCompatibilityResolver = EcosystemCompatibilityResolver(),
 ) : AkariUniversalEcosystemContract {
 
     protected val installedExtensions = ConcurrentHashMap<String, InstalledExtensionState>()
@@ -62,11 +68,17 @@ abstract class BaseEcosystemAdapter(
         }
         val unsupported = manifest.contentTypes - descriptor.supportedContentTypes
         if (unsupported.isNotEmpty() && manifest.contentTypes.isNotEmpty()) {
-            // Allow subset or intersecting types; reject completely disjoint types
             if (manifest.contentTypes.intersect(descriptor.supportedContentTypes).isEmpty()) {
                 add("Extension content types $unsupported are not supported by ${descriptor.displayName}")
             }
         }
+    }
+
+    override suspend fun enumerateRepositories(
+        config: EcosystemRuntimeConfig,
+        registeredRepos: List<UniversalRepository>,
+    ): Result<List<UniversalRepository>> = runCatching {
+        registeredRepos.filter { descriptor.ecosystem in it.manifest.ecosystems }
     }
 
     override suspend fun installExtension(
@@ -83,6 +95,22 @@ abstract class BaseEcosystemAdapter(
         )
         installedExtensions[manifest.id] = state
         state
+    }
+
+    override suspend fun enableExtension(extensionId: String): Result<InstalledExtensionState> = runCatching {
+        val current = installedExtensions[extensionId]
+            ?: error("Extension '$extensionId' is not installed in ${descriptor.displayName}")
+        val updated = current.copy(enabled = true, updatedAtEpochMillis = System.currentTimeMillis())
+        installedExtensions[extensionId] = updated
+        updated
+    }
+
+    override suspend fun disableExtension(extensionId: String): Result<InstalledExtensionState> = runCatching {
+        val current = installedExtensions[extensionId]
+            ?: error("Extension '$extensionId' is not installed in ${descriptor.displayName}")
+        val updated = current.copy(enabled = false, updatedAtEpochMillis = System.currentTimeMillis())
+        installedExtensions[extensionId] = updated
+        updated
     }
 
     override fun checkForUpdate(
@@ -141,7 +169,7 @@ abstract class BaseEcosystemAdapter(
         }
         if (unit.url.startsWith("http", ignoreCase = true)) {
             return http.getString(descriptor.ecosystem, unit.url, config).mapCatching { body ->
-                val imgs = com.akari.reader.ecosystem.EcosystemProtocolParsers.extractHtmlImageUrls(body, unit.url)
+                val imgs = EcosystemProtocolParsers.extractHtmlImageUrls(body, unit.url)
                 require(imgs.isNotEmpty()) { "No page images found at ${unit.url}" }
                 imgs.mapIndexed { idx, url -> EcosystemPage(idx, url) }
             }
@@ -159,7 +187,7 @@ abstract class BaseEcosystemAdapter(
         if (unit.url.startsWith("http", ignoreCase = true)) {
             return http.getString(descriptor.ecosystem, unit.url, config).mapCatching { body ->
                 val text = if (body.trimStart().startsWith("<")) {
-                    com.akari.reader.ecosystem.EcosystemProtocolParsers.extractHtmlParagraphs(body)
+                    EcosystemProtocolParsers.extractHtmlParagraphs(body)
                 } else {
                     body.trim()
                 }
@@ -181,17 +209,49 @@ abstract class BaseEcosystemAdapter(
         return Result.failure(IllegalStateException("Configure a live ${descriptor.displayName} stream endpoint"))
     }
 
-    override suspend fun authenticate(credentials: EcosystemCredentials): Result<AuthSession> {
-        if (credentials.baseUrl.isNotBlank()) {
-            val valid = http.validateEndpointUrl(credentials.baseUrl, allowLocalLanHttp = true)
-            if (valid.isFailure) return Result.failure(valid.exceptionOrNull()!!)
-        }
-        return Result.success(
-            AuthSession(
-                authenticated = true,
-                sessionLabel = "${descriptor.displayName} session verified",
-            ),
+    override suspend fun authenticate(credentials: EcosystemCredentials): Result<AuthSession> = runCatching {
+        val clean = credentials.baseUrl.trimEnd('/')
+        require(clean.isNotBlank()) { "Server or bridge URL is required for ${descriptor.displayName} authentication" }
+        http.validateEndpointUrl(clean, credentials.allowLocalLanHttp).getOrThrow()
+        AuthSession(
+            authenticated = true,
+            sessionLabel = "${descriptor.displayName} endpoint validated",
         )
+    }
+
+    override fun getHealth(
+        config: EcosystemRuntimeConfig,
+        initialized: Boolean,
+        catalogCount: Int,
+        updateCount: Int,
+        lastEvidence: VerificationEvidence?,
+        lastLatencyMs: Long?,
+        lastError: String?,
+        recoveryGuidance: String?,
+    ): EcosystemHealthSnapshot {
+        val installed = installedExtensions.values.toList()
+        val isConfigured = if (descriptor.requiresUserConfiguration) config.hasConfiguredEndpoint else true
+        val isConnected = lastEvidence != null &&
+            lastEvidence.failedChecks.isEmpty() &&
+            lastError == null &&
+            lastEvidence.passedChecks.any { it.startsWith("LIVE_INTEGRATION:") }
+        val draft = EcosystemHealthSnapshot(
+            ecosystem = descriptor.ecosystem,
+            stage = EcosystemCompatibilityStage.REGISTERED_ONLY,
+            initialized = initialized,
+            configured = isConfigured,
+            connected = isConnected,
+            installedCount = installed.size,
+            enabledCount = installed.count { it.enabled },
+            catalogCount = catalogCount,
+            updateCount = updateCount,
+            lastVerifiedEpochMillis = lastEvidence?.lastVerificationTime,
+            lastLatencyMs = lastLatencyMs,
+            lastError = lastError,
+            recoveryGuidance = recoveryGuidance,
+            verificationEvidence = lastEvidence,
+        )
+        return draft.copy(stage = resolver.resolveStage(this, config, draft))
     }
 
     override fun cancelActiveRequests() {
@@ -201,6 +261,54 @@ abstract class BaseEcosystemAdapter(
     override fun dispose() {
         cancelActiveRequests()
         initialized = false
+    }
+
+    protected fun basicAuthHeader(username: String, password: String): Map<String, String> {
+        if (username.isBlank() && password.isBlank()) return emptyMap()
+        val encoded = Base64.getEncoder().encodeToString("$username:$password".toByteArray())
+        return mapOf("Authorization" to "Basic $encoded")
+    }
+
+    protected suspend fun probeBridgeOrIndexSources(
+        config: EcosystemRuntimeConfig,
+        defaultId: String,
+        defaultName: String,
+        searchProbeSuffix: String = "/search?q=a",
+    ): List<EcosystemSource> {
+        if (config.repositoryIndexUrl.isNotBlank()) {
+            val raw = http.getString(descriptor.ecosystem, config.repositoryIndexUrl.trim(), config).getOrThrow()
+            val parsed = validateRepositoryIndex(raw).getOrThrow()
+            if (parsed.isNotEmpty()) {
+                return parsed.map { ext ->
+                    EcosystemSource(
+                        id = ext.id,
+                        ecosystem = descriptor.ecosystem,
+                        name = ext.name,
+                        language = ext.language,
+                        baseUrl = config.baseUrl,
+                        contentTypes = ext.contentTypes,
+                        requiresServerConfig = config.baseUrl.isBlank(),
+                    )
+                }
+            }
+        }
+        if (config.baseUrl.isNotBlank()) {
+            val clean = config.baseUrl.trimEnd('/')
+            http.getString(descriptor.ecosystem, "$clean$searchProbeSuffix", config).getOrThrow()
+        }
+        val installed = installedAsSources()
+        if (installed.isNotEmpty()) return installed
+        return listOf(
+            EcosystemSource(
+                id = defaultId,
+                ecosystem = descriptor.ecosystem,
+                name = defaultName,
+                language = config.languageFilter,
+                baseUrl = config.baseUrl,
+                contentTypes = descriptor.supportedContentTypes,
+                requiresServerConfig = config.baseUrl.isBlank(),
+            ),
+        )
     }
 
     protected fun installedAsSources(): List<EcosystemSource> {

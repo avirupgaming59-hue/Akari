@@ -187,17 +187,39 @@ object EcosystemProtocolParsers {
         }
     }
 
+    private const val MAX_AIX_PACKAGE_BYTES = 16 * 1024 * 1024
+    private const val MAX_MANIFEST_ENTRY_BYTES = 2 * 1024 * 1024
+    private const val MAX_ZIP_ENTRIES = 256
+
     /**
      * Safely inspects an Aidoku .aix ZIP package to extract its JSON source manifest
-     * without loading or executing WASM bytecode.
+     * without loading or executing WASM bytecode, blocking ZIP slip traversal and zip bombs.
      */
     fun inspectAidokuAixPackage(bytes: ByteArray): Result<UniversalExtensionManifest> = runCatching {
+        require(bytes.size <= MAX_AIX_PACKAGE_BYTES) { "Archive exceeds 16 MB safety limit" }
         var sourceJson: String? = null
+        var entryCount = 0
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
-                if (!entry.isDirectory && entry.name.endsWith("source.json", ignoreCase = true)) {
-                    sourceJson = zip.bufferedReader().readText()
+                entryCount++
+                require(entryCount <= MAX_ZIP_ENTRIES) { "Archive exceeds maximum ZIP entry limit ($MAX_ZIP_ENTRIES)" }
+                val name = entry.name
+                if (name.contains("..") || name.startsWith("/") || name.startsWith("\\")) {
+                    throw SecurityException("Blocked unsafe ZIP path traversal entry: $name")
+                }
+                if (!entry.isDirectory && name.endsWith("source.json", ignoreCase = true)) {
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(4096)
+                    var total = 0
+                    while (true) {
+                        val read = zip.read(buf)
+                        if (read < 0) break
+                        total += read
+                        require(total <= MAX_MANIFEST_ENTRY_BYTES) { "Manifest entry exceeds 2 MB safety limit" }
+                        out.write(buf, 0, read)
+                    }
+                    sourceJson = out.toByteArray().decodeToString()
                     break
                 }
                 zip.closeEntry()

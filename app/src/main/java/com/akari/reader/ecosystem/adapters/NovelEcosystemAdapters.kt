@@ -5,8 +5,10 @@ import com.akari.reader.data.model.ExtensionCapability
 import com.akari.reader.data.model.ExtensionContentType
 import com.akari.reader.data.model.ExtensionEcosystem
 import com.akari.reader.data.model.UniversalExtensionManifest
+import com.akari.reader.ecosystem.AuthSession
 import com.akari.reader.ecosystem.EcosystemAuthMode
 import com.akari.reader.ecosystem.EcosystemContentUnit
+import com.akari.reader.ecosystem.EcosystemCredentials
 import com.akari.reader.ecosystem.EcosystemDescriptor
 import com.akari.reader.ecosystem.EcosystemHttpClient
 import com.akari.reader.ecosystem.EcosystemMediaDetails
@@ -24,8 +26,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.net.URLEncoder
 
 /**
- * Shared foundation for Light Novel & Book protocol ecosystems.
- * Routes all chapters cleanly into Akari's Novel Reader (never Manga page rendering).
+ * Group C: Light Novel & Publication Ecosystems
+ * (LNReader, IReader, Shosetsu, QuickNovel, Ranobe, OPDS, Calibre Content Server).
  */
 abstract class BaseNovelEcosystemAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
 
@@ -40,43 +42,24 @@ abstract class BaseNovelEcosystemAdapter(http: EcosystemHttpClient) : BaseEcosys
     )
 
     override suspend fun enumerateSources(config: EcosystemRuntimeConfig): Result<List<EcosystemSource>> = runCatching {
-        val installed = installedAsSources()
-        if (installed.isNotEmpty()) return@runCatching installed
-        if (config.repositoryIndexUrl.isNotBlank()) {
-            val raw = http.getString(descriptor.ecosystem, config.repositoryIndexUrl, config).getOrThrow()
-            val parsed = validateRepositoryIndex(raw).getOrThrow()
-            if (parsed.isNotEmpty()) {
-                return@runCatching parsed.map { ext ->
-                    EcosystemSource(
-                        id = ext.id,
-                        ecosystem = descriptor.ecosystem,
-                        name = ext.name,
-                        language = ext.language,
-                        baseUrl = config.baseUrl,
-                        contentTypes = ext.contentTypes,
-                        requiresServerConfig = config.baseUrl.isBlank(),
-                    )
-                }
-            }
-        }
-        listOf(
-            EcosystemSource(
-                id = "${descriptor.stableId}.default",
-                ecosystem = descriptor.ecosystem,
-                name = "${descriptor.displayName} Bridge",
-                language = config.languageFilter,
-                baseUrl = config.baseUrl,
-                contentTypes = descriptor.supportedContentTypes,
-                requiresServerConfig = config.baseUrl.isBlank(),
-            ),
+        probeBridgeOrIndexSources(
+            config = config,
+            defaultId = "${descriptor.stableId}.default",
+            defaultName = "${descriptor.displayName} Bridge",
+            searchProbeSuffix = "/search?q=a",
         )
     }
 
-    override suspend fun search(sourceId: String, query: String, config: EcosystemRuntimeConfig): Result<List<EcosystemMediaItem>> = runCatching {
+    override suspend fun search(
+        sourceId: String,
+        query: String,
+        config: EcosystemRuntimeConfig,
+        page: Int,
+    ): Result<List<EcosystemMediaItem>> = runCatching {
         val clean = config.baseUrl.trimEnd('/')
         require(clean.isNotBlank()) { "Configure ${descriptor.displayName} HTTPS endpoint URL to search novels" }
         val enc = URLEncoder.encode(query, "UTF-8")
-        val raw = http.getString(descriptor.ecosystem, "$clean/search?q=$enc", config).getOrThrow()
+        val raw = http.getString(descriptor.ecosystem, "$clean/search?q=$enc&page=${page.coerceAtLeast(1)}", config).getOrThrow()
         val arr = EcosystemProtocolParsers.json.parseToJsonElement(raw).let {
             if (it is JsonArray) it else it.jsonObject["novels"]?.jsonArray ?: it.jsonObject["results"]?.jsonArray ?: JsonArray(emptyList())
         }
@@ -131,7 +114,8 @@ class LnReaderAdapter(http: EcosystemHttpClient) : BaseNovelEcosystemAdapter(htt
         ecosystem = ExtensionEcosystem.LNREADER,
         stableId = "lnreader",
         displayName = "LNReader",
-        adapterVersion = "2.0.0",
+        adapterVersion = "2.1.0",
+        protocolVersion = "plugins.min.json-v2",
         originalPlatform = "Android / React Native (TypeScript/JS)",
         packageFormat = "plugins.min.json + HTML novel chapter bridge",
         runtimeType = EcosystemRuntimeType.DESCRIPTOR_SCRAPER_ENGINE,
@@ -144,7 +128,8 @@ class LnReaderAdapter(http: EcosystemHttpClient) : BaseNovelEcosystemAdapter(htt
         licenseId = "GPL-3.0 (Clean-room plugins.min.json & HTML text parser — zero JS bundle copy)",
         redistributionNotes = "Reads plugins.min.json metadata only; extracts clean novel paragraphs into Akari Novel Reader.",
         executionBoundaryNote = "Reference Novel ecosystem: safe HTTPS HTML paragraph parser into Akari Novel Reader",
-        defaultRepoIndexUrl = "https://extensions.akari.local/lnreader/plugins.min.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("LNReader HTTPS Bridge URL or plugins.min.json URL"),
         isReferenceImplementation = true,
     )
 
@@ -158,7 +143,8 @@ class IReaderAdapter(http: EcosystemHttpClient) : BaseNovelEcosystemAdapter(http
         ecosystem = ExtensionEcosystem.IREADER,
         stableId = "ireader",
         displayName = "IReader",
-        adapterVersion = "1.4.0",
+        adapterVersion = "1.5.0",
+        protocolVersion = "index.min.json",
         originalPlatform = "Android / Kotlin Multiplatform",
         packageFormat = "IReader index.min.json + HTML/JSON novel source",
         runtimeType = EcosystemRuntimeType.MIHON_INDEX_AND_BRIDGE,
@@ -171,7 +157,8 @@ class IReaderAdapter(http: EcosystemHttpClient) : BaseNovelEcosystemAdapter(http
         licenseId = "Apache-2.0",
         redistributionNotes = "Apache-2.0 upstream; manifest-only installation without foreign DEX loading.",
         executionBoundaryNote = "Bridges IReader novel catalog schemas directly into Akari Novel Reader",
-        defaultRepoIndexUrl = "https://extensions.akari.local/ireader/index.min.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("IReader HTTPS Bridge URL or Repository Index URL"),
     )
 
     override fun validateRepositoryIndex(rawPayload: String): Result<List<UniversalExtensionManifest>> = runCatching {
@@ -189,7 +176,8 @@ class ShosetsuAdapter(http: EcosystemHttpClient) : BaseNovelEcosystemAdapter(htt
         ecosystem = ExtensionEcosystem.SHOSETSU,
         stableId = "shosetsu",
         displayName = "Shosetsu",
-        adapterVersion = "1.3.0",
+        adapterVersion = "1.4.0",
+        protocolVersion = "scripts-index-v1",
         originalPlatform = "Android (Kotlin + Lua extensions)",
         packageFormat = "Shosetsu index.json (scripts array)",
         runtimeType = EcosystemRuntimeType.DESCRIPTOR_SCRAPER_ENGINE,
@@ -202,7 +190,8 @@ class ShosetsuAdapter(http: EcosystemHttpClient) : BaseNovelEcosystemAdapter(htt
         licenseId = "GPL-3.0 (Clean-room index.json schema parser)",
         redistributionNotes = "Parses Shosetsu index.json scripts schema safely; never runs unverified native Lua FFI.",
         executionBoundaryNote = "Parses Shosetsu index.json scripts metadata and resolves novel chapters via HTTPS bridge",
-        defaultRepoIndexUrl = "https://extensions.akari.local/shosetsu/index.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("Shosetsu HTTPS Bridge URL or scripts index.json URL"),
     )
 
     override fun validateRepositoryIndex(rawPayload: String): Result<List<UniversalExtensionManifest>> = runCatching {
@@ -215,7 +204,8 @@ class QuickNovelAdapter(http: EcosystemHttpClient) : BaseNovelEcosystemAdapter(h
         ecosystem = ExtensionEcosystem.QUICKNOVEL,
         stableId = "quicknovel",
         displayName = "QuickNovel",
-        adapterVersion = "1.2.0",
+        adapterVersion = "1.3.0",
+        protocolVersion = "provider-v1",
         originalPlatform = "Android (Kotlin)",
         packageFormat = "QuickNovel provider descriptor JSON",
         runtimeType = EcosystemRuntimeType.DESCRIPTOR_SCRAPER_ENGINE,
@@ -228,7 +218,8 @@ class QuickNovelAdapter(http: EcosystemHttpClient) : BaseNovelEcosystemAdapter(h
         licenseId = "GPL-3.0 (Clean-room HTTP text parser)",
         redistributionNotes = "Clean-room HTTP provider descriptor; outputs directly into Akari Novel Reader.",
         executionBoundaryNote = "Safe HTTPS HTML/JSON novel extraction without bundled third-party code",
-        defaultRepoIndexUrl = "https://extensions.akari.local/quicknovel/providers.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("QuickNovel HTTPS Bridge URL"),
     )
 
     override fun validateRepositoryIndex(rawPayload: String): Result<List<UniversalExtensionManifest>> = runCatching {
@@ -246,7 +237,8 @@ class RanobeAdapter(http: EcosystemHttpClient) : BaseNovelEcosystemAdapter(http)
         ecosystem = ExtensionEcosystem.RANOBE,
         stableId = "ranobe",
         displayName = "Ranobe",
-        adapterVersion = "1.2.0",
+        adapterVersion = "1.3.0",
+        protocolVersion = "sources-v1",
         originalPlatform = "Android (Java / Kotlin)",
         packageFormat = "Ranobe JSON source registry",
         runtimeType = EcosystemRuntimeType.DESCRIPTOR_SCRAPER_ENGINE,
@@ -259,7 +251,8 @@ class RanobeAdapter(http: EcosystemHttpClient) : BaseNovelEcosystemAdapter(http)
         licenseId = "Apache-2.0 / MIT",
         redistributionNotes = "Descriptor-only catalog sync; clean HTML-to-Novel paragraph rendering.",
         executionBoundaryNote = "Safe HTTPS JSON/HTML bridge into Akari Novel Reader",
-        defaultRepoIndexUrl = "https://extensions.akari.local/ranobe/sources.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("Ranobe HTTPS Bridge URL"),
     )
 
     override fun validateRepositoryIndex(rawPayload: String): Result<List<UniversalExtensionManifest>> = runCatching {
@@ -277,7 +270,8 @@ class OpdsAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         ecosystem = ExtensionEcosystem.OPDS,
         stableId = "opds",
         displayName = "OPDS Catalog",
-        adapterVersion = "1.5.0",
+        adapterVersion = "1.6.0",
+        protocolVersion = "OPDS 1.2 / 2.0",
         originalPlatform = "Open Publication Standard (Web / Cross-platform)",
         packageFormat = "OPDS 1.2 Atom XML & OPDS 2.0 JSON",
         runtimeType = EcosystemRuntimeType.OPDS_ATOM_PARSER,
@@ -293,9 +287,10 @@ class OpdsAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         authMode = EcosystemAuthMode.OPTIONAL_TOKEN,
         compatibilityLevel = CompatibilityLevel.REMOTE,
         licenseId = "Open Standard (OPDS 1.2 / 2.0)",
-        redistributionNotes = "Zero proprietary extensions; native XmlPullParser & JSON OPDS client.",
-        executionBoundaryNote = "Native Android XmlPullParser OPDS 1.2/2.0 client",
-        defaultRepoIndexUrl = "https://extensions.akari.local/opds/index.json",
+        redistributionNotes = "Zero proprietary extensions; native XML & JSON OPDS client.",
+        executionBoundaryNote = "Native Android XML/JSON OPDS 1.2/2.0 client",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("OPDS 1.2 / 2.0 Catalog Feed URL"),
     )
 
     override val declaredCapabilities: Set<ExtensionCapability> = setOf(
@@ -334,6 +329,16 @@ class OpdsAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
     }
 
     override suspend fun enumerateSources(config: EcosystemRuntimeConfig): Result<List<EcosystemSource>> = runCatching {
+        val clean = config.baseUrl.trim()
+        if (clean.isNotBlank()) {
+            val headers = if (config.username.isNotBlank() && config.apiToken.isNotBlank()) {
+                basicAuthHeader(config.username, config.apiToken)
+            } else emptyMap()
+            val raw = http.getString(ExtensionEcosystem.OPDS, clean, config, headers).getOrThrow()
+            if (raw.trimStart().startsWith("<")) {
+                EcosystemProtocolParsers.parseOpdsAtomFeed(raw, ExtensionEcosystem.OPDS, "opds.catalog")
+            }
+        }
         listOf(
             EcosystemSource(
                 id = "opds.catalog",
@@ -347,11 +352,19 @@ class OpdsAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         )
     }
 
-    override suspend fun search(sourceId: String, query: String, config: EcosystemRuntimeConfig): Result<List<EcosystemMediaItem>> = runCatching {
+    override suspend fun search(
+        sourceId: String,
+        query: String,
+        config: EcosystemRuntimeConfig,
+        page: Int,
+    ): Result<List<EcosystemMediaItem>> = runCatching {
         val clean = config.baseUrl.trimEnd('/')
         require(clean.isNotBlank()) { "Configure an OPDS HTTPS catalog URL to browse and search" }
-        val url = if (query.isBlank()) clean else "$clean?q=${URLEncoder.encode(query, "UTF-8")}"
-        val xml = http.getString(ExtensionEcosystem.OPDS, url, config).getOrThrow()
+        val url = if (query.isBlank()) clean else "$clean?q=${URLEncoder.encode(query, "UTF-8")}&page=${page.coerceAtLeast(1)}"
+        val headers = if (config.username.isNotBlank() && config.apiToken.isNotBlank()) {
+            basicAuthHeader(config.username, config.apiToken)
+        } else emptyMap()
+        val xml = http.getString(ExtensionEcosystem.OPDS, url, config, headers).getOrThrow()
         EcosystemProtocolParsers.parseOpdsAtomFeed(xml, ExtensionEcosystem.OPDS, sourceId)
     }
 
@@ -379,7 +392,8 @@ class CalibreAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         ecosystem = ExtensionEcosystem.CALIBRE,
         stableId = "calibre",
         displayName = "Calibre Content Server",
-        adapterVersion = "1.3.0",
+        adapterVersion = "1.4.0",
+        protocolVersion = "OPDS + /ajax",
         originalPlatform = "Self-hosted Desktop / Server (Python)",
         packageFormat = "Calibre OPDS XML + /ajax/search JSON API",
         runtimeType = EcosystemRuntimeType.OPDS_ATOM_PARSER,
@@ -397,7 +411,8 @@ class CalibreAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         licenseId = "GPL-3.0 (Standard OPDS/HTTP client — zero Calibre code linked)",
         redistributionNotes = "Pure HTTP/OPDS client communicating with user's Calibre Content Server.",
         executionBoundaryNote = "Live OPDS/JSON client with Basic/Token authentication",
-        defaultRepoIndexUrl = "https://extensions.akari.local/calibre/index.json",
+        requiresUserConfiguration = true,
+        requiredConfiguration = listOf("Calibre Server HTTPS/LAN URL", "Optional Username & Password"),
     )
 
     override val declaredCapabilities: Set<ExtensionCapability> = setOf(
@@ -420,7 +435,19 @@ class CalibreAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         )
     }
 
+    private fun calibreHeaders(config: EcosystemRuntimeConfig): Map<String, String> =
+        if (config.username.isNotBlank() && config.apiToken.isNotBlank()) {
+            basicAuthHeader(config.username, config.apiToken)
+        } else {
+            emptyMap()
+        }
+
     override suspend fun enumerateSources(config: EcosystemRuntimeConfig): Result<List<EcosystemSource>> = runCatching {
+        if (config.baseUrl.isNotBlank()) {
+            val clean = config.baseUrl.trimEnd('/')
+            val raw = http.getString(ExtensionEcosystem.CALIBRE, "$clean/opds", config, calibreHeaders(config)).getOrThrow()
+            EcosystemProtocolParsers.parseOpdsAtomFeed(raw, ExtensionEcosystem.CALIBRE, "calibre.server")
+        }
         listOf(
             EcosystemSource(
                 id = "calibre.server",
@@ -434,11 +461,16 @@ class CalibreAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
         )
     }
 
-    override suspend fun search(sourceId: String, query: String, config: EcosystemRuntimeConfig): Result<List<EcosystemMediaItem>> = runCatching {
+    override suspend fun search(
+        sourceId: String,
+        query: String,
+        config: EcosystemRuntimeConfig,
+        page: Int,
+    ): Result<List<EcosystemMediaItem>> = runCatching {
         val clean = config.baseUrl.trimEnd('/')
         require(clean.isNotBlank()) { "Configure Calibre Content Server URL to search books" }
         val url = if (query.isBlank()) "$clean/opds" else "$clean/opds/search/${URLEncoder.encode(query, "UTF-8")}"
-        val raw = http.getString(ExtensionEcosystem.CALIBRE, url, config).getOrThrow()
+        val raw = http.getString(ExtensionEcosystem.CALIBRE, url, config, calibreHeaders(config)).getOrThrow()
         EcosystemProtocolParsers.parseOpdsAtomFeed(raw, ExtensionEcosystem.CALIBRE, sourceId)
     }
 
@@ -459,4 +491,17 @@ class CalibreAdapter(http: EcosystemHttpClient) : BaseEcosystemAdapter(http) {
                 ),
             ),
         )
+
+    override suspend fun authenticate(credentials: EcosystemCredentials): Result<AuthSession> = runCatching {
+        val clean = credentials.baseUrl.trimEnd('/')
+        require(clean.isNotBlank()) { "Calibre Server URL is required" }
+        val cfg = EcosystemRuntimeConfig(
+            baseUrl = clean,
+            username = credentials.username,
+            apiToken = credentials.secretOrToken,
+            allowLocalLanHttp = credentials.allowLocalLanHttp,
+        )
+        http.getString(ExtensionEcosystem.CALIBRE, "$clean/opds", cfg, calibreHeaders(cfg)).getOrThrow()
+        AuthSession(true, "Calibre Content Server authenticated")
+    }
 }
