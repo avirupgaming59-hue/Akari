@@ -2,6 +2,7 @@ package mihon.baselineprofile
 
 import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
+import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
@@ -36,6 +37,10 @@ class HotStartupBenchmark : AbstractStartupBenchmark(StartupMode.HOT)
  * Run this benchmark to verify how effective a Baseline Profile is.
  * It does this by comparing [CompilationMode.None], which represents the app with no Baseline
  * Profiles optimizations, and [CompilationMode.Partial], which uses Baseline Profiles.
+ *
+ * StartupTimingMetric records startup duration. FrameTimingMetric records frame timing and
+ * jank during the measured startup interaction so startup smoothness can be compared alongside
+ * launch latency.
  *
  * Run this benchmark to see startup measurements and captured system traces for verifying
  * the effectiveness of your Baseline Profiles. You can run it directly from Android
@@ -74,7 +79,10 @@ abstract class AbstractStartupBenchmark(private val startupMode: StartupMode) {
         // The application id for the running build variant is read from the instrumentation arguments.
         rule.measureRepeated(
             packageName = TARGET_PACKAGE_NAME,
-            metrics = listOf(StartupTimingMetric()),
+            metrics = listOf(
+                StartupTimingMetric(),
+                FrameTimingMetric(),
+            ),
             compilationMode = compilationMode,
             startupMode = startupMode,
             iterations = 10,
