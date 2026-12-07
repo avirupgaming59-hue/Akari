@@ -91,3 +91,13 @@ Do not set absolute RAM/FPS/startup promises before recording the baseline on re
 - Repository build and dependency configuration inspected.
 - Initial reader image/loading path inspected.
 - No runtime benchmark has been run yet; no performance gain is claimed.
+
+
+## Work log — 2026-12-07
+
+- Extended the existing Macrobenchmark startup suite to collect `FrameTimingMetric` alongside `StartupTimingMetric` for cold, warm, and hot startup modes across the existing compilation modes.
+- This is instrumentation coverage only; it is not an app runtime optimization.
+- The change was committed on `akari/performance-engineering` as `bf9830533520edece4d152a42d2fd88d1ebb6419`.
+- The updated Kotlin source was fetched back from GitHub to verify the committed content.
+- Compilation and benchmark execution have not yet been run. Do not treat the new metric as compile-verified or claim measured performance results until the benchmark task runs successfully on a supported device.
+- Existing startup benchmark tests still do not explicitly wait for the app's fully-drawn signal; this remains a known measurement-quality follow-up before trusting startup numbers.
