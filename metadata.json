@@ -1,6 +1,8 @@
 {
   "name": "AKARI",
-  "description": "Material 3 manga reader and Universal Extension Hub with library categories, multi-mode reader, history, updates, and verified repository discovery.",
+  "description": "Hybrid local-first manga, novel, and anime reader with provider-agnostic AI workspace, on-device OCR, WebView intelligence, encrypted backups, and 19-drawer Manga Reader architecture.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

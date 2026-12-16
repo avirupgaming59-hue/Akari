@@ -57,7 +57,6 @@ import akari.core.designsystem.AkariCompactTextButton
 import akari.core.designsystem.AkariCompactTonalButton
 import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariStatusPill
-import akari.core.designsystem.SquareShape
 import akari.core.media.RuntimeCapabilityLevel
 import akari.core.media.RuntimeInitState
 import akari.core.media.RuntimeInstallState
@@ -309,7 +308,6 @@ fun RuntimeManagerScreen(
         val desc = snap.descriptor
         AlertDialog(
             onDismissRequest = { detailSnapshot = null },
-            shape = SquareShape,
             title = { Text("${desc.name} Diagnostics", style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column(

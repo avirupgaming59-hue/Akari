@@ -60,7 +60,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import akari.core.database.ExtensionRepository
-import akari.core.database.WebsiteAnalysisRepository
 import akari.core.designsystem.AkariCompactButton
 import akari.core.designsystem.AkariCompactOutlinedButton
 import akari.core.designsystem.AkariCompactTextButton
@@ -69,7 +68,6 @@ import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariEmptyState
 import akari.core.designsystem.AkariStatusPill
 import akari.core.designsystem.JetBrainsMonoFontFamily
-import akari.core.designsystem.SquareShape
 import akari.core.media.ExtensionManifest
 import akari.core.media.MediaType
 import akari.core.media.RuntimeKind
@@ -93,8 +91,6 @@ fun ExtensionBuilderScreen(
     initialSelectors: String = "",
     initialEcosystemId: String = "AKARI_JS",
     initialTab: Int = 0,
-    websiteToExtensionEngine: WebsiteToExtensionEngine? = null,
-    websiteAnalysisRepository: WebsiteAnalysisRepository? = null,
     onNavigateBack: () -> Unit,
     onOpenEcosystemManager: () -> Unit = {},
 ) {
@@ -102,8 +98,7 @@ fun ExtensionBuilderScreen(
     val scope = rememberCoroutineScope()
     val installed by extensionRepository.observeAll().collectAsStateWithLifecycle(emptyList())
 
-    val maxTabIndex = if (websiteToExtensionEngine != null) 2 else 1
-    var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, maxTabIndex)) }
+    var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     var targetUrl by remember { mutableStateOf(initialUrl) }
     var selectedMediaTypes by remember { mutableStateOf(setOf(MediaType.MANGA)) }
     var extName by remember {
@@ -185,19 +180,10 @@ fun ExtensionBuilderScreen(
     }
 
     val builderEcosystems = remember {
-        (EcosystemRegistry.builtInPresets + EcosystemRegistry.allEcosystems).filter { eco ->
-            val rt = ExtensionRuntimeRegistry.findById(eco.runtimeId)
-            val rtOk = rt?.capabilityLevel == akari.core.media.RuntimeCapabilityLevel.FULL_EXECUTION ||
-                rt?.capabilityLevel == akari.core.media.RuntimeCapabilityLevel.LIMITED_BRIDGE
-            val ecoOk = eco.compatibilityLevel in setOf(
-                akari.core.media.EcosystemCompatibilityLevel.RUNTIME_AVAILABLE,
-                akari.core.media.EcosystemCompatibilityLevel.INSTALLABLE,
-                akari.core.media.EcosystemCompatibilityLevel.EXECUTION_VERIFIED,
-                akari.core.media.EcosystemCompatibilityLevel.FULLY_COMPATIBLE,
-            )
-            rtOk && ecoOk &&
-                eco.extensionFormat != akari.core.media.ExtensionFormat.APK_MODULE &&
-                eco.extensionFormat != akari.core.media.ExtensionFormat.WASM_MODULE
+        (EcosystemRegistry.builtInPresets + EcosystemRegistry.allEcosystems).filter {
+            it.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR &&
+                it.runtimeKind != RuntimeKind.WASM_SANDBOX_BRIDGE &&
+                it.compatibilityLevel != akari.core.media.EcosystemCompatibilityLevel.UNSUPPORTED
         }
     }
 
@@ -230,24 +216,9 @@ fun ExtensionBuilderScreen(
             TabRow(selectedTabIndex = selectedTab) {
                 Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("AI Builder", style = MaterialTheme.typography.labelMedium) })
                 Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Installed (${installed.size})", style = MaterialTheme.typography.labelMedium) })
-                if (websiteToExtensionEngine != null) {
-                    Tab(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        modifier = Modifier.testTag("ext_w2e_tab"),
-                        text = { Text("W2E 19-Step", style = MaterialTheme.typography.labelMedium) },
-                    )
-                }
             }
 
-            if (selectedTab == 2 && websiteToExtensionEngine != null) {
-                W2EStudioPanel(
-                    w2eEngine = websiteToExtensionEngine,
-                    websiteAnalysisRepository = websiteAnalysisRepository,
-                    initialUrl = targetUrl,
-                    onExtensionInstalled = { selectedTab = 1 },
-                )
-            } else if (selectedTab == 0) {
+            if (selectedTab == 0) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -632,7 +603,6 @@ fun ExtensionImportPreviewDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = SquareShape,
         title = { Text("Extension Package Inspection", style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(

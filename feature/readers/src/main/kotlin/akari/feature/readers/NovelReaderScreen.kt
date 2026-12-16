@@ -51,7 +51,6 @@ import akari.core.database.ReadingProgressRepository
 import akari.core.database.SettingsRepository
 import akari.core.designsystem.AkariCompactTextButton
 import akari.core.designsystem.AkariCompactUi
-import akari.core.designsystem.SquareShape
 import akari.core.media.ChapterOrEpisode
 import akari.core.media.LibraryEntry
 import kotlinx.coroutines.Dispatchers
@@ -109,7 +108,7 @@ fun NovelReaderScreen(
                 if (info.displayName.endsWith(".epub", ignoreCase = true) || info.mimeType.contains("epub")) {
                     parseEpubSections(context, uri)
                 } else {
-                    val raw = SafStorageHelper.readTextDocument(context, uri).removePrefix("\uFEFF")
+                    val raw = SafStorageHelper.readTextDocument(context, uri)
                     if (raw.isNotBlank()) {
                         listOf(
                             EpubSection(
@@ -261,7 +260,7 @@ fun NovelReaderScreen(
     }
 
     if (showTocSheet) {
-        ModalBottomSheet(onDismissRequest = { showTocSheet = false }, shape = SquareShape) {
+        ModalBottomSheet(onDismissRequest = { showTocSheet = false }) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Table of Contents (${sections.size})", style = MaterialTheme.typography.titleMedium)
                 sections.forEachIndexed { idx, sec ->
@@ -282,7 +281,7 @@ fun NovelReaderScreen(
     }
 
     if (showTypographySheet) {
-        ModalBottomSheet(onDismissRequest = { showTypographySheet = false }, shape = SquareShape) {
+        ModalBottomSheet(onDismissRequest = { showTypographySheet = false }) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Novel Typography", style = MaterialTheme.typography.titleMedium)
                 Text("Font Size: ${fontSizeSp}sp", style = MaterialTheme.typography.labelMedium)

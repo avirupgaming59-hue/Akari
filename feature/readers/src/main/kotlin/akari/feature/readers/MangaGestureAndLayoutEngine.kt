@@ -3,7 +3,6 @@ package akari.feature.readers
 import android.net.Uri
 import android.view.KeyEvent
 import akari.core.media.ChapterOrEpisode
-import akari.core.media.MangaChapterPageSpec
 import akari.core.media.MangaNavigationMethod
 import akari.core.media.MangaPageLayout
 import akari.core.media.MangaReaderSettings
@@ -36,12 +35,6 @@ sealed interface MangaPageSource {
         val chapterTitle: String,
     ) : MangaPageSource {
         override val stableId: String = "builtin:${chapterId}:${pageNumber}"
-    }
-
-    data class RemotePage(
-        val spec: MangaChapterPageSpec,
-    ) : MangaPageSource {
-        override val stableId: String = "remote:${spec.chapterId}:${spec.pageIndex}:${spec.imageUrl.hashCode()}"
     }
 }
 
@@ -300,7 +293,10 @@ object MangaHardwareInputHandler {
             (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
         ) {
             val isNext = (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) xor settings.invertVolumeKeys
-            if (isNext) onNextPage() else onPrevPage()
+            val steps = settings.volumeButtonStepPages.coerceIn(1, 3)
+            repeat(steps) {
+                if (isNext) onNextPage() else onPrevPage()
+            }
             return true
         }
         if (settings.hardwareKeyboardAndWheelNav) {

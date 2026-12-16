@@ -6,11 +6,20 @@ import akari.core.common.NetworkSecurityUtils
 import akari.core.common.UrlValidationResult
 import akari.core.database.SettingsRepository
 import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import com.google.mlkit.nl.languageid.LanguageIdentification
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -30,6 +39,21 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import kotlin.coroutines.resume
 
 private const val TAG = "AIProviders"
+private const val PRIMARY_TIMEOUT_MS = 25_000L
+private const val FALLBACK_TIMEOUT_MS = 35_000L
+private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
+private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
+    "unavailable",
+    "overloaded",
+    "high demand",
+    "resource exhausted",
+    "resource_exhausted",
+    "quota",
+    "rate limit",
+    "too many requests",
+    "deadline exceeded",
+)
 
 /**
  * 100% offline deterministic & ML Kit Language ID assistant for low-memory API 30+ devices.
@@ -111,7 +135,8 @@ class LocalOnDeviceAIProvider : AIProvider {
 
 /**
  * Built-in Gemini cloud adapter powered by Firebase AI Logic (`Firebase.ai` + App Check).
- * Requires zero hardcoded API keys.
+ * Requires zero hardcoded API keys. Defaults to `gemini-4-hydrogen` (ThinkingLevel.LOW)
+ * with split-timeout failover to `gemini-3.5-flash-lite` (ThinkingLevel.MINIMAL).
  */
 class FirebaseGeminiAIProvider : AIProvider {
     override val providerId: String = "firebase_gemini"
@@ -120,8 +145,8 @@ class FirebaseGeminiAIProvider : AIProvider {
     override val requiresInternet: Boolean = true
     override val supportedModels: List<AIModelSpec> = listOf(
         AIModelSpec(
-            id = "gemini-3.8-flash",
-            displayName = "Gemini 3.8 Flash (Default)",
+            id = "gemini-4-hydrogen",
+            displayName = "Gemini 4 Hydrogen (Default)",
             providerId = providerId,
             isLocal = false,
             supportsVision = true,
@@ -138,6 +163,15 @@ class FirebaseGeminiAIProvider : AIProvider {
             costNotice = "Cloud · Low latency · No key required",
         ),
         AIModelSpec(
+            id = "gemini-3.8-flash",
+            displayName = "Gemini 3.8 Flash",
+            providerId = providerId,
+            isLocal = false,
+            supportsVision = true,
+            supportsStreaming = true,
+            costNotice = "Cloud · App Check protected · No key required",
+        ),
+        AIModelSpec(
             id = "gemini-4-argon",
             displayName = "Gemini 4 Argon (Deep Reasoning)",
             providerId = providerId,
@@ -148,14 +182,59 @@ class FirebaseGeminiAIProvider : AIProvider {
         ),
     )
 
-    private val defaultModel by lazy { Firebase.ai.generativeModel("gemini-3.8-flash") }
-    private val liteModel by lazy { Firebase.ai.generativeModel("gemini-3.5-flash-lite") }
-    private val argonModel by lazy { Firebase.ai.generativeModel("gemini-4-argon") }
+    private fun createModel(modelName: String, level: ThinkingLevel): GenerativeModel =
+        Firebase.ai.generativeModel(
+            modelName = modelName,
+            generationConfig = generationConfig {
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = level
+                }
+            },
+        )
 
-    private fun resolveModel(modelId: String?) = when (modelId) {
+    private val hydrogenModel by lazy { createModel("gemini-4-hydrogen", ThinkingLevel.LOW) }
+    private val liteModel by lazy { createModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL) }
+    private val flashModel by lazy { createModel("gemini-3.8-flash", ThinkingLevel.LOW) }
+    private val argonModel by lazy { createModel("gemini-4-argon", ThinkingLevel.LOW) }
+
+    private fun resolveModel(modelId: String?): GenerativeModel = when (modelId) {
         "gemini-3.5-flash-lite" -> liteModel
+        "gemini-3.8-flash" -> flashModel
         "gemini-4-argon" -> argonModel
-        else -> defaultModel
+        else -> hydrogenModel
+    }
+
+    private fun isTransientAiFailure(e: Exception): Boolean {
+        if (e is RequestTimeoutException || e is QuotaExceededException) return true
+        if (e is ServerException) {
+            val msg = e.message.orEmpty().lowercase()
+            if ("app check" in msg || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg)) return false
+            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg) ||
+                TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in msg }
+        }
+        return false
+    }
+
+    private suspend fun <T> runWithFallback(
+        primary: GenerativeModel,
+        fallback: GenerativeModel,
+        block: suspend (GenerativeModel) -> T,
+    ): T {
+        if (primary === fallback) {
+            return withTimeout(PRIMARY_TIMEOUT_MS + FALLBACK_TIMEOUT_MS) { block(primary) }
+        }
+        try {
+            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Primary Gemini model timed out after ${PRIMARY_TIMEOUT_MS}ms; failing over", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) throw e
+            Log.w(TAG, "Primary Gemini model hit transient failure; failing over", e)
+        }
+        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
     }
 
     override suspend fun checkHealth(): AIProviderHealth = AIProviderHealth(
@@ -167,9 +246,9 @@ class FirebaseGeminiAIProvider : AIProvider {
     )
 
     override fun streamGenerate(request: AIRequest): Flow<AIStreamEvent> = flow {
-        val modelId = request.preferredModelId ?: "gemini-3.8-flash"
+        val modelId = request.preferredModelId?.takeIf { it.isNotBlank() } ?: "gemini-4-hydrogen"
         val label = "$displayName / $modelId"
-        val model = resolveModel(modelId)
+        val primary = resolveModel(modelId)
         val combinedPrompt = buildString {
             if (request.systemInstruction.isNotBlank()) {
                 appendLine("System: ${request.systemInstruction}")
@@ -181,24 +260,26 @@ class FirebaseGeminiAIProvider : AIProvider {
             appendLine("USER: ${request.prompt}")
         }
 
-        val accumulated = StringBuilder()
         try {
-            withTimeout(60_000L) {
-                val bitmap = request.imageBitmap
-                if (bitmap != null) {
+            val bitmap = request.imageBitmap
+            if (bitmap != null) {
+                val out = runWithFallback(primary, liteModel) { model ->
                     val response = model.generateContent(
                         content {
                             image(bitmap)
                             text(combinedPrompt)
                         },
                     )
-                    val out = response.text.orEmpty()
-                    if (out.isBlank()) {
-                        emit(AIStreamEvent.Failed("Model returned an empty response.", label))
-                    } else {
-                        emit(AIStreamEvent.Completed(out, label, (out.length / 4).coerceAtLeast(1)))
-                    }
+                    response.text.orEmpty()
+                }
+                if (out.isBlank()) {
+                    emit(AIStreamEvent.Failed("Model returned an empty response.", label))
                 } else {
+                    emit(AIStreamEvent.Completed(out, label, (out.length / 4).coerceAtLeast(1)))
+                }
+            } else {
+                val finalStr = runWithFallback(primary, liteModel) { model ->
+                    val accumulated = StringBuilder()
                     model.generateContentStream(combinedPrompt).collect { chunk ->
                         val part = chunk.text.orEmpty()
                         if (part.isNotEmpty()) {
@@ -206,17 +287,17 @@ class FirebaseGeminiAIProvider : AIProvider {
                             emit(AIStreamEvent.Chunk(accumulated.toString(), label))
                         }
                     }
-                    if (accumulated.isBlank()) {
-                        emit(AIStreamEvent.Failed("Model returned an empty stream.", label))
-                    } else {
-                        val finalStr = accumulated.toString()
-                        emit(AIStreamEvent.Completed(finalStr, label, (finalStr.length / 4).coerceAtLeast(1)))
-                    }
+                    accumulated.toString()
+                }
+                if (finalStr.isBlank()) {
+                    emit(AIStreamEvent.Failed("Model returned an empty stream.", label))
+                } else {
+                    emit(AIStreamEvent.Completed(finalStr, label, (finalStr.length / 4).coerceAtLeast(1)))
                 }
             }
         } catch (e: TimeoutCancellationException) {
-            Log.e(TAG, "Firebase AI timed out", e)
-            emit(AIStreamEvent.Failed("Request timed out after 60 seconds.", label))
+            Log.e(TAG, "Firebase AI timed out after failover", e)
+            emit(AIStreamEvent.Failed("Request timed out. Please try again.", label))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

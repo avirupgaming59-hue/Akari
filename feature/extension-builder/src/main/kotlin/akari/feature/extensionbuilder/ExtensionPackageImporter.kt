@@ -237,7 +237,13 @@ object ExtensionPackageImporter {
             }
         }
 
-        val executable = isExecutableInAkari(errors, finalManifest, containsWasm)
+        val eco = finalManifest?.let { EcosystemRegistry.findById(it.ecosystem) }
+        val executable = errors.isEmpty() &&
+            finalManifest != null &&
+            !containsWasm &&
+            finalManifest.runtimeId != "wasm_sandbox_bridge" &&
+            finalManifest.runtimeId != "apk_metadata_inspector" &&
+            eco?.compatibilityLevel != akari.core.media.EcosystemCompatibilityLevel.UNSUPPORTED
 
         return PackageInspectionResult(
             isValidForPreview = errors.isEmpty() && finalManifest != null,
@@ -286,7 +292,11 @@ object ExtensionPackageImporter {
             isEnabled = false,
         )
         val sec = ExtensionSecurityValidator.validate(candidate)
-        val executable = isExecutableInAkari(sec.errors, candidate, containsWasm = false)
+        val eco = EcosystemRegistry.findById(candidate.ecosystem)
+        val executable = sec.isValid &&
+            candidate.runtimeId != "wasm_sandbox_bridge" &&
+            candidate.runtimeId != "apk_metadata_inspector" &&
+            eco?.compatibilityLevel != akari.core.media.EcosystemCompatibilityLevel.UNSUPPORTED
         val notes = buildList {
             addAll(sec.warnings)
             legadoPair?.second?.let { add(it) }
@@ -395,26 +405,6 @@ object ExtensionPackageImporter {
 
     private fun sha256Hex(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-
-    private fun isExecutableInAkari(
-        errors: List<String>,
-        manifest: ExtensionManifest?,
-        containsWasm: Boolean,
-    ): Boolean {
-        if (errors.isNotEmpty() || manifest == null || containsWasm) return false
-        val eco = EcosystemRegistry.findById(manifest.ecosystem) ?: return false
-        val runtime = ExtensionRuntimeRegistry.findById(manifest.runtimeId) ?: return false
-        if (!ExtensionCompatibilityResolver.isRuntimeAllowedForEcosystem(eco, runtime)) return false
-        val capabilityOk = runtime.capabilityLevel == akari.core.media.RuntimeCapabilityLevel.FULL_EXECUTION ||
-            runtime.capabilityLevel == akari.core.media.RuntimeCapabilityLevel.LIMITED_BRIDGE
-        val ecoEligible = eco.compatibilityLevel in setOf(
-            akari.core.media.EcosystemCompatibilityLevel.RUNTIME_AVAILABLE,
-            akari.core.media.EcosystemCompatibilityLevel.INSTALLABLE,
-            akari.core.media.EcosystemCompatibilityLevel.EXECUTION_VERIFIED,
-            akari.core.media.EcosystemCompatibilityLevel.FULLY_COMPATIBLE,
-        )
-        return capabilityOk && ecoEligible
-    }
 
     private fun reject(
         fileName: String,

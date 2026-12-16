@@ -239,7 +239,7 @@ class AkariCoreRobolectricTest {
         // 1. Valid .akari archive
         val akariBytes = buildZipBytes(
             "manifest.json" to """
-                {"id":"pkg_1","name":"Valid Akari Pkg","version":"1.2.0","ecosystem":"AKARI_JS","runtimeId":"quickjs_sandbox","mediaTypes":["MANGA"],"baseUrl":"https://example.org/manga","permissions":["DOM_EXTRACT","NETWORK_PUBLIC_HTTPS"]}
+                {"id":"pkg_1","name":"Valid Akari Pkg","version":"1.2.0","ecosystem":"AKARI_JS","mediaTypes":["MANGA"],"baseUrl":"https://example.org/manga","permissions":["DOM_EXTRACT","NETWORK_PUBLIC_HTTPS"]}
             """.trimIndent().toByteArray(),
             "source.js" to """const akariSource = { listSelector: "article", titleSelector: "h1", chapterSelector: "a" };""".toByteArray(),
         )

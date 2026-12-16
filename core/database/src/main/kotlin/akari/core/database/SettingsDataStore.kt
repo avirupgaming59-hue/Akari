@@ -12,7 +12,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import akari.core.media.AkariThemePreset
 import akari.core.media.AuthMode
-import akari.core.media.EInkVisualMode
 import akari.core.media.MangaReaderOverride
 import akari.core.media.MangaReaderSettings
 import akari.core.media.ReadingDirection
@@ -54,8 +53,6 @@ data class AkariSettings(
     val aiTokensUsedTotal: Long = 0L,
     val globalMangaSettings: MangaReaderSettings = MangaReaderSettings(),
     val deviceMangaOverride: MangaReaderOverride = MangaReaderOverride(),
-    val einkVisualMode: EInkVisualMode = EInkVisualMode.STANDARD_OLED,
-    val diskCacheMaxMb: Int = 256,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -87,8 +84,6 @@ class SettingsRepository(private val context: Context) {
         val AI_TOKENS_TOTAL = longPreferencesKey("ai_tokens_total")
         val GLOBAL_MANGA_SETTINGS_JSON = stringPreferencesKey("global_manga_settings_json")
         val DEVICE_MANGA_OVERRIDE_JSON = stringPreferencesKey("device_manga_override_json")
-        val EINK_VISUAL_MODE = stringPreferencesKey("eink_visual_mode")
-        val DISK_CACHE_MAX_MB = intPreferencesKey("disk_cache_max_mb")
     }
 
     val settings: Flow<AkariSettings> = context.akariDataStore.data.map { prefs ->
@@ -131,9 +126,6 @@ class SettingsRepository(private val context: Context) {
             aiTokensUsedTotal = prefs[Keys.AI_TOKENS_TOTAL] ?: 0L,
             globalMangaSettings = globalManga,
             deviceMangaOverride = deviceOverride,
-            einkVisualMode = prefs[Keys.EINK_VISUAL_MODE]?.let { runCatching { EInkVisualMode.valueOf(it) }.getOrNull() }
-                ?: EInkVisualMode.STANDARD_OLED,
-            diskCacheMaxMb = (prefs[Keys.DISK_CACHE_MAX_MB] ?: 256).coerceIn(64, 2048),
         )
     }
 
@@ -248,21 +240,11 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    suspend fun setEInkVisualMode(mode: EInkVisualMode) {
-        context.akariDataStore.edit { it[Keys.EINK_VISUAL_MODE] = mode.name }
-    }
-
-    suspend fun setDiskCacheMaxMb(maxMb: Int) {
-        context.akariDataStore.edit { it[Keys.DISK_CACHE_MAX_MB] = maxMb.coerceIn(64, 2048) }
-    }
-
     suspend fun applyRestoredSettings(settings: AkariSettings) {
         context.akariDataStore.edit {
             it[Keys.THEME_PRESET] = settings.themePreset.name
             it[Keys.THEME_MODE] = settings.themeMode.name
             it[Keys.IS_AMOLED] = settings.isAmoled
-            it[Keys.EINK_VISUAL_MODE] = settings.einkVisualMode.name
-            it[Keys.DISK_CACHE_MAX_MB] = settings.diskCacheMaxMb.coerceIn(64, 2048)
             it[Keys.APP_LANGUAGE] = settings.appLanguageTag
             it[Keys.HUB_VISIBLE] = settings.floatingHubVisible
             it[Keys.MANGA_DIR] = settings.defaultMangaDirection.name

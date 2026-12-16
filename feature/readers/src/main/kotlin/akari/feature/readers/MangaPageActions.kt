@@ -53,8 +53,16 @@ object MangaPageActions {
         chapterTitle: String,
         pageNumber: Int,
         safTreeUri: Uri? = null,
+        exportFormat: String = "PNG",
+        exportQuality: Int = 95,
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
+            val safeQuality = exportQuality.coerceIn(70, 100)
+            val (ext, mime, format) = when (exportFormat.uppercase()) {
+                "JPEG", "JPG" -> Triple("jpg", "image/jpeg", Bitmap.CompressFormat.JPEG)
+                "WEBP" -> Triple("webp", "image/webp", Bitmap.CompressFormat.WEBP_LOSSY)
+                else -> Triple("png", "image/png", Bitmap.CompressFormat.PNG)
+            }
             val baseName = "${sanitizeFileSegment(chapterTitle, "ch")}_p${pageNumber.toString().padStart(3, '0')}"
             if (safTreeUri != null) {
                 val rootDoc = DocumentFile.fromTreeUri(context, safTreeUri)
@@ -64,12 +72,12 @@ object MangaPageActions {
                     ?: rootDoc.createDirectory(folderName)
                     ?: rootDoc
                 val existing = targetDir.listFiles().mapNotNull { it.name }.toSet()
-                val fileName = buildUniqueFileName(baseName, "png", existing)
-                val outFile = targetDir.createFile("image/png", fileName)
+                val fileName = buildUniqueFileName(baseName, ext, existing)
+                val outFile = targetDir.createFile(mime, fileName)
                     ?: error("Unable to create image file in SAF folder.")
                 context.contentResolver.openOutputStream(outFile.uri)?.use { stream ->
-                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
-                        "Failed to encode PNG."
+                    check(bitmap.compress(format, safeQuality, stream)) {
+                        "Failed to encode $ext."
                     }
                 } ?: error("Unable to open output stream.")
                 return@runCatching "Saved $folderName/$fileName"
@@ -77,10 +85,10 @@ object MangaPageActions {
 
             val folderSegment = "${Environment.DIRECTORY_PICTURES}/AKARI/${sanitizeFileSegment(mangaTitle, "Manga")}"
             val existingNames = queryExistingMediaStoreNames(context, folderSegment)
-            val uniqueName = buildUniqueFileName(baseName, "png", existingNames)
+            val uniqueName = buildUniqueFileName(baseName, ext, existingNames)
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, uniqueName)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.MIME_TYPE, mime)
                 put(MediaStore.Images.Media.RELATIVE_PATH, folderSegment)
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
@@ -89,8 +97,8 @@ object MangaPageActions {
                 ?: error("Could not create MediaStore entry.")
             try {
                 resolver.openOutputStream(uri)?.use { stream ->
-                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
-                        "Failed to encode PNG."
+                    check(bitmap.compress(format, safeQuality, stream)) {
+                        "Failed to encode $ext."
                     }
                 } ?: error("Failed to open MediaStore stream.")
                 values.clear()

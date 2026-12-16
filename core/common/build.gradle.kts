@@ -15,13 +15,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
-
-    sourceSets {
-        getByName("main") {
-            java.setSrcDirs(emptyList<java.io.File>())
-            kotlin.setSrcDirs(listOf("src/main/kotlin/akari"))
-        }
-    }
 }
 
 dependencies {

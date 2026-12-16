@@ -15,6 +15,11 @@ import android.os.Build
 import android.util.LruCache
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
+import android.view.Display
+import android.view.InputDevice
+import akari.core.media.catalog.DeviceHardwareCapabilities
 import akari.core.media.MangaCropMode
 import akari.core.media.MangaMemoryProfile
 import akari.core.media.MangaReaderSettings
@@ -93,6 +98,47 @@ object EInkHardwareDetector {
                 value.isNotEmpty() && value != "0" && value.lowercase() != "false"
             }
         }.getOrDefault(false)
+    }
+}
+
+object DeviceHardwareDetector {
+    fun detect(context: Context): DeviceHardwareCapabilities {
+        val eink = EInkHardwareDetector.detect()
+        val deviceIds = runCatching { InputDevice.getDeviceIds() }.getOrDefault(intArrayOf())
+        var hasStylus = false
+        var hasGamepad = false
+        for (id in deviceIds) {
+            val dev = runCatching { InputDevice.getDevice(id) }.getOrNull() ?: continue
+            val src = dev.sources
+            if ((src and InputDevice.SOURCE_STYLUS) == InputDevice.SOURCE_STYLUS) {
+                hasStylus = true
+            }
+            if ((src and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
+                (src and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+            ) {
+                hasGamepad = true
+            }
+        }
+        val isFoldable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
+            }.getOrDefault(false)
+        } else {
+            false
+        }
+        val hasExternalDisplay = runCatching {
+            val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+            dm?.displays?.any { it.displayId != Display.DEFAULT_DISPLAY } ?: false
+        }.getOrDefault(false)
+
+        return DeviceHardwareCapabilities(
+            isEInkDisplay = eink.isEInkDisplay,
+            einkReason = eink.reason,
+            hasStylusInput = hasStylus,
+            hasGamepadConnected = hasGamepad,
+            isFoldableDevice = isFoldable,
+            hasExternalDisplay = hasExternalDisplay,
+        )
     }
 }
 
@@ -450,24 +496,43 @@ object MangaImagePipeline {
         grayscale: Boolean,
         invertColors: Boolean,
         highContrast: Boolean,
+        pageContrastBoost: Float = 1.0f,
+        colorTemperatureShift: Float = 0f,
     ): ColorFilter? {
-        if (!grayscale && !invertColors && !highContrast) return null
+        val contrastDiffers = kotlin.math.abs(pageContrastBoost - 1.0f) > 0.02f
+        val tempDiffers = kotlin.math.abs(colorTemperatureShift) > 0.02f
+        if (!grayscale && !invertColors && !highContrast && !contrastDiffers && !tempDiffers) return null
+
         val matrix = ColorMatrix()
         if (grayscale) {
             matrix.setToSaturation(0f)
         }
-        if (highContrast) {
-            val c = 1.28f
-            val t = (-0.5f * c + 0.5f) * 255f
+        val combinedContrast = (if (highContrast) 1.28f else 1.0f) * pageContrastBoost.coerceIn(0.8f, 1.6f)
+        if (kotlin.math.abs(combinedContrast - 1.0f) > 0.02f) {
+            val t = (-0.5f * combinedContrast + 0.5f) * 255f
             val contrastMatrix = ColorMatrix(
                 floatArrayOf(
-                    c, 0f, 0f, 0f, t,
-                    0f, c, 0f, 0f, t,
-                    0f, 0f, c, 0f, t,
+                    combinedContrast, 0f, 0f, 0f, t,
+                    0f, combinedContrast, 0f, 0f, t,
+                    0f, 0f, combinedContrast, 0f, t,
                     0f, 0f, 0f, 1f, 0f,
                 ),
             )
             matrix.timesAssign(contrastMatrix)
+        }
+        if (tempDiffers) {
+            val s = colorTemperatureShift.coerceIn(-1f, 1f)
+            val rScale = (1f + s * 0.14f).coerceIn(0.82f, 1.18f)
+            val bScale = (1f - s * 0.18f).coerceIn(0.76f, 1.18f)
+            val tempMatrix = ColorMatrix(
+                floatArrayOf(
+                    rScale, 0f, 0f, 0f, 0f,
+                    0f, 1f, 0f, 0f, 0f,
+                    0f, 0f, bScale, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f,
+                ),
+            )
+            matrix.timesAssign(tempMatrix)
         }
         if (invertColors) {
             val invertMatrix = ColorMatrix(

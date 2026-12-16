@@ -1,22 +1,5 @@
 package eu.kanade.tachiyomi.ui.screens
 
-import akari.core.database.BookmarkRepository
-import akari.core.database.HistoryRepository
-import akari.core.database.LibraryRepository
-import akari.core.database.ReadingProgressRepository
-import akari.core.database.SettingsRepository
-import akari.core.designsystem.AkariCompactButton
-import akari.core.designsystem.AkariCompactTextButton
-import akari.core.designsystem.AkariCompactTonalButton
-import akari.core.designsystem.AkariEmptyState
-import akari.core.designsystem.AkariHeroBanner
-import akari.core.designsystem.AkariStatusPill
-import akari.core.designsystem.SquareShape
-import akari.core.media.ChapterOrEpisode
-import akari.core.media.ExtensionManifest
-import akari.core.media.LibraryEntry
-import akari.core.media.MediaType
-import akari.feature.extensionbuilder.ExtensionRuntimeManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +56,22 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import akari.core.database.BookmarkRepository
+import akari.core.database.HistoryRepository
+import akari.core.database.LibraryRepository
+import akari.core.database.ReadingProgressRepository
+import akari.core.database.SettingsRepository
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactTextButton
+import akari.core.designsystem.AkariCompactTonalButton
+import akari.core.designsystem.AkariEmptyState
+import akari.core.designsystem.AkariHeroBanner
+import akari.core.designsystem.AkariStatusPill
+import akari.core.media.ChapterOrEpisode
+import akari.core.media.ExtensionManifest
+import akari.core.media.LibraryEntry
+import akari.core.media.MediaType
+import akari.feature.extensionbuilder.ExtensionRuntimeManager
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -117,25 +116,19 @@ fun HomeTab(
             ) {
                 AssistChip(
                     onClick = onOpenBrowser,
-                    leadingIcon = {
-                        Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(14.dp))
-                    },
+                    leadingIcon = { Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(14.dp)) },
                     label = { Text("Browser & DOM", style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.height(28.dp).testTag("home_chip_browser"),
                 )
                 AssistChip(
                     onClick = onOpenAiWorkspace,
-                    leadingIcon = {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
-                    },
+                    leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp)) },
                     label = { Text("AI Workspace", style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.height(28.dp).testTag("home_chip_ai"),
                 )
                 AssistChip(
                     onClick = onOpenBackup,
-                    leadingIcon = {
-                        Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(14.dp))
-                    },
+                    leadingIcon = { Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(14.dp)) },
                     label = { Text("Encrypted Backup", style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.height(28.dp).testTag("home_chip_backup"),
                 )
@@ -147,24 +140,9 @@ fun HomeTab(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                StatCard(
-                    title = "Manga",
-                    count = mangaCount,
-                    icon = Icons.Default.MenuBook,
-                    modifier = Modifier.weight(1f),
-                )
-                StatCard(
-                    title = "Novels",
-                    count = novelCount,
-                    icon = Icons.Default.Book,
-                    modifier = Modifier.weight(1f),
-                )
-                StatCard(
-                    title = "Anime",
-                    count = animeCount,
-                    icon = Icons.Default.Movie,
-                    modifier = Modifier.weight(1f),
-                )
+                StatCard(title = "Manga", count = mangaCount, icon = Icons.Default.MenuBook, modifier = Modifier.weight(1f))
+                StatCard(title = "Novels", count = novelCount, icon = Icons.Default.Book, modifier = Modifier.weight(1f))
+                StatCard(title = "Anime", count = animeCount, icon = Icons.Default.Movie, modifier = Modifier.weight(1f))
             }
         }
 
@@ -189,30 +167,15 @@ fun HomeTab(
                     history.take(8).forEach { item ->
                         val type = runCatching { MediaType.valueOf(item.mediaType) }.getOrDefault(MediaType.MANGA)
                         Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            ),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                             modifier = Modifier
                                 .width(184.dp)
                                 .clickable { onOpenReader(item.libraryEntryId, item.chapterId, type) },
                         ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 AkariStatusPill(label = type.name, icon = Icons.Default.PlayArrow)
-                                Text(
-                                    item.mediaTitle,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    item.chapterTitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                )
+                                Text(item.mediaTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.chapterTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                         }
                     }
@@ -235,9 +198,7 @@ fun HomeTab(
                                 val parent = entries.firstOrNull { it.id == bm.libraryEntryId }
                                 onOpenReader(bm.libraryEntryId, bm.id, parent?.mediaType ?: MediaType.MANGA)
                             },
-                            leadingIcon = {
-                                Icon(Icons.Default.Bookmark, contentDescription = null, modifier = Modifier.size(14.dp))
-                            },
+                            leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null, modifier = Modifier.size(14.dp)) },
                             label = { Text(bm.title, style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.height(28.dp),
                         )
@@ -261,12 +222,7 @@ private fun StatCard(
         modifier = modifier,
     ) {
         Column(modifier = Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Icon(
-                icon,
-                contentDescription = title,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(17.dp),
-            )
+            Icon(icon, contentDescription = title, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
             Text(count.toString(), style = MaterialTheme.typography.titleLarge)
             Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -285,7 +241,6 @@ fun MediaLibraryTab(
     onOpenEcosystemManager: () -> Unit,
     onOpenExtensionManager: () -> Unit,
     onOpenRuntimeManager: () -> Unit,
-    onOpenUniversalCatalog: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val items by libraryRepository.observeByType(mediaType).collectAsStateWithLifecycle(emptyList())
@@ -298,8 +253,7 @@ fun MediaLibraryTab(
     var showCreateDialog by remember { mutableStateOf(false) }
 
     val filtered = items.filter {
-        searchQuery.isBlank() || it.title.contains(searchQuery, ignoreCase = true) ||
-            it.author.contains(searchQuery, ignoreCase = true)
+        searchQuery.isBlank() || it.title.contains(searchQuery, ignoreCase = true) || it.author.contains(searchQuery, ignoreCase = true)
     }
 
     val mediaLabel = mediaType.name.lowercase().replaceFirstChar { it.uppercase() }
@@ -313,9 +267,7 @@ fun MediaLibraryTab(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = {
-                Text("Filter ${mediaType.name.lowercase()} library…", style = MaterialTheme.typography.bodySmall)
-            },
+            placeholder = { Text("Filter ${mediaType.name.lowercase()} library…", style = MaterialTheme.typography.bodySmall) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(17.dp)) },
             textStyle = MaterialTheme.typography.bodySmall,
             singleLine = true,
@@ -341,15 +293,6 @@ fun MediaLibraryTab(
                 Icon(Icons.Default.Extension, contentDescription = "Sources", modifier = Modifier.size(15.dp))
                 Text(" Sources (${compatibleExtCount.size})", style = MaterialTheme.typography.labelMedium)
             }
-            if (mediaType == MediaType.MANGA) {
-                AkariCompactTonalButton(
-                    onClick = onOpenUniversalCatalog,
-                    modifier = Modifier.testTag("quick_universal_catalog"),
-                ) {
-                    Icon(Icons.Default.Public, contentDescription = "Universal Catalog", modifier = Modifier.size(15.dp))
-                    Text(" Catalog", style = MaterialTheme.typography.labelMedium)
-                }
-            }
         }
 
         if (filtered.isEmpty()) {
@@ -371,21 +314,14 @@ fun MediaLibraryTab(
             ) {
                 items(filtered, key = { it.id }) { entry ->
                     Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { selectedEntry = entry }
                             .testTag("library_card_${entry.id}"),
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                entry.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Text(entry.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
                                 text = entry.author.ifBlank { "Local Shelf" },
                                 style = MaterialTheme.typography.bodySmall,
@@ -428,7 +364,6 @@ fun MediaLibraryTab(
 
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
-            shape = SquareShape,
             title = { Text("Create Local $mediaLabel") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -479,9 +414,7 @@ fun MediaLibraryTab(
                 }
             },
             dismissButton = {
-                AkariCompactTextButton(onClick = {
-                    showCreateDialog = false
-                }) { Text("Cancel", style = MaterialTheme.typography.labelMedium) }
+                AkariCompactTextButton(onClick = { showCreateDialog = false }) { Text("Cancel", style = MaterialTheme.typography.labelMedium) }
             },
         )
     }
@@ -489,7 +422,7 @@ fun MediaLibraryTab(
     val currentDetail = selectedEntry
     if (currentDetail != null) {
         val chapters by progressRepository.observeChapters(currentDetail.id).collectAsStateWithLifecycle(emptyList())
-        ModalBottomSheet(onDismissRequest = { selectedEntry = null }, shape = SquareShape) {
+        ModalBottomSheet(onDismissRequest = { selectedEntry = null }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -504,11 +437,7 @@ fun MediaLibraryTab(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(currentDetail.title, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            currentDetail.author,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Text(currentDetail.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(
                         onClick = {
@@ -519,20 +448,14 @@ fun MediaLibraryTab(
                         },
                         modifier = Modifier.size(36.dp),
                     ) {
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = "Delete Series",
-                            modifier = Modifier.size(18.dp),
-                        )
+                        Icon(Icons.Default.Delete, contentDescription = "Delete Series", modifier = Modifier.size(18.dp))
                     }
                 }
 
                 Text("Chapters / Episodes (${chapters.size})", style = MaterialTheme.typography.titleSmall)
                 chapters.forEach { ch ->
                     Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                         modifier = Modifier.fillMaxWidth().clickable {
                             selectedEntry = null
                             onOpenReader(currentDetail.id, ch.id, currentDetail.mediaType)
@@ -551,19 +474,10 @@ fun MediaLibraryTab(
                                     ch.playbackPositionMs > 0L -> "Resume ${ch.playbackPositionMs / 1000}s"
                                     else -> "Tap to open"
                                 }
-                                Text(
-                                    subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
+                                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
                             if (ch.isBookmarked) {
-                                Icon(
-                                    Icons.Default.Bookmark,
-                                    contentDescription = "Bookmarked",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp),
-                                )
+                                Icon(Icons.Default.Bookmark, contentDescription = "Bookmarked", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                             }
                         }
                     }

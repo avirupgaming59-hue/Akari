@@ -1,22 +1,5 @@
 package eu.kanade.tachiyomi.ui.screens
 
-import akari.core.common.SafStorageHelper
-import akari.core.database.LibraryRepository
-import akari.core.designsystem.AkariCompactButton
-import akari.core.designsystem.AkariCompactOutlinedButton
-import akari.core.designsystem.AkariCompactTonalButton
-import akari.core.designsystem.AkariEmptyState
-import akari.core.designsystem.AkariStatusPill
-import akari.core.designsystem.SquareShape
-import akari.core.media.ChapterOrEpisode
-import akari.core.media.ExtensionManifest
-import akari.core.media.LibraryEntry
-import akari.core.media.MediaType
-import akari.feature.extensionbuilder.ExtensionCompatibilityStatus
-import akari.feature.extensionbuilder.ExtensionImportPreviewDialog
-import akari.feature.extensionbuilder.ExtensionPackageImporter
-import akari.feature.extensionbuilder.ExtensionRuntimeManager
-import akari.feature.extensionbuilder.PackageInspectionResult
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,6 +49,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import akari.core.common.SafStorageHelper
+import akari.core.database.LibraryRepository
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactOutlinedButton
+import akari.core.designsystem.AkariCompactTonalButton
+import akari.core.designsystem.AkariEmptyState
+import akari.core.designsystem.AkariStatusPill
+import akari.core.media.ChapterOrEpisode
+import akari.core.media.ExtensionManifest
+import akari.core.media.LibraryEntry
+import akari.core.media.MediaType
+import akari.feature.extensionbuilder.ExtensionCompatibilityStatus
+import akari.feature.extensionbuilder.ExtensionImportPreviewDialog
+import akari.feature.extensionbuilder.ExtensionPackageImporter
+import akari.feature.extensionbuilder.ExtensionRuntimeManager
+import akari.feature.extensionbuilder.PackageInspectionResult
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -142,13 +141,7 @@ fun UnifiedAddMediaSheet(
                     val chapter = ChapterOrEpisode(
                         id = UUID.randomUUID().toString(),
                         libraryEntryId = entryId,
-                        title = if (mediaType ==
-                            MediaType.ANIME
-                        ) {
-                            "Episode ${idx + 1} — ${info.displayName}"
-                        } else {
-                            "Chapter ${idx + 1} — ${info.displayName}"
-                        },
+                        title = if (mediaType == MediaType.ANIME) "Episode ${idx + 1} — ${info.displayName}" else "Chapter ${idx + 1} — ${info.displayName}",
                         number = (idx + 1).toFloat(),
                         localSafUri = uri.toString(),
                         isDownloadedOffline = true,
@@ -171,11 +164,7 @@ fun UnifiedAddMediaSheet(
                 SafStorageHelper.persistReadWritePermission(context, treeUri, includeWrite = false)
                 val children = SafStorageHelper.listTreeChildren(context, treeUri)
                 val entryId = UUID.randomUUID().toString()
-                val title =
-                    treeUri.lastPathSegment?.substringAfterLast(':')?.substringAfterLast('/')?.ifBlank {
-                        "Local Folder"
-                    }
-                        ?: "Local Folder"
+                val title = treeUri.lastPathSegment?.substringAfterLast(':')?.substringAfterLast('/')?.ifBlank { "Local Folder" } ?: "Local Folder"
                 val entry = LibraryEntry(
                     id = entryId,
                     mediaType = mediaType,
@@ -220,7 +209,7 @@ fun UnifiedAddMediaSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, shape = SquareShape) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -242,12 +231,8 @@ fun UnifiedAddMediaSheet(
             OutlinedTextField(
                 value = extQuery,
                 onValueChange = { extQuery = it },
-                placeholder = {
-                    Text("Search ${mediaType.name.lowercase()} sources…", style = MaterialTheme.typography.bodySmall)
-                },
-                leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(17.dp))
-                },
+                placeholder = { Text("Search ${mediaType.name.lowercase()} sources…", style = MaterialTheme.typography.bodySmall) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(17.dp)) },
                 textStyle = MaterialTheme.typography.bodySmall,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("unified_add_ext_search"),
@@ -317,9 +302,7 @@ fun UnifiedAddMediaSheet(
                     val compat = compatMap[ext.id]
                     val isUsable = ext.isEnabled && (compat?.isRunnable ?: false)
                     Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(enabled = isUsable) {
@@ -419,12 +402,7 @@ fun UnifiedAddMediaSheet(
                 AkariCompactButton(
                     onClick = {
                         val mimes = when (mediaType) {
-                            MediaType.MANGA -> arrayOf(
-                                "application/vnd.comicbook+zip",
-                                "application/zip",
-                                "image/*",
-                                "*/*",
-                            )
+                            MediaType.MANGA -> arrayOf("application/vnd.comicbook+zip", "application/zip", "image/*", "*/*")
                             MediaType.NOVEL -> arrayOf("application/epub+zip", "text/plain", "text/html", "*/*")
                             MediaType.ANIME -> arrayOf("video/*", "*/*")
                         }

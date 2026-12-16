@@ -39,8 +39,6 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material.icons.outlined.ZoomOut
 import akari.core.designsystem.AkariCompactButton
-import akari.core.designsystem.SquareCornerShape
-import akari.core.designsystem.SquareShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -115,7 +113,6 @@ internal suspend fun loadProcessedBitmapsForPage(
     accentArgb: Int,
     textArgb: Int,
     mutedArgb: Int,
-    diskCacheManager: MangaDiskCacheManager? = null,
 ): List<Bitmap> = withContext(Dispatchers.IO) {
     val pipelineSig = "${settings.cropMode.name}_${settings.manualCropLeftPct}_${settings.manualCropTopPct}_" +
         "${settings.manualCropRightPct}_${settings.manualCropBottomPct}_${settings.splitWidePages}_" +
@@ -133,16 +130,6 @@ internal suspend fun loadProcessedBitmapsForPage(
             }
             is MangaPageSource.BuiltInPage -> {
                 renderBuiltInPreviewBitmap(source, surfaceArgb, accentArgb, textArgb, mutedArgb)
-            }
-            is MangaPageSource.RemotePage -> {
-                val activeDisk = diskCacheManager ?: MangaDiskCacheManager(context.applicationContext)
-                val cacheKey = source.spec.localCacheKey
-                    ?: activeDisk.buildCacheKey(source.spec.chapterId, source.spec.imageUrl)
-                val cachedFile = activeDisk.getCachedFile(cacheKey) ?: run {
-                    activeDisk.getOrFetchPage(source.spec).getOrNull()?.let { java.io.File(it.filePath) }
-                }
-                val bytes = cachedFile?.takeIf { it.exists() }?.runCatching { readBytes() }?.getOrNull()
-                if (bytes != null) MangaImagePipeline.decodeSampledBytes(bytes, policy) else null
             }
         }
         if (decoded != null) {
@@ -220,8 +207,6 @@ internal fun InteractiveMangaPageHost(
     onLongPressBitmap: (Bitmap) -> Unit,
     onBitmapReady: (Bitmap) -> Unit,
     modifier: Modifier = Modifier,
-    diskCacheManager: MangaDiskCacheManager? = null,
-    onRetryPage: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -270,7 +255,6 @@ internal fun InteractiveMangaPageHost(
                 accentArgb = accentArgb,
                 textArgb = textArgb,
                 mutedArgb = mutedArgb,
-                diskCacheManager = diskCacheManager,
             )
             if (loaded.isNotEmpty()) break
             attempt++
@@ -388,10 +372,7 @@ internal fun InteractiveMangaPageHost(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.error,
                 )
-                AkariCompactButton(onClick = {
-                    retryNonce++
-                    onRetryPage?.invoke()
-                }) {
+                AkariCompactButton(onClick = { retryNonce++ }) {
                     Text("Retry", style = MaterialTheme.typography.labelMedium)
                 }
             }
@@ -452,9 +433,8 @@ internal fun InteractiveMangaPageHost(
                             .widthIn(max = with(density) { (boxSize.width * 0.5f).toDp() })
                             .background(
                                 MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
-                                SquareCornerShape(1.dp),
+                                RoundedCornerShape(8.dp),
                             )
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquareCornerShape(1.dp))
                             .padding(horizontal = 6.dp, vertical = 3.dp),
                     ) {
                         Text(
@@ -468,8 +448,8 @@ internal fun InteractiveMangaPageHost(
 
             if (settings.showZoomPercentageIndicator && scale > 1.05f) {
                 Surface(
-                    shape = SquareShape,
-                    color = Color.Black.copy(alpha = 0.72f),
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.Black.copy(alpha = 0.65f),
                     contentColor = Color.White,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -488,16 +468,15 @@ internal fun InteractiveMangaPageHost(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(8.dp)
-                        .clip(SquareShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquareShape)
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { applyZoom(scale - 0.5f) }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Outlined.ZoomOut, contentDescription = "Zoom out", modifier = Modifier.size(16.dp))
+                    IconButton(onClick = { applyZoom(scale - 0.5f) }) {
+                        Icon(Icons.Outlined.ZoomOut, contentDescription = "Zoom out", modifier = Modifier.size(18.dp))
                     }
-                    IconButton(onClick = { applyZoom(scale + 0.5f) }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Outlined.ZoomIn, contentDescription = "Zoom in", modifier = Modifier.size(16.dp))
+                    IconButton(onClick = { applyZoom(scale + 0.5f) }) {
+                        Icon(Icons.Outlined.ZoomIn, contentDescription = "Zoom in", modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -517,8 +496,6 @@ internal fun DoublePageSpreadView(
     onLongPressBitmap: (Bitmap) -> Unit,
     onBitmapReady: (Bitmap) -> Unit,
     modifier: Modifier = Modifier,
-    diskCacheManager: MangaDiskCacheManager? = null,
-    onRetryPage: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -539,8 +516,6 @@ internal fun DoublePageSpreadView(
             onTapNormalized = { lx, ly -> onTapNormalized(lx * 0.5f, ly) },
             onLongPressBitmap = onLongPressBitmap,
             onBitmapReady = onBitmapReady,
-            diskCacheManager = diskCacheManager,
-            onRetryPage = onRetryPage,
             modifier = Modifier.weight(1f).fillMaxSize(),
         )
         InteractiveMangaPageHost(
@@ -555,8 +530,6 @@ internal fun DoublePageSpreadView(
             onTapNormalized = { rx, ry -> onTapNormalized(0.5f + rx * 0.5f, ry) },
             onLongPressBitmap = onLongPressBitmap,
             onBitmapReady = {},
-            diskCacheManager = diskCacheManager,
-            onRetryPage = onRetryPage,
             modifier = Modifier.weight(1f).fillMaxSize(),
         )
     }
@@ -615,15 +588,17 @@ internal fun ReaderPageInfoBar(
     }
 
     val text = buildList {
-        add(chapterTitle.take(22))
+        if (settings.showChapterTitleInInfoBar) {
+            add(chapterTitle.take(22))
+        }
         add("${pageIndex + 1}/${totalPages.coerceAtLeast(1)}")
         if (settings.showClockInInfoBar && clockText.isNotEmpty()) add(clockText)
         if (settings.showBatteryInInfoBar && batteryPct >= 0) add("${batteryPct}%")
     }.joinToString(" · ")
 
     Surface(
-        shape = SquareShape,
-        color = Color.Black.copy(alpha = (0.72f * settings.pageInfoBarTransparency).coerceIn(0.2f, 0.9f)),
+        shape = RoundedCornerShape(999.dp),
+        color = Color.Black.copy(alpha = (0.65f * settings.pageInfoBarTransparency).coerceIn(0.15f, 0.85f)),
         contentColor = Color.White.copy(alpha = settings.pageInfoBarTransparency),
         modifier = modifier.testTag("reader_page_info_bar"),
     ) {
@@ -688,7 +663,7 @@ internal fun PageActionsBottomSheet(
     onOpenSettings: () -> Unit,
 ) {
     if (!visible) return
-    ModalBottomSheet(onDismissRequest = onDismiss, shape = SquareShape) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

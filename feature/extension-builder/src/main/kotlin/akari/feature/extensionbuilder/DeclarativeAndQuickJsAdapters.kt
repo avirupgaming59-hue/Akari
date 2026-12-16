@@ -6,7 +6,6 @@ import akari.core.media.CatalogChapterItem
 import akari.core.media.CatalogMediaItem
 import akari.core.media.CatalogSeriesDetail
 import akari.core.media.ExtensionManifest
-import akari.core.media.MangaChapterPageSpec
 import akari.core.media.MediaType
 import akari.core.media.RuntimeKind
 import com.dokar.quickjs.QuickJs
@@ -66,27 +65,6 @@ class DeclarativeJsoupRuntimeAdapter(
         return parseCatalogFromHtml(manifest, html, manifest.baseUrl, preferredMediaType)
     }
 
-    suspend fun fetchLatest(
-        manifest: ExtensionManifest,
-        preferredMediaType: MediaType,
-        maxPages: Int = 4,
-    ): List<CatalogMediaItem> {
-        permissionManager.requirePermission(manifest, ExtensionPermissionManager.PERM_DOM_EXTRACT)
-        permissionManager.requirePermission(manifest, ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS)
-        val collected = mutableListOf<CatalogMediaItem>()
-        val visited = hashSetOf<String>()
-        var nextUrl: String? = manifest.baseUrl
-        val limit = maxPages.coerceIn(1, 6)
-        while (!nextUrl.isNullOrBlank() && visited.size < limit && visited.add(nextUrl)) {
-            val html = sandbox.fetchBoundedText(manifest, nextUrl)
-            collected += parseCatalogFromHtml(manifest, html, nextUrl, preferredMediaType)
-            val doc = Jsoup.parse(html, nextUrl)
-            val candidateNext = doc.selectFirst("a[rel=next], .next a, a.next")?.absUrl("href")
-            nextUrl = candidateNext?.takeIf { isSafePublicUrl(it) && it !in visited }
-        }
-        return collected.distinctBy { it.title to it.detailUrl }
-    }
-
     override suspend fun fetchDetails(manifest: ExtensionManifest, item: CatalogMediaItem): CatalogSeriesDetail {
         permissionManager.requirePermission(manifest, ExtensionPermissionManager.PERM_DOM_EXTRACT)
         permissionManager.requirePermission(manifest, ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS)
@@ -117,66 +95,16 @@ class DeclarativeJsoupRuntimeAdapter(
         permissionManager.requirePermission(manifest, ExtensionPermissionManager.PERM_DOM_EXTRACT)
         permissionManager.requirePermission(manifest, ExtensionPermissionManager.PERM_NETWORK_PUBLIC_HTTPS)
         val html = sandbox.fetchBoundedText(manifest, chapterUrl)
-        return extractContentPreviewFromHtml(manifest, html, chapterUrl)
-    }
-
-    fun extractContentPreviewFromHtml(
-        manifest: ExtensionManifest,
-        html: String,
-        chapterUrl: String,
-    ): List<String> {
-        val rawSel = manifest.contentSelector.trim()
-        if (rawSel.startsWith("regex:", ignoreCase = true)) {
-            val pattern = rawSel.substringAfter(":").trim()
-            if (pattern.isNotBlank()) {
-                val regex = runCatching { Regex(pattern) }.getOrNull()
-                if (regex != null) {
-                    return regex.findAll(html)
-                        .take(120)
-                        .mapNotNull { m ->
-                            val raw = m.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: m.value
-                            val abs = resolveRelativeAgainstBase(chapterUrl, raw.trim())
-                            if (isSafePublicUrl(abs)) abs else null
-                        }
-                        .distinct()
-                        .toList()
-                }
-            }
-        }
         val doc = Jsoup.parse(html, chapterUrl)
-        val sel = rawSel.ifBlank {
-            "article p, img[src], img[data-src], img[data-lazy-src], img[data-original], video[src], video source[src], source[src], iframe[src]"
+        val sel = manifest.contentSelector.ifBlank {
+            "article p, img[src], img[data-src], video[src], video source[src], source[src], iframe[src]"
         }
-        return safeSelect(doc, sel).take(120).mapNotNull { el ->
+        return safeSelect(doc, sel).take(80).mapNotNull { el ->
             when (el.tagName().lowercase()) {
                 "img", "video", "source", "iframe" -> resolveImageOrMediaSrc(el)
                 "a" -> el.absUrl("href").takeIf { isSafePublicUrl(it) } ?: el.text().trim().takeIf { it.isNotBlank() }
                 else -> el.text().trim().takeIf { it.isNotBlank() }
             }
-        }
-    }
-
-    fun extractChapterImageManifest(
-        manifest: ExtensionManifest,
-        chapterId: String,
-        libraryEntryId: String,
-        chapterUrl: String,
-        html: String,
-    ): List<MangaChapterPageSpec> {
-        val now = System.currentTimeMillis()
-        val urls = extractContentPreviewFromHtml(manifest, html, chapterUrl)
-            .filter { isSafePublicUrl(it) }
-            .distinct()
-        return urls.mapIndexed { idx, imgUrl ->
-            MangaChapterPageSpec(
-                id = "${chapterId}_page_$idx",
-                chapterId = chapterId,
-                libraryEntryId = libraryEntryId,
-                pageIndex = idx,
-                imageUrl = imgUrl,
-                refererUrl = chapterUrl,
-                updatedAt = now,
-            )
         }
     }
 
@@ -189,7 +117,7 @@ class DeclarativeJsoupRuntimeAdapter(
         val doc = Jsoup.parse(html, baseUrl)
         val listSel = manifest.listSelector.ifBlank { "article, .card, .item, li" }
         val titleSel = manifest.titleSelector.ifBlank { "h1, h2, h3, a" }
-        val coverSel = manifest.coverSelector.ifBlank { "img[src], img[data-src], img[data-original]" }
+        val coverSel = manifest.coverSelector.ifBlank { "img[src], img[data-src]" }
         val cards = safeSelect(doc, listSel).take(40)
         return cards.mapIndexedNotNull { idx, el ->
             val titleEl = safeSelectFirst(el, titleSel) ?: safeSelectFirst(el, "a")
@@ -238,10 +166,9 @@ class DeclarativeJsoupRuntimeAdapter(
 
     private fun resolveImageOrMediaSrc(el: org.jsoup.nodes.Element): String? {
         val candidates = listOf(
+            el.absUrl("src"),
             el.absUrl("data-src"),
             el.absUrl("data-lazy-src"),
-            el.absUrl("data-original"),
-            el.absUrl("src"),
         )
         return candidates.firstOrNull { isSafePublicUrl(it) }
     }
@@ -644,12 +571,8 @@ class QuickJsRuntimeAdapter(
         return runCatching {
             doc.select(sel).take(80).mapNotNull { el ->
                 when (el.tagName().lowercase()) {
-                    "img", "video", "source", "iframe" -> listOf(
-                        el.absUrl("data-src"),
-                        el.absUrl("data-lazy-src"),
-                        el.absUrl("data-original"),
-                        el.absUrl("src"),
-                    ).firstOrNull { NetworkSecurityUtils.validatePublicHttpsUrl(it) is UrlValidationResult.Valid }
+                    "img", "video", "source", "iframe" -> listOf(el.absUrl("src"), el.absUrl("data-src"), el.absUrl("data-lazy-src"))
+                        .firstOrNull { NetworkSecurityUtils.validatePublicHttpsUrl(it) is UrlValidationResult.Valid }
                     "a" -> el.absUrl("href").takeIf {
                         NetworkSecurityUtils.validatePublicHttpsUrl(it) is UrlValidationResult.Valid
                     } ?: el.text().trim().takeIf { it.isNotBlank() }
@@ -657,30 +580,5 @@ class QuickJsRuntimeAdapter(
                 }
             }
         }.getOrDefault(emptyList())
-    }
-
-    suspend fun extractChapterImageManifest(
-        manifest: ExtensionManifest,
-        chapterId: String,
-        libraryEntryId: String,
-        chapterUrl: String,
-        html: String,
-    ): List<MangaChapterPageSpec> {
-        permissionManager.requirePermission(manifest, ExtensionPermissionManager.PERM_DOM_EXTRACT)
-        val evalResult = evaluateSandboxedScript(manifest, html, chapterUrl, operation = "pages").getOrNull()
-        val resolvedManifest = evalResult?.let {
-            runCatching {
-                val obj = JSONObject(it)
-                val customSel = obj.optString("contentSelector").ifBlank { manifest.contentSelector }
-                manifest.copy(contentSelector = customSel)
-            }.getOrDefault(manifest)
-        } ?: manifest
-        return domFallback.extractChapterImageManifest(
-            manifest = resolvedManifest,
-            chapterId = chapterId,
-            libraryEntryId = libraryEntryId,
-            chapterUrl = chapterUrl,
-            html = html,
-        )
     }
 }

@@ -1,0 +1,41 @@
+package akari.core.media.catalog
+
+import akari.core.media.catalog.ReaderImplementationStatus as Impl
+
+internal fun entry(
+    number: Int,
+    name: String,
+    desc: String,
+    cat: ReaderDrawerCategory,
+    sub: String,
+    type: ReaderSettingControlType,
+    key: String = "custom_$number",
+    status: Impl = Impl.UI_ONLY,
+    options: List<String> = emptyList(),
+    default: String = "",
+    min: Float = 0f,
+    max: Float = 100f,
+    step: Float = 1f,
+    unit: String = "",
+    hw: HardwareRequirement = HardwareRequirement.NONE,
+    synonyms: List<String> = emptyList(),
+    editor: ReaderDedicatedEditorType? = null,
+): ReaderSettingEntry = ReaderSettingEntry(
+    number = number,
+    exactName = name,
+    shortDescription = desc,
+    drawerCategory = cat,
+    subcategory = sub,
+    controlType = type,
+    backingKey = key,
+    implementationStatus = status,
+    options = options,
+    defaultValue = default,
+    rangeMin = min,
+    rangeMax = max,
+    rangeStep = step,
+    unitSuffix = unit,
+    hardwareRequirement = hw,
+    searchSynonyms = synonyms,
+    editorType = editor,
+)

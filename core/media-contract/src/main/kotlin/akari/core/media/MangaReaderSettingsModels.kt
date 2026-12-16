@@ -254,7 +254,26 @@ data class MangaReaderSettings(
     val highContrastDisplay: Boolean = false,
     val einkRefreshIntervalPages: Int = 5,
     val einkFlashMode: MangaEInkFlashMode = MangaEInkFlashMode.FAST_REGAL,
-    val einkVisualMode: EInkVisualMode = EInkVisualMode.STANDARD_OLED,
+
+    // 11. Extended Wired Runtime Controls & 19-Drawer Catalog Overrides (Single Source of Truth)
+    val readerProfileName: String = "Default",
+    val showPageSlider: Boolean = true,
+    val showChapterTitleInInfoBar: Boolean = true,
+    val pageContrastBoost: Float = 1.0f,
+    val colorTemperatureShift: Float = 0f,
+    val blueLightFilterStrength: Float = 0f,
+    val guidedViewEnabled: Boolean = false,
+    val tapHoldDurationMs: Int = 450,
+    val preloadPrevCount: Int = 1,
+    val volumeButtonStepPages: Int = 1,
+    val gestureLeftSwipeAction: String = "Next Page",
+    val gestureRightSwipeAction: String = "Prev Page",
+    val gestureTwoFingerTapAction: String = "Toggle Menu",
+    val ocrScriptCode: String = "JAPANESE",
+    val autoTranslateOcr: Boolean = true,
+    val exportFormat: String = "PNG",
+    val exportQuality: Int = 95,
+    val customSettingValues: Map<String, String> = emptyMap(),
 ) {
     fun normalized(): MangaReaderSettings {
         val safeZones = if (customTapZones.size == 9) {
@@ -283,6 +302,13 @@ data class MangaReaderSettings(
             maxPageRetryAttempts = maxPageRetryAttempts.coerceIn(0, 5),
             diskCacheSizeMb = diskCacheSizeMb.coerceIn(64, 1024),
             einkRefreshIntervalPages = einkRefreshIntervalPages.coerceIn(1, 20),
+            pageContrastBoost = pageContrastBoost.coerceIn(0.8f, 1.6f),
+            colorTemperatureShift = colorTemperatureShift.coerceIn(-1.0f, 1.0f),
+            blueLightFilterStrength = blueLightFilterStrength.coerceIn(0f, 0.6f),
+            tapHoldDurationMs = tapHoldDurationMs.coerceIn(250, 1000),
+            preloadPrevCount = preloadPrevCount.coerceIn(0, 4),
+            volumeButtonStepPages = volumeButtonStepPages.coerceIn(1, 3),
+            exportQuality = exportQuality.coerceIn(70, 100),
         )
     }
 
@@ -403,12 +429,35 @@ data class MangaReaderOverride(
     val highContrastDisplay: Boolean? = null,
     val einkRefreshIntervalPages: Int? = null,
     val einkFlashMode: MangaEInkFlashMode? = null,
-    val einkVisualMode: EInkVisualMode? = null,
+
+    val readerProfileName: String? = null,
+    val showPageSlider: Boolean? = null,
+    val showChapterTitleInInfoBar: Boolean? = null,
+    val pageContrastBoost: Float? = null,
+    val colorTemperatureShift: Float? = null,
+    val blueLightFilterStrength: Float? = null,
+    val guidedViewEnabled: Boolean? = null,
+    val tapHoldDurationMs: Int? = null,
+    val preloadPrevCount: Int? = null,
+    val volumeButtonStepPages: Int? = null,
+    val gestureLeftSwipeAction: String? = null,
+    val gestureRightSwipeAction: String? = null,
+    val gestureTwoFingerTapAction: String? = null,
+    val ocrScriptCode: String? = null,
+    val autoTranslateOcr: Boolean? = null,
+    val exportFormat: String? = null,
+    val exportQuality: Int? = null,
+    val customSettingValues: Map<String, String>? = null,
 ) {
     fun isEmpty(): Boolean = this == MangaReaderOverride()
 
     fun applyTo(base: MangaReaderSettings): MangaReaderSettings {
         if (isEmpty()) return base
+        val mergedCustom = if (customSettingValues.isNullOrEmpty()) {
+            base.customSettingValues
+        } else {
+            base.customSettingValues + customSettingValues
+        }
         return base.copy(
             readingMode = readingMode ?: base.readingMode,
             pageTransitionAnimation = pageTransitionAnimation ?: base.pageTransitionAnimation,
@@ -480,7 +529,24 @@ data class MangaReaderOverride(
             highContrastDisplay = highContrastDisplay ?: base.highContrastDisplay,
             einkRefreshIntervalPages = einkRefreshIntervalPages ?: base.einkRefreshIntervalPages,
             einkFlashMode = einkFlashMode ?: base.einkFlashMode,
-            einkVisualMode = einkVisualMode ?: base.einkVisualMode,
+            readerProfileName = readerProfileName ?: base.readerProfileName,
+            showPageSlider = showPageSlider ?: base.showPageSlider,
+            showChapterTitleInInfoBar = showChapterTitleInInfoBar ?: base.showChapterTitleInInfoBar,
+            pageContrastBoost = pageContrastBoost ?: base.pageContrastBoost,
+            colorTemperatureShift = colorTemperatureShift ?: base.colorTemperatureShift,
+            blueLightFilterStrength = blueLightFilterStrength ?: base.blueLightFilterStrength,
+            guidedViewEnabled = guidedViewEnabled ?: base.guidedViewEnabled,
+            tapHoldDurationMs = tapHoldDurationMs ?: base.tapHoldDurationMs,
+            preloadPrevCount = preloadPrevCount ?: base.preloadPrevCount,
+            volumeButtonStepPages = volumeButtonStepPages ?: base.volumeButtonStepPages,
+            gestureLeftSwipeAction = gestureLeftSwipeAction ?: base.gestureLeftSwipeAction,
+            gestureRightSwipeAction = gestureRightSwipeAction ?: base.gestureRightSwipeAction,
+            gestureTwoFingerTapAction = gestureTwoFingerTapAction ?: base.gestureTwoFingerTapAction,
+            ocrScriptCode = ocrScriptCode ?: base.ocrScriptCode,
+            autoTranslateOcr = autoTranslateOcr ?: base.autoTranslateOcr,
+            exportFormat = exportFormat ?: base.exportFormat,
+            exportQuality = exportQuality ?: base.exportQuality,
+            customSettingValues = mergedCustom,
         ).normalized()
     }
 }
@@ -548,7 +614,6 @@ object MangaSettingCatalog {
         MangaSettingDescriptor("manga.rgb565", MangaReaderCategory.MEMORY_PERFORMANCE, "RGB_565 Safe Decode", "AKARI"),
         MangaSettingDescriptor("manga.disk_cache", MangaReaderCategory.MEMORY_PERFORMANCE, "Disk Cache & Low-RAM Trim", "AKARI/Mihon"),
         MangaSettingDescriptor("manga.accessibility_static", MangaReaderCategory.EINK_ACCESSIBILITY, "Reduced Animations & High Contrast", "Kotatsu/Komikku"),
-        MangaSettingDescriptor("manga.eink_visual_mode", MangaReaderCategory.EINK_ACCESSIBILITY, "E-Ink Visual Mode", "AKARI"),
         MangaSettingDescriptor("manga.eink_hardware", MangaReaderCategory.EINK_ACCESSIBILITY, "E-Ink Refresh & Flash", "Kotatsu/Komikku", requiresEInkHardware = true),
     )
 }

@@ -1,24 +1,5 @@
 package eu.kanade.tachiyomi.ui.screens
 
-import akari.core.common.KeystoreCryptoVault
-import akari.core.database.BookmarkRepository
-import akari.core.database.HistoryRepository
-import akari.core.database.LibraryRepository
-import akari.core.database.SettingsRepository
-import akari.core.designsystem.AkariCompactButton
-import akari.core.designsystem.AkariCompactTextButton
-import akari.core.designsystem.AkariCompactTonalButton
-import akari.core.designsystem.AkariCompactUi
-import akari.core.designsystem.AkariEmptyState
-import akari.core.designsystem.AkariStatusPill
-import akari.core.designsystem.SquareShape
-import akari.core.media.AkariThemePreset
-import akari.core.media.EInkVisualMode
-import akari.core.media.MediaType
-import akari.core.media.ThemeMode
-import akari.feature.aicore.AIExecutionEngine
-import akari.feature.aicore.AIProviderHealth
-import akari.feature.aicore.OpenAiCompatibleAIProvider
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -80,6 +61,23 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import akari.core.common.KeystoreCryptoVault
+import akari.core.database.BookmarkRepository
+import akari.core.database.HistoryRepository
+import akari.core.database.LibraryRepository
+import akari.core.database.SettingsRepository
+import akari.core.designsystem.AkariCompactButton
+import akari.core.designsystem.AkariCompactTextButton
+import akari.core.designsystem.AkariCompactTonalButton
+import akari.core.designsystem.AkariCompactUi
+import akari.core.designsystem.AkariEmptyState
+import akari.core.designsystem.AkariStatusPill
+import akari.core.media.AkariThemePreset
+import akari.core.media.MediaType
+import akari.core.media.ThemeMode
+import akari.feature.aicore.AIExecutionEngine
+import akari.feature.aicore.AIProviderHealth
+import akari.feature.aicore.OpenAiCompatibleAIProvider
 import kotlinx.coroutines.launch
 
 @Composable
@@ -98,7 +96,6 @@ fun MoreTab(
     onOpenPrivacyDashboard: () -> Unit,
     onOpenHistoryBookmarks: () -> Unit,
     onOpenDiagnostics: () -> Unit,
-    onOpenUniversalCatalog: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
@@ -113,7 +110,6 @@ fun MoreTab(
     ) {
         Text("Tools & Settings", style = MaterialTheme.typography.titleMedium)
 
-        MoreNavCard("Universal Manga Catalog", "Unified library, multi-source & offline", Icons.Default.Public, "more_universal_catalog", onOpenUniversalCatalog)
         MoreNavCard("Ecosystem Manager (33)", "Catalog, JS, OPDS & server adapters", Icons.Default.Public, "more_ecosystem", onOpenEcosystemManager)
         MoreNavCard("Runtime Manager (8)", "Manage sandboxed runtime engines", Icons.Default.Memory, "more_runtime", onOpenRuntimeManager)
         MoreNavCard("Extensions & AI Builder", "Build, validate & import packages", Icons.Default.Extension, "more_ext", onOpenExtensionBuilder)
@@ -195,44 +191,12 @@ fun MoreTab(
                             selected = (settings?.appLanguageTag ?: "system") == tag,
                             onClick = {
                                 scope.launch { settingsRepository.setLanguageTag(tag) }
-                                val locales = if (tag == "system") {
-                                    LocaleListCompat.getEmptyLocaleList()
-                                } else {
-                                    LocaleListCompat.forLanguageTags(tag)
-                                }
+                                val locales = if (tag == "system") LocaleListCompat.getEmptyLocaleList()
+                                else LocaleListCompat.forLanguageTags(tag)
                                 AppCompatDelegate.setApplicationLocales(locales)
                             },
-                            shape = SquareShape,
                             label = { Text(label, style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.height(28.dp),
-                        )
-                    }
-                }
-
-                Text("Display / E-Ink Visual Mode", style = MaterialTheme.typography.labelMedium)
-                val currentVisualMode = settings?.einkVisualMode ?: EInkVisualMode.STANDARD_OLED
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EInkVisualMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = currentVisualMode == mode,
-                            onClick = { scope.launch { settingsRepository.setEInkVisualMode(mode) } },
-                            shape = SquareShape,
-                            label = { Text(mode.label, style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.height(28.dp).testTag("settings_eink_mode_${mode.name}"),
-                        )
-                    }
-                }
-
-                Text("Manga Disk Cache Budget", style = MaterialTheme.typography.labelMedium)
-                val currentCacheMb = settings?.diskCacheMaxMb ?: 256
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(128, 256, 512, 1024).forEach { mb ->
-                        FilterChip(
-                            selected = currentCacheMb == mb,
-                            onClick = { scope.launch { settingsRepository.setDiskCacheMaxMb(mb) } },
-                            shape = SquareShape,
-                            label = { Text("$mb MB", style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.height(28.dp).testTag("settings_cache_mb_$mb"),
                         )
                     }
                 }
@@ -248,7 +212,6 @@ fun MoreTab(
     if (showAboutDialog) {
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
-            shape = SquareShape,
             title = { Text("About AKARI", style = MaterialTheme.typography.titleMedium) },
             text = {
                 Text(
@@ -367,12 +330,7 @@ fun AISettingsScreen(
                     OutlinedTextField(
                         value = byokApiKey,
                         onValueChange = { byokApiKey = it },
-                        label = {
-                            Text(
-                                if (hasStoredKey) "Key Stored in Keystore (Enter to replace)" else "API Key (Encrypted in Keystore)",
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        },
+                        label = { Text(if (hasStoredKey) "Key Stored in Keystore (Enter to replace)" else "API Key (Encrypted in Keystore)", style = MaterialTheme.typography.labelSmall) },
                         textStyle = MaterialTheme.typography.bodySmall,
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,

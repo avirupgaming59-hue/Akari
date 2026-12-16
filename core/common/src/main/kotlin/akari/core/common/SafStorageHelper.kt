@@ -30,13 +30,7 @@ object SafStorageHelper {
         val resolver = context.contentResolver
         var name = "imported_item"
         var size = -1L
-        resolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
-            null,
-            null,
-            null,
-        )
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
             ?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -82,12 +76,7 @@ object SafStorageHelper {
         return entries.sortedWith(naturalFileNameComparator)
     }
 
-    fun readZipEntryBytes(
-        context: Context,
-        archiveUri: Uri,
-        targetEntryName: String,
-        maxBytes: Int = 20 * 1024 * 1024,
-    ): ByteArray? {
+    fun readZipEntryBytes(context: Context, archiveUri: Uri, targetEntryName: String, maxBytes: Int = 20 * 1024 * 1024): ByteArray? {
         context.contentResolver.openInputStream(archiveUri)?.use { raw ->
             ZipInputStream(BufferedInputStream(raw)).use { zis ->
                 var entry = zis.nextEntry

@@ -68,7 +68,6 @@ import akari.core.designsystem.AkariCompactOutlinedButton
 import akari.core.designsystem.AkariCompactTonalButton
 import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariStatusPill
-import akari.core.designsystem.SquareShape
 import akari.feature.aicore.AIExecutionEngine
 import akari.feature.aicore.AIRequest
 import akari.feature.aicore.AIStreamEvent
@@ -505,7 +504,7 @@ fun UniversalBrowserScreen(
 
     if (showReaderSheet && report != null) {
         val r = report!!
-        ModalBottomSheet(onDismissRequest = { showReaderSheet = false }, shape = SquareShape) {
+        ModalBottomSheet(onDismissRequest = { showReaderSheet = false }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

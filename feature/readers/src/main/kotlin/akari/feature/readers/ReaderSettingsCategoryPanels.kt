@@ -47,9 +47,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import akari.core.designsystem.SquareCornerShape
-import akari.core.designsystem.SquareShape
-import akari.core.media.EInkVisualMode
 import akari.core.media.MangaBackgroundPreset
 import akari.core.media.MangaCropMode
 import akari.core.media.MangaEInkFlashMode
@@ -83,12 +80,6 @@ internal fun ReaderSettingsCategoryContent(
     cacheBudgetKb: Int,
     onClearCacheNow: () -> Unit,
     onMutate: SettingsMutator,
-    diskUsageBytes: Long = 0L,
-    diskBudgetBytes: Long = 256L * 1024L * 1024L,
-    onClearDiskCache: (() -> Unit)? = null,
-    onDiskCacheMbChanged: ((Int) -> Unit)? = null,
-    activeVisualMode: EInkVisualMode = EInkVisualMode.STANDARD_OLED,
-    onEInkVisualModeChanged: ((EInkVisualMode) -> Unit)? = null,
 ) {
     when (category) {
         MangaReaderCategory.READING_MODES -> ReadingModesPanel(settings, onMutate)
@@ -103,20 +94,10 @@ internal fun ReaderSettingsCategoryContent(
             settings = settings,
             cacheSizeKb = cacheSizeKb,
             cacheBudgetKb = cacheBudgetKb,
-            diskUsageBytes = diskUsageBytes,
-            diskBudgetBytes = diskBudgetBytes,
             onClearCacheNow = onClearCacheNow,
-            onClearDiskCache = onClearDiskCache,
-            onDiskCacheMbChanged = onDiskCacheMbChanged,
             onMutate = onMutate,
         )
-        MangaReaderCategory.EINK_ACCESSIBILITY -> EInkAccessibilityPanel(
-            s = settings,
-            einkInfo = einkInfo,
-            activeVisualMode = activeVisualMode,
-            onEInkVisualModeChanged = onEInkVisualModeChanged,
-            onMutate = onMutate,
-        )
+        MangaReaderCategory.EINK_ACCESSIBILITY -> EInkAccessibilityPanel(settings, einkInfo, onMutate)
     }
 }
 
@@ -559,8 +540,7 @@ private fun TapZonesPanel(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(36.dp)
-                                .clip(SquareShape)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), SquareShape)
+                                .clip(RoundedCornerShape(7.dp))
                                 .background(bgColor)
                                 .clickable {
                                     val all = MangaTapAction.entries
@@ -628,12 +608,7 @@ private fun AppearancePanel(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .clip(SquareShape)
-                    .border(
-                        width = 1.dp,
-                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                        shape = SquareShape,
-                    )
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable {
                         onMutate({ it.copy(backgroundPreset = preset) }, { it.copy(backgroundPreset = preset) })
                     }
@@ -642,12 +617,12 @@ private fun AppearancePanel(
                 Box(
                     modifier = Modifier
                         .size(22.dp)
-                        .clip(SquareCornerShape(1.dp))
+                        .clip(CircleShape)
                         .background(swatch)
                         .border(
                             width = if (selected) 2.dp else 1.dp,
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                            shape = SquareCornerShape(1.dp),
+                            shape = CircleShape,
                         ),
                 )
                 Spacer(Modifier.height(3.dp))
@@ -859,11 +834,7 @@ private fun MemoryPerformancePanel(
     settings: MangaReaderSettings,
     cacheSizeKb: Int,
     cacheBudgetKb: Int,
-    diskUsageBytes: Long,
-    diskBudgetBytes: Long,
     onClearCacheNow: () -> Unit,
-    onClearDiskCache: (() -> Unit)?,
-    onDiskCacheMbChanged: ((Int) -> Unit)?,
     onMutate: SettingsMutator,
 ) {
     SectionLabel("Memory profile")
@@ -895,29 +866,14 @@ private fun MemoryPerformancePanel(
             onMutate({ it.copy(autoClearCacheOnLowMemory = v) }, { it.copy(autoClearCacheOnLowMemory = v) })
         },
     )
-    SectionLabel("Disk cache limit")
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-        listOf(128, 256, 512, 1024).forEach { presetMb ->
-            CompactChoiceChip(
-                label = "$presetMb MB",
-                selected = settings.diskCacheSizeMb == presetMb,
-                testTag = "setting_disk_cache_$presetMb",
-                onClick = {
-                    onMutate({ it.copy(diskCacheSizeMb = presetMb) }, { it.copy(diskCacheSizeMb = presetMb) })
-                    onDiskCacheMbChanged?.invoke(presetMb)
-                },
-            )
-        }
-    }
     CompactSliderRow(
-        title = "Custom disk cache",
+        title = "Disk cache",
         valueLabel = "${settings.diskCacheSizeMb} MB",
         value = settings.diskCacheSizeMb.toFloat(),
         range = 64f..1024f,
         onValueChange = { v ->
             val mb = (v / 32f).roundToInt() * 32
             onMutate({ it.copy(diskCacheSizeMb = mb) }, { it.copy(diskCacheSizeMb = mb) })
-            onDiskCacheMbChanged?.invoke(mb)
         },
     )
     Row(
@@ -934,10 +890,9 @@ private fun MemoryPerformancePanel(
         )
         Surface(
             color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = SquareShape,
+            shape = RoundedCornerShape(7.dp),
             modifier = Modifier
-                .clip(SquareShape)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquareShape)
+                .clip(RoundedCornerShape(7.dp))
                 .clickable(onClick = onClearCacheNow)
                 .padding(horizontal = 9.dp, vertical = 4.dp),
         ) {
@@ -948,79 +903,14 @@ private fun MemoryPerformancePanel(
             )
         }
     }
-    val usedMb = diskUsageBytes / (1024.0 * 1024.0)
-    val budgetMb = (diskBudgetBytes / (1024L * 1024L)).coerceAtLeast(1L)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 3.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "Disk usage: ${String.format("%.1f", usedMb)} / $budgetMb MB",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (onClearDiskCache != null) {
-            Surface(
-                color = MaterialTheme.colorScheme.errorContainer,
-                shape = SquareShape,
-                modifier = Modifier
-                    .clip(SquareShape)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SquareShape)
-                    .clickable(onClick = onClearDiskCache)
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
-                    .testTag("clear_disk_cache_btn"),
-            ) {
-                Text(
-                    text = "Clear Disk",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                )
-            }
-        }
-    }
 }
 
 @Composable
 private fun EInkAccessibilityPanel(
     s: MangaReaderSettings,
     einkInfo: EInkHardwareInfo,
-    activeVisualMode: EInkVisualMode,
-    onEInkVisualModeChanged: ((EInkVisualMode) -> Unit)?,
     onMutate: SettingsMutator,
 ) {
-    SectionLabel("Visual theme mode")
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-        EInkVisualMode.entries.forEach { mode ->
-            CompactChoiceChip(
-                label = mode.label,
-                selected = activeVisualMode == mode,
-                testTag = "setting_eink_visual_${mode.name}",
-                onClick = {
-                    val autoHighContrast = mode == EInkVisualMode.HIGH_CONTRAST
-                    val autoGrayscale = mode == EInkVisualMode.GRAYSCALE
-                    onMutate(
-                        {
-                            it.copy(
-                                highContrastDisplay = if (autoHighContrast) true else it.highContrastDisplay,
-                                grayscaleFilter = if (autoGrayscale) true else it.grayscaleFilter,
-                            )
-                        },
-                        {
-                            it.copy(
-                                highContrastDisplay = if (autoHighContrast) true else it.highContrastDisplay,
-                                grayscaleFilter = if (autoGrayscale) true else it.grayscaleFilter,
-                            )
-                        },
-                    )
-                    onEInkVisualModeChanged?.invoke(mode)
-                },
-            )
-        }
-    }
-
     CompactSwitchRow(
         title = "Reduced animations",
         checked = s.reducedAnimations,
@@ -1102,14 +992,14 @@ private fun CompactChoiceChip(
     Surface(
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        shape = SquareShape,
+        shape = RoundedCornerShape(8.dp),
         modifier = (if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .height(28.dp)
-            .clip(SquareShape)
+            .clip(RoundedCornerShape(8.dp))
             .border(
                 width = 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
-                shape = SquareShape,
+                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(8.dp),
             )
             .clickable(onClick = onClick),
     ) {

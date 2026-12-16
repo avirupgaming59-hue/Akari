@@ -16,7 +16,7 @@ import javax.crypto.spec.GCMParameterSpec
  * Secrets are encrypted under a device-bound hardware-backed key and never
  * stored in plaintext or exported in portable backups.
  */
-open class KeystoreCryptoVault(
+class KeystoreCryptoVault(
     private val context: Context,
     private val keyAlias: String = DEFAULT_KEY_ALIAS,
 ) {
@@ -42,7 +42,7 @@ open class KeystoreCryptoVault(
         return keyGen.generateKey()
     }
 
-    open fun storeSecret(secretId: String, plaintext: String) {
+    fun storeSecret(secretId: String, plaintext: String) {
         if (plaintext.isBlank()) {
             deleteSecret(secretId)
             return
@@ -56,7 +56,7 @@ open class KeystoreCryptoVault(
         prefs.edit().putString(KEY_PREFIX + secretId, encoded).commit()
     }
 
-    open fun readSecret(secretId: String): String? {
+    fun readSecret(secretId: String): String? {
         val stored = prefs.getString(KEY_PREFIX + secretId, null) ?: return null
         val parts = stored.split(":", limit = 2)
         if (parts.size != 2) return null

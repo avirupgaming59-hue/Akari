@@ -66,7 +66,6 @@ import akari.core.designsystem.AkariCompactTextButton
 import akari.core.designsystem.AkariCompactTonalButton
 import akari.core.designsystem.AkariCompactUi
 import akari.core.designsystem.AkariStatusPill
-import akari.core.designsystem.SquareShape
 import akari.core.media.EcosystemCompatibilityLevel
 import akari.core.media.EcosystemDefinition
 import akari.core.media.ExtensionManifest
@@ -473,7 +472,6 @@ fun EcosystemManagerScreen(
         val runtimeDesc = ExtensionRuntimeRegistry.findById(eco.runtimeId)
         AlertDialog(
             onDismissRequest = { selectedDetailEco = null },
-            shape = SquareShape,
             title = { Text("${eco.name} Compatibility", style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column(
@@ -494,15 +492,7 @@ fun EcosystemManagerScreen(
             confirmButton = {
                 AkariCompactButton(onClick = {
                     val targetUrl = eco.defaultRepoUrl.ifBlank { "https://example.org" }
-                    val builderEco = if (eco.compatibilityLevel in setOf(
-                            EcosystemCompatibilityLevel.RUNTIME_AVAILABLE,
-                            EcosystemCompatibilityLevel.INSTALLABLE,
-                            EcosystemCompatibilityLevel.EXECUTION_VERIFIED,
-                            EcosystemCompatibilityLevel.FULLY_COMPATIBLE,
-                        ) && eco.runtimeKind != RuntimeKind.APK_METADATA_INSPECTOR &&
-                        eco.runtimeKind != RuntimeKind.WASM_SANDBOX_BRIDGE &&
-                        eco.runtimeKind != RuntimeKind.REPO_JSON_ADAPTER
-                    ) eco.id else "AKARI_JS"
+                    val builderEco = if (eco.runtimeKind == RuntimeKind.APK_METADATA_INSPECTOR) "AKARI_JS" else eco.id
                     selectedDetailEco = null
                     onOpenExtensionBuilder(targetUrl, builderEco)
                 }) {
@@ -525,7 +515,7 @@ fun EcosystemManagerScreen(
         var sheetFeedback by remember(eco.id) { mutableStateOf<String?>(null) }
         val installedForEco = installedExtensions.filter { it.ecosystem == eco.id }
 
-        ModalBottomSheet(onDismissRequest = { catalogSheetEco = null }, shape = SquareShape) {
+        ModalBottomSheet(onDismissRequest = { catalogSheetEco = null }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
