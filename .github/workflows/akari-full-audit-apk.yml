@@ -24,6 +24,29 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Validate Android resource names
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import defaultdict
+
+          root = Path("app/src/main/res")
+          resources = defaultdict(list)
+          for path in root.glob("*/*"):
+              if not path.is_file():
+                  continue
+              resources[(path.parent.name, path.stem)].append(path.name)
+
+          duplicates = {key: names for key, names in resources.items() if len(names) > 1}
+          if duplicates:
+              for (folder, name), files in sorted(duplicates.items()):
+                  print(f"Duplicate Android resource: {folder}/{name}: {', '.join(files)}")
+              raise SystemExit(1)
+          print("Android resource filenames are unique.")
+          PY
+
       - name: Set up JDK 21
         uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
