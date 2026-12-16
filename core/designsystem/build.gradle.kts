@@ -26,9 +26,9 @@ dependencies {
     api(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.ui)
     api(libs.androidx.compose.ui.graphics)
-    api(libs.androidx.compose.ui.tooling.preview)
+    api(libs.androidx.compose.uiToolingPreview)
     api(libs.androidx.compose.foundation)
     api(libs.androidx.compose.material3)
     api(libs.androidx.compose.material.icons.extended)
-    debugApi(libs.androidx.compose.ui.tooling)
+    debugApi(libs.androidx.compose.uiTooling)
 }
