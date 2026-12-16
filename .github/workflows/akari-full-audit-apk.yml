@@ -39,14 +39,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;29.0.14206865"
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
           echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
           echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
           java -version
           sdkmanager --list_installed
-          test -d "${ANDROID_HOME}/platforms/android-37.2"
-          test -d "${ANDROID_HOME}/build-tools/37.0.0"
-          test -d "${ANDROID_HOME}/ndk/29.0.14206865"
+          test -d "${ANDROID_HOME}/platforms/android-36"
+          test -d "${ANDROID_HOME}/build-tools/36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
@@ -57,10 +56,6 @@ jobs:
           set -euo pipefail
           chmod +x ./gradlew
           ./gradlew --version
-
-      - name: Apply repository formatting
-        run: ./gradlew spotlessApply --no-daemon --max-workers=2 --stacktrace --console=plain
-
 
       - name: Run all Gradle checks, unit tests, lint, and debug APK build
         run: ./gradlew check lintDebug :app:assembleDebug --continue --no-daemon --max-workers=2 --stacktrace --console=plain
@@ -115,7 +110,7 @@ jobs:
           packages: platform-tools
 
       - name: Install Android build and API 30 emulator components
-        run: sdkmanager --install "platforms;android-37.2" "platforms;android-30" "build-tools;37.0.0" "ndk;29.0.14206865"
+        run: sdkmanager --install "platforms;android-36" "platforms;android-30" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
