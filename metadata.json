@@ -1,8 +1,6 @@
 {
   "name": "AKARI",
-  "description": "Manga, comic, and novel reader with library management, customizable viewer, universal extension repositories, and AI translation workspace.",
+  "description": "Material 3 manga reader and Universal Extension Hub with library categories, multi-mode reader, history, updates, and verified repository discovery.",
   "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

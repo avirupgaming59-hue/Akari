@@ -1,11 +1,9 @@
-# Notices and attribution
+# Notices and Attribution
 
-AKARI uses Mihon as a reference for its reading-app experience.
+AKARI draws architectural and UI inspiration from Mihon and the open-source Android reading ecosystem.
 
 Mihon is an open-source project distributed under the Apache License 2.0:
 - Upstream project: https://github.com/mihonapp/mihon
 - License: Apache-2.0
 
-If Mihon source files, modified source files, or assets are copied into AKARI, retain applicable copyright, patent, trademark, attribution, and license notices. Mark modified files appropriately where required. Do not imply that Mihon maintainers endorse AKARI.
-
-This notice is not a substitute for retaining the complete upstream license and any NOTICE files when source code is imported. Before importing source, verify the exact upstream revision and copy all applicable license/notice files.
+All third-party libraries (Jetpack Compose, Room, Media3, OkHttp, Coil, Firebase Android SDKs, ML Kit) retain their respective open-source licenses. AKARI hosts no third-party copyrighted content and enforces Google Play Developer Program compliance by sandboxing all extensions as declarative HTTPS/JSON manifests without external executable code loading.

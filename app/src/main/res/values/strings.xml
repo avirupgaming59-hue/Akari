@@ -1,19 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AKARI</string>
-    <string name="nav_library">Library</string>
-    <string name="nav_updates">Updates</string>
-    <string name="nav_history">History</string>
-    <string name="nav_browse">Browse</string>
-    <string name="nav_more">More</string>
+    <string name="app_tagline">Manga Reader &amp; Universal Extension Hub</string>
+
+    <!-- Top-Level Tabs -->
+    <string name="tab_library">Library</string>
+    <string name="tab_updates">Updates</string>
+    <string name="tab_history">History</string>
+    <string name="tab_browse">Browse</string>
+    <string name="tab_more">More</string>
+
+    <!-- Common Actions -->
+    <string name="action_back">Back</string>
+    <string name="action_add">Add</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_save">Save</string>
     <string name="action_search">Search</string>
     <string name="action_filter">Filter</string>
-    <string name="action_settings">Settings</string>
-    <string name="action_continue_reading">Continue reading</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_resume">Resume</string>
     <string name="action_start_reading">Start reading</string>
-    <string name="empty_library_title">Your library is empty</string>
-    <string name="empty_library_subtitle">Add titles from Browse or import local CBZ/EPUB files to begin reading.</string>
-    <string name="empty_updates_title">No recent updates</string>
-    <string name="empty_history_title">No reading history yet</string>
-    <string name="empty_downloads_title">Download queue is empty</string>
+    <string name="action_continue_reading">Continue reading</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_invert_selection">Invert selection</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_close">Close</string>
+
+    <!-- Library -->
+    <string name="library_empty_title">Your library is empty</string>
+    <string name="library_empty_subtitle">Browse MangaDex or Local Archive to add titles to your collection.</string>
+    <string name="library_browse_sources">Browse Sources</string>
+    <string name="library_random_manga">Open random manga</string>
+    <string name="library_update_all">Update library</string>
+    <string name="library_display_settings">Display &amp; Filters</string>
+    <string name="library_search_hint">Search library titles, authors, tags…</string>
+
+    <!-- Updates & History -->
+    <string name="updates_empty_title">No recent chapter updates</string>
+    <string name="updates_empty_subtitle">Pull to refresh or tap check for updates to scan your library.</string>
+    <string name="updates_upcoming_title">Release Calendar</string>
+    <string name="history_empty_title">Nothing read recently</string>
+    <string name="history_empty_subtitle">Chapters you open will appear here so you can jump right back in.</string>
+    <string name="history_clear_all">Clear all history</string>
+    <string name="history_clear_confirm">Remove all reading history entries? Your library progress and bookmarks stay intact.</string>
+
+    <!-- Browse & Sources -->
+    <string name="browse_sources">Sources</string>
+    <string name="browse_extensions">Extensions</string>
+    <string name="browse_migrate">Migrate</string>
+    <string name="browse_global_search_hint">Search across MangaDex &amp; Local sources…</string>
+
+    <!-- More & Settings -->
+    <string name="more_downloaded_only">Downloaded only</string>
+    <string name="more_downloaded_only_desc">Show only locally cached or downloaded chapters</string>
+    <string name="more_incognito_mode">Incognito mode</string>
+    <string name="more_incognito_mode_desc">Pause reading history logging</string>
+    <string name="more_download_queue">Download queue</string>
+    <string name="more_categories">Categories</string>
+    <string name="more_stats">Statistics</string>
+    <string name="more_data_backup">Backup &amp; Restore</string>
+    <string name="more_universal_hub">Universal Repositories</string>
+    <string name="more_universal_settings">Universal Settings</string>
+    <string name="more_settings">Settings</string>
+    <string name="more_about">About AKARI</string>
+    <string name="more_onboarding">Getting Started Guide</string>
+
+    <!-- Errors & Messages -->
+    <string name="error_no_next_chapter">No unread chapter available</string>
+    <string name="error_network_generic">Unable to reach remote source. Showing offline content.</string>
 </resources>

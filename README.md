@@ -1,24 +1,29 @@
-# AKARI
+# AKARI — Universal Manga, Comic, Novel, Anime & Video Reader
 
-AKARI is a Kotlin and Jetpack Compose Android reader for manga, webtoons, and light novels, inspired by the Mihon reading-app experience and enhanced with a Universal Extension Repository trust boundary and optional user-configured AI translation tooling.
+AKARI is an Android 11+ (minSdk 26 / targetSdk 36) Kotlin & Jetpack Compose universal reader and media hub designed around a **Permanent Square E-book UI** (`#FFFFFF` background, `#111111` borders, unified sharp `0.dp` square geometry, and full-color artwork preservation) with optional Light, Dark, System, and E-Ink themes.
 
-## Features
+## Core Capabilities
 
-- **Library**: Category tabs, search, tri-state filters (Unread, Downloaded, Completed, Started, Bookmarked), sort modes, Compact/Comfortable Grid and List views, column density slider, multi-select actions, and SAF local CBZ/ZIP/TXT import.
-- **Updates & History**: Date-grouped chapter updates feed and searchable chronological reading history with resume support.
-- **Browse & Universal Extension Repositories**: Local Source + catalog browsing, Global Search, series migration, and a security-gated Universal Extension Repository manager enforcing HTTPS, explicit trust states (`Unverified`, `User Trusted`, `Signature Verified`, `Revoked`), and manifest validation without dynamic executable loading.
-- **Manga Detail & Tracking**: Cover hero header, synopsis, genres, personal notes, category assignment, multi-tracker progress/score editing (AniList, MyAnimeList, Kitsu, MangaUpdates, MangaBaka), chapter filters/sorting, and download queue management.
-- **Multi-Mode Reader**: Supports Right-to-Left, Left-to-Right, Vertical Paged, Long Strip (Webtoon), and Light Novel Text reading modes, pinch/double-tap zoom, custom brightness dimming, color tint blend filters, grayscale/invert modes, and in-reader translation.
-- **AKARI AI & Translation Workspace**: Optional user-owned OpenAI-compatible HTTPS endpoint configuration, locally stored masked API key, connection testing, customizable glossary, and a draggable dismissible launcher outside the reader.
-- **Appearance, Privacy & Backup**: 9 curated Material 3 color schemes with Light/Dark/System and AMOLED pure black modes, Downloaded Only and Incognito toggles, biometric App Lock, reading statistics, and JSON backup export/restore via Android Storage Access Framework.
+- **Multi-Media Library & Readers**:
+  - **Manga & Comic Reader**: RTL/LTR/Vertical/Webtoon modes, double-page spread, border crop, contrast/brightness controls, page bookmarks, and volume-key navigation.
+  - **Novel & Light Novel Reader**: EPUB, TXT, HTML, and PDF parsing, custom typography/margins/alignment, scrollable & paged modes, Android `TextToSpeech` voice narration, word definition, and translation.
+  - **Anime & Video Player**: Media3 `ExoPlayer` with HLS/DASH/MP4 support, speed controls, aspect ratio toggles, Picture-in-Picture (PiP), skip intro/outro, and subtitle styling.
+- **33 Extension Ecosystems & Sandboxed Builder**:
+  - Integrated registry spanning 33 ecosystems (Mihon, Tachiyomi, Aniyomi, Fushi, SCANCORE, Tsuki, Legado, LNReader, IReader, and more) with RSA-SHA256 repository verification, permission gating, crash circuit-breaker recovery, compatibility self-tests, and a Google Play-compliant declarative HTTPS/JSON Extension Builder.
+- **5-Column Universal Settings Grid Hub**:
+  - Searchable 5-column control grid covering Theme & Appearance, Library, Manga, Novel, Video, Universal Hub, Storage/SAF, Google Drive 15 GB Backup, Account Sync, Security & App Lock (PIN + Biometric + `FLAG_SECURE`), Interface, Network/DoH/Proxy, AI & OCR, Diagnostics, and Developer tools.
+- **Cloud Sync, Google Drive 15 GB & Living Master Backup**:
+  - Google Sign-In via Jetpack Credential Manager, Google Drive v3 `appDataFolder` quota tracking and backup uploads, Firestore metadata sync with strict owner-only security rules, WorkManager hourly Living Master backups, AES-256-GCM / passphrase encryption, and local SAF export/import.
+- **AI, Manga OCR & Translation**:
+  - Firebase AI Logic (`gemini-4-hydrogen` -> `gemini-3.5-flash-lite` failover) with App Check attestation, on-device ML Kit Text Recognition, and optional Keystore-encrypted custom OpenAI-compatible API endpoint support.
 
-## Tech Stack
+## Building & Testing
 
-- Kotlin + Jetpack Compose + Material 3
-- Room (local SQLite persistence) + Jetpack DataStore (preferences)
-- Type-safe Navigation Compose (`kotlinx.serialization`)
-- OkHttp + Coil 3 + AndroidX Biometric
+```bash
+./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleDebug :app:assembleRelease
+```
 
 ## License
 
-Apache License 2.0 — see `LICENSE` and `NOTICE.md`.
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).

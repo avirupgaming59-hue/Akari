@@ -1,19 +1,15 @@
-# Gradle & build artifacts
+*.iml
 .gradle/
-build/
-**/build/
-.build-outputs/
+/local.properties
+.idea/
+.DS_Store
+/build/
+/app/build/
 *.apk
 *.aab
 *.ap_
 *.dex
-
-# Local / IDE files
-local.properties
-*.iml
-.idea/
-.DS_Store
-captures/
-*.hprof
-.cxx/
-.kotlin/
+*-debug.log
+firebase-debug.log
+firestore-debug.log
+.env

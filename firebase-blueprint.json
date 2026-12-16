@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "UserSyncProfile": {
+      "title": "UserSyncProfile",
+      "description": "Authenticated user's AKARI cloud profile, Google Drive quota state, and Living Master Backup status.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this profile."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Google account email address."
+        },
+        "driveConnected": {
+          "type": "boolean",
+          "description": "Whether Google Drive 15 GB OAuth scope is linked."
+        },
+        "driveQuotaUsedBytes": {
+          "type": "integer",
+          "description": "Bytes currently used in Google Drive quota."
+        },
+        "driveQuotaTotalBytes": {
+          "type": "integer",
+          "description": "Total Google Drive storage quota in bytes (default 15 GB)."
+        },
+        "lastBackupVersion": {
+          "type": "integer",
+          "description": "Latest Living Master Backup monotonic version counter."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "driveConnected",
+        "driveQuotaUsedBytes",
+        "driveQuotaTotalBytes",
+        "lastBackupVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LivingMasterBackupDoc": {
+      "title": "LivingMasterBackupDoc",
+      "description": "Versioned Living Master Backup metadata and snapshot summary synced per authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "version": {
+          "type": "integer",
+          "description": "Monotonic backup version number."
+        },
+        "backupMode": {
+          "type": "string",
+          "enum": ["FULL", "INCREMENTAL"],
+          "description": "Whether the snapshot is FULL or INCREMENTAL."
+        },
+        "checksumSha256": {
+          "type": "string",
+          "description": "64-character SHA-256 hex digest of the serialized backup payload."
+        },
+        "encrypted": {
+          "type": "boolean",
+          "description": "Whether the backup payload was encrypted with AES-256-GCM."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total media, chapter, and extension records included."
+        },
+        "payloadSummary": {
+          "type": "string",
+          "description": "Compact sync summary or selective metadata envelope."
+        },
+        "driveFileId": {
+          "type": "string",
+          "description": "Optional Google Drive file ID in appDataFolder."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "version",
+        "backupMode",
+        "checksumSha256",
+        "encrypted",
+        "itemCount",
+        "payloadSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserSyncProfile"
+      },
+      "description": "Per-user AKARI account sync profile and Drive quota telemetry."
+    },
+    "/users/{userId}/living_backups/{backupId}": {
+      "schema": {
+        "$ref": "#/entities/LivingMasterBackupDoc"
+      },
+      "description": "Per-user versioned Living Master Backup history and checksum manifest."
+    }
+  }
+}
