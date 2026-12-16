@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
 package mihon.gradle
 
 import org.gradle.api.Project
