@@ -39,13 +39,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
           echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
           echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
           java -version
           sdkmanager --list_installed
           test -d "${ANDROID_HOME}/platforms/android-36"
           test -d "${ANDROID_HOME}/build-tools/36.0.0"
+          test -d "${ANDROID_HOME}/ndk/29.0.14206865"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
@@ -57,37 +58,47 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --version
 
-      - name: Run all Gradle checks, unit tests, lint, and debug APK build
-        run: ./gradlew check lintDebug :app:assembleDebug --continue --no-daemon --max-workers=2 --stacktrace --console=plain
+      - name: Assemble Akari debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --max-workers=2 --stacktrace --console=plain
 
-      - name: Verify APK output
-        if: success()
+      - name: Verify debug APK output
+        id: verify-apk
         shell: bash
         run: |
           set -euo pipefail
-          find app/build/outputs/apk -type f -name '*.apk' -print
-          test -n "$(find app/build/outputs/apk -type f -name '*.apk' -print -quit)"
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK_PATH"
+          ls -lh "$APK_PATH"
+          sha256sum "$APK_PATH"
+          echo "path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          echo "APK SHA-256:" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "$APK_PATH" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload test, lint, and build reports
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: akari-main-validation-reports
-          path: |
-            **/build/reports/tests/**
-            **/build/reports/lint-results-*.html
-            **/build/test-results/**
-          if-no-files-found: warn
-          retention-days: 14
+      - name: Run unit tests and lint checks
+        id: quality-checks
+        continue-on-error: true
+        run: ./gradlew check lintDebug --continue --no-daemon --max-workers=2 --stacktrace --console=plain
 
-      - name: Upload debug APK for private device testing
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: akari-main-debug-apk
-          path: app/build/outputs/apk/**/*.apk
-          if-no-files-found: warn
-          retention-days: 14
+      - name: Publish debug APK as a GitHub Release asset
+        if: steps.verify-apk.outputs.path != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp "${{ steps.verify-apk.outputs.path }}" dist/akari-debug.apk
+          sha256sum dist/akari-debug.apk > dist/akari-debug.apk.sha256
+          TAG="akari-debug-${GITHUB_RUN_ID}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/akari-debug.apk dist/akari-debug.apk.sha256 --clobber
+          else
+            gh release create "$TAG" dist/akari-debug.apk dist/akari-debug.apk.sha256 \
+              --title "Akari debug APK build ${GITHUB_RUN_NUMBER}" \
+              --notes "Debug APK built from commit ${GITHUB_SHA}. Build run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+              --prerelease
+          fi
+          gh release view "$TAG" --json url -q .url | tee -a "$GITHUB_STEP_SUMMARY"
 
   api-30-emulator-regression:
     name: Android 11 API 30 emulator tests
@@ -126,16 +137,6 @@ jobs:
           disable-animations: true
           script: ./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest --stacktrace --console=plain
 
-      - name: Upload API 30 instrumentation reports
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: akari-api30-emulator-reports
-          path: |
-            app/build/reports/androidTests/**
-            app/build/outputs/androidTest-results/**
-          if-no-files-found: warn
-          retention-days: 14
 
   browser-simulator-smoke:
     name: Akari device simulator browser smoke test

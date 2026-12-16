@@ -1,10 +1,10 @@
 [versions]
-# Used in [/gradle/build-config/src/main/kotlin/PluginKotlinMultiplatform.kt]
+# Shared build-logic Android SDK and Java toolchain configuration.
 android-sdk-min = "26"
-android-sdk-compile = "37.2"
+android-sdk-compile = "36"
 android-sdk-target = "36"
 android-ndk = "29.0.14206865"
-java = "17"
+java = "21"
 
 [plugins]
 android-application = { id = "mihon.plugins.android.application" }
